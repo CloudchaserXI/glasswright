@@ -1,0 +1,134 @@
+-- Glasswright: when things are read, how often the strip changes, and the /glasswright command.
+local ADDON, LL = ...
+
+-- ------------------------------------------------------------------ what is due
+-- Text is rebuilt a moment after something changes, one block at a time, and never in a fight.
+local due = {}
+function LL.Want(kind, delay)
+  local at = GetTime() + (delay or 0.5)
+  if not due[kind] or due[kind] > at then due[kind] = at end
+end
+local Want = LL.Want
+local ORDER = { "H", "Z", "B", "I", "T", "Q", "M", "A", "N", "G", "S", "P", "R", "W", "L", "recipes" }       -- bags first: others count from them
+local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
+
+-- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
+function LL.builders.H()
+  local version, _, _, interface = LL.Ask(GetBuildInfo)
+  local out = { LL.Row("addon", LL.VERSION), LL.Row("game", LL.Text(version), LL.Num(interface), LL.TESTED) }
+  if LL.link then out[#out + 1] = LL.Row("link", LL.link.name, LL.link.version, LL.link.fine and 1 or 0) end
+  local parts = {}
+  for part in pairs(LL.faults) do if #part <= 7 then parts[#parts + 1] = part end end       -- a slip in one event is not a part
+  table.sort(parts)
+  for _, part in ipairs(parts) do out[#out + 1] = LL.Row("fault", part) end
+  LL.SetBlock("H", out)
+end
+
+LL.builders.recipes = function() LL.ReadRecipes() Want("P", 0.2) end      -- not a block: it only writes recipes down
+local function buildDue()
+  if LL.InCombat() then return end
+  local now = GetTime()
+  for _, kind in ipairs(ORDER) do
+    if due[kind] and due[kind] <= now then
+      due[kind] = nil
+      if not LL.Try(kind, LL.builders[kind]) and kind ~= "recipes" then LL.SetBlock(kind, {}) end
+      return
+    end
+  end
+end
+
+-- ------------------------------------------------------------------ the clock
+-- Changed text goes out in a short burst. Otherwise the strip repaints only when a number on the panel changed, at
+-- most four times a second. Standing still it ticks once a second, so the helper knows the game is alive.
+local TICK, CALM, BEAT, REFRESH = 0.066, 0.25, 1, 30
+local sinceTick, sincePaint, sinceText, sinceRefresh, last = 0, 9, 9, 0, ""
+
+local function onUpdate(_, elapsed)
+  sinceTick = sinceTick + elapsed
+  if sinceTick < TICK then return end
+  sincePaint, sinceText, sinceRefresh = sincePaint + sinceTick, sinceText + sinceTick, sinceRefresh + sinceTick
+  sinceTick = 0
+  if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
+  buildDue()
+  local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
+  if not text and sincePaint < CALM then return end
+  if not LL.Try("frame", LL.FillFrame, text) then return end
+  local now = table.concat(LL.frame, ",", 3, 33)
+  if not text and now == last then return end
+  last, sincePaint = now, 0
+  if text then sinceText = 0 end
+  LL.Paint()
+end
+
+function LL.Start()
+  LL.LayoutStrip()
+  LL.strip:SetScript("OnUpdate", onUpdate)
+  LL.strip:Show()
+  wantAll(1)
+end
+
+function LL.Stop()
+  if not LL.strip then return end
+  LL.strip:SetScript("OnUpdate", nil)
+  LL.strip:Hide()
+end
+
+-- ------------------------------------------------------------------ events
+local events = {
+  PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end end,
+  PLAYER_ENTERING_WORLD = function() LL.LogPlace() wantAll(2) end,
+  PLAYER_REGEN_ENABLED = function() wantAll(1) end,
+  ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
+  MAP_EXPLORATION_UPDATED = function() Want("A", 1) end,
+  ZONE_CHANGED = function() Want("Z") end,
+  ZONE_CHANGED_INDOORS = function() Want("Z") end,
+  QUEST_LOG_UPDATE = function() Want("Q", 1) end,
+  QUEST_TURNED_IN = function(id) LL.SessionQuest(id) Want("N") Want("L") end,
+  BAG_UPDATE_DELAYED = function() Want("B") Want("T", 0.8) Want("P", 1.5) end,
+  GET_ITEM_INFO_RECEIVED = function() Want("B", 2) Want("T", 2.3) Want("G", 2.6) end,
+  UPDATE_INVENTORY_DURABILITY = function() Want("B", 1) Want("G", 1.2) end,
+  MERCHANT_SHOW = function() Want("B", 0.3) end,
+  MERCHANT_CLOSED = function() Want("B", 0.3) end,
+  PLAYER_EQUIPMENT_CHANGED = function() Want("G", 1) Want("I", 1) Want("T", 1) end,
+  PLAYER_LEVEL_UP = function(level) LL.Log("level", LL.Num(level) or UnitLevel("player")) Want("L") Want("I", 1) end,
+  PLAYER_DEAD = function() LL.SessionDeath() Want("N") Want("L") end,
+  SKILL_LINES_CHANGED = function() Want("P", 1) end,
+  TRADE_SKILL_SHOW = function() Want("recipes", 1) end,
+  TRADE_SKILL_LIST_UPDATE = function() Want("recipes", 1) end,
+  UPDATE_FACTION = function() Want("R", 2) end,
+  PLAYER_XP_UPDATE = function() LL.SessionXP() Want("I", 1) Want("N", 1) end,
+  PLAYER_MONEY = function() LL.SessionMoney() Want("N", 1) end,
+  UNIT_PET = function() Want("T", 1) end,
+  UPDATE_SHAPESHIFT_FORM = function() Want("T", 0.2) end,
+  WEAPON_ENCHANT_CHANGED = function() Want("T", 0.5) end,
+  UNIT_AURA = function(unit) if unit == "player" then Want("T", 0.5) end end,
+  HEARTHSTONE_BOUND = function() Want("I") end,
+}
+LL.events = events
+local listener = CreateFrame("Frame")
+for name in pairs(events) do pcall(listener.RegisterEvent, listener, name) end     -- an event the game lacks is skipped
+listener:SetScript("OnEvent", function(_, name, ...)
+  LL.Try("event " .. name, events[name], ...)
+end)
+
+-- ------------------------------------------------------------------ /glasswright
+local RANGE = { cell = { 2, 6 }, height = { 1, 6 }, dim = { 10, 100 } }
+local CORNER = { tl = "top left", tr = "top right", bl = "bottom left", br = "bottom right" }
+
+SLASH_GLASSWRIGHT1 = "/glasswright"
+SlashCmdList.GLASSWRIGHT = function(message)
+  local word, value = (message or ""):lower():match("^(%S*)%s*(%S*)")
+  local function say(text) print("Glasswright: " .. text) end
+  local function apply() if LL.strip then LL.LayoutStrip() end end
+  if word == "on" then LL.SetSetting("on", true) LL.Start() say("on.")
+  elseif word == "off" then LL.SetSetting("on", false) LL.Stop() say("off.")
+  elseif word == "corner" and CORNER[value] then LL.SetSetting("corner", value) apply() say("strip is now " .. CORNER[value] .. ".")
+  elseif RANGE[word] and tonumber(value) then
+    local v = math.floor(math.max(RANGE[word][1], math.min(RANGE[word][2], tonumber(value))))
+    LL.SetSetting(word, v) apply() say(word .. " is now " .. v .. ".")
+  else
+    say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
+      .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
+    say("/glasswright on, off, corner tl|tr|bl|br, cell 2-6, height 1-6, dim 10-100")
+  end
+end

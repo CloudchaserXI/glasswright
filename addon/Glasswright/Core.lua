@@ -1,0 +1,206 @@
+-- Glasswright: shows your character, map, quests and bags on a second screen.
+--
+-- How it works: a thin strip of coloured squares is drawn along one edge of the game window. The Glasswright
+-- helper on the same PC reads that strip off the screen and hands it to the panel. The add-on sends nothing over
+-- the network, presses nothing and changes nothing in the game. It only reads what the game gives any add-on.
+--
+-- This file: settings, guards against values the game hides, and the strip itself.
+local ADDON, LL = ...
+
+LL.VERSION = "1.0.0"
+LL.PROTOCOL = 2
+LL.TESTED = 16001                          -- the newest game version this has been checked on
+
+local floor, min, max = math.floor, math.min, math.max
+
+LL.DEFAULTS = { on = true, corner = "tr", cell = 3, height = 1, dim = 25 }
+
+function LL.Setting(key)
+  local saved = GlasswrightDB and GlasswrightDB.settings
+  local v = saved and saved[key]
+  if v == nil then return LL.DEFAULTS[key] end
+  return v
+end
+
+function LL.SetSetting(key, value)
+  GlasswrightDB = GlasswrightDB or {}
+  GlasswrightDB.settings = GlasswrightDB.settings or {}
+  GlasswrightDB.settings[key] = value
+end
+
+-- ------------------------------------------------------------------ guards
+-- The game marks some values as secret (health in a fight, for instance). Comparing one or doing sums with it is an
+-- error, so every value passes through Num or Text before anything else touches it. A hidden value becomes nil or "".
+local function hidden(v) return issecretvalue ~= nil and issecretvalue(v) and true or false end
+LL.Hidden = hidden
+
+function LL.Num(v)
+  if hidden(v) or type(v) ~= "number" or v ~= v then return nil end
+  return v
+end
+
+function LL.Text(v)
+  if hidden(v) or v == nil then return "" end
+  return (tostring(v):gsub("[%c]", " "))
+end
+
+function LL.True(v)
+  if hidden(v) then return false end
+  return v and true or false
+end
+
+-- Calls fn if it exists; any error counts as no answer.
+function LL.Ask(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local r = { pcall(fn, ...) }
+  if r[1] then return unpack(r, 2, 20) end
+  return nil
+end
+
+-- ------------------------------------------------------------------ when something breaks
+-- Each part stands alone. One that fails is emptied and named here, so the panel can say so, and is tried again later.
+LL.faults = {}
+function LL.Try(part, fn, ...)
+  local ok, err = pcall(fn, ...)
+  local was = LL.faults[part]
+  if ok then LL.faults[part] = nil else LL.faults[part] = LL.Text(err) LL.lastError = part .. ": " .. LL.Text(err) end
+  if (was == nil) ~= ok and LL.Want then LL.Want("H", 0) end
+  return ok
+end
+-- For a part that cannot work at all without one of the game's calls.
+function LL.Need(call, name) if not call then error("the game has no " .. name, 0) end end
+
+function LL.InCombat() return InCombatLockdown ~= nil and InCombatLockdown() and true or false end
+
+-- ------------------------------------------------------------------ the strip
+-- 8 sync squares, then 96 bytes of three squares each. A square is a mix of full or no red, green and blue (0 to 7),
+-- so a byte is 3 + 3 + 2 bits, and the spare bit is odd parity. Byte 96 is a checksum.
+LL.BYTES = 96
+LL.SYNC = { 7, 0, 7, 0, 1, 4, 2, 7 }
+local BYTES, SYNC = LL.BYTES, LL.SYNC
+
+LL.frame = {}
+for i = 1, BYTES do LL.frame[i] = 0 end
+
+local strip, squares, shown, level = nil, {}, {}, 0.25
+
+local function colour(i, v)
+  if shown[i] == v then return end
+  shown[i] = v
+  squares[i]:SetColorTexture(v >= 4 and level or 0, v % 4 >= 2 and level or 0, v % 2 == 1 and level or 0, 1)
+end
+
+local POINTS = { tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT" }
+
+-- Sizes and places the strip from the settings; safe to call again when one changes.
+function LL.LayoutStrip()
+  local count = #SYNC + BYTES * 3
+  if not strip then
+    strip = CreateFrame("Frame", "GlasswrightStrip", nil)
+    strip:SetFrameStrata("TOOLTIP")
+    strip:SetFrameLevel(9000)
+    for i = 1, count do
+      local t = strip:CreateTexture(nil, "OVERLAY")
+      if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+      if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+      squares[i] = t
+    end
+    LL.strip = strip
+  end
+  local _, screenHeight = GetPhysicalScreenSize()
+  if not screenHeight or screenHeight <= 0 then screenHeight = 1080 end
+  local pixel = 768 / screenHeight          -- one screen pixel, for a frame with no parent
+  local width, height = LL.Setting("cell") * pixel, LL.Setting("height") * pixel
+  level = LL.Setting("dim") / 100
+  strip:ClearAllPoints()
+  strip:SetSize(count * width, height)
+  local point = POINTS[LL.Setting("corner")] or "TOPRIGHT"
+  strip:SetPoint(point, nil, point, 0, 0)
+  for i = 1, count do
+    squares[i]:ClearAllPoints()
+    squares[i]:SetSize(width, height)
+    squares[i]:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1) * width, 0)
+    shown[i] = nil
+  end
+  for i, v in ipairs(SYNC) do colour(i, v) end
+  LL.Paint()
+end
+
+function LL.Paint()
+  for i = 1, BYTES do
+    local b = LL.frame[i]
+    local ones, x = 0, b
+    while x > 0 do ones = ones + x % 2 x = floor(x / 2) end
+    local k = #SYNC + (i - 1) * 3
+    colour(k + 1, floor(b / 32))
+    colour(k + 2, floor(b / 4) % 8)
+    colour(k + 3, (b % 4) * 2 + (ones % 2 == 0 and 1 or 0))
+  end
+end
+
+-- ------------------------------------------------------------------ text blocks
+-- Anything longer than a few numbers travels as text, 49 bytes a frame. A block that changed goes first; the rest
+-- go round in turn, so a helper that starts late still fills in.
+LL.CHUNK = 49
+local ORDER = { "H", "Z", "I", "T", "Q", "B", "M", "A", "N", "G", "S", "P", "R", "W", "L" }
+local blocks, changed = {}, {}
+local sending = { text = "", at = 0, id = 0, urgent = false }
+local turn = 0
+
+function LL.SetBlock(kind, lines)
+  local text = kind .. "\n" .. table.concat(lines, "\n")
+  if #text > 60000 then text = text:sub(1, 60000) end
+  if blocks[kind] ~= text then blocks[kind] = text changed[kind] = true end
+end
+
+function LL.TextWaiting()
+  return (sending.urgent and sending.at < #sending.text) or next(changed) ~= nil
+end
+
+local function nextBlock()
+  for _, kind in ipairs(ORDER) do
+    if changed[kind] then changed[kind] = nil return blocks[kind], true end
+  end
+  for _ = 1, #ORDER do
+    turn = turn % #ORDER + 1
+    if blocks[ORDER[turn]] then return blocks[ORDER[turn]], false end
+  end
+end
+
+function LL.NextPiece()
+  if sending.at >= #sending.text then
+    local text, urgent = nextBlock()
+    if not text then return 0, 0, 0, "" end
+    sending.text, sending.at, sending.urgent = text, 0, urgent
+    sending.id = sending.id % 255 + 1
+  end
+  local at = sending.at
+  local piece = sending.text:sub(at + 1, at + LL.CHUNK)
+  sending.at = at + #piece
+  return sending.id, at, #sending.text, piece
+end
+
+-- ------------------------------------------------------------------ a guide, if another add-on offers one
+-- Public and general: any add-on may call Glasswright.SetGuide({ name =, map =, x =, y =, label = }) with x and y
+-- from 0 to 1, or Glasswright.SetGuide(nil) to clear it. Glasswright itself knows nothing about any guide add-on.
+Glasswright = { VERSION = LL.VERSION }
+function Glasswright.SetGuide(g)
+  if type(g) == "table" and LL.Num(g.map) and LL.Num(g.x) and LL.Num(g.y) then
+    LL.guide = { map = g.map, x = min(1, max(0, g.x)), y = min(1, max(0, g.y)), label = LL.Text(g.label), name = LL.Text(g.name) }
+  else
+    LL.guide = nil
+  end
+  if LL.Want then LL.Want("Z", 0) end
+end
+
+-- How the link to another add-on is doing: its version, and true if everything the link needs is still there.
+function Glasswright.SetLink(name, version, fine)
+  LL.link = { name = LL.Text(name), version = LL.Text(version), fine = fine and true or false }
+  if LL.Want then LL.Want("H", 0) end
+end
+
+-- Who offers what on one map: Glasswright.SetPlaces(map, { { role, name, title, x, y }, ... }), or nil for nobody.
+function Glasswright.SetPlaces(map, list)
+  LL.places = LL.Num(map) and type(list) == "table" and { map = map, list = list } or nil
+  if LL.Want then LL.Want("S", 0.2) end
+end

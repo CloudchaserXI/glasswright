@@ -1,0 +1,159 @@
+// Glasswright helper: turns one row of screen pixels back into the add-on's bytes and text blocks.
+// Nothing here touches Windows, so it can be tested on its own. The layout is described in the add-on's Core.lua.
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+public sealed class Strip
+{
+    public const string Version = "1.0.0";
+    public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6;
+    static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
+
+    // Pixels are 0xRRGGBB. fromRight is true when the strip ends at the last pixel instead of starting at the first.
+    public static byte[] Read(int[] row, int square, bool fromRight)
+    {
+        int start = fromRight ? row.Length - Squares * square : 0;
+        if (start < 0 || start + Squares * square > row.Length) return null;
+        // The strip can be dimmed, so "on" and "off" are measured from the first four squares: white, black, white, black.
+        int darkestOn = 255, brightestOff = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            int p = row[start + i * square + square / 2], r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
+            if (i % 2 == 0) darkestOn = Math.Min(darkestOn, Math.Min(r, Math.Min(g, b)));
+            else brightestOff = Math.Max(brightestOff, Math.Max(r, Math.Max(g, b)));
+        }
+        if (darkestOn - brightestOff < 12) return null;
+        int cut = (darkestOn + brightestOff) / 2;
+        Func<int, int> at = i =>
+        {
+            int p = row[start + i * square + square / 2];
+            return ((p >> 16 & 255) > cut ? 4 : 0) + ((p >> 8 & 255) > cut ? 2 : 0) + ((p & 255) > cut ? 1 : 0);
+        };
+        for (int i = 0; i < Sync.Length; i++) if (at(i) != Sync[i]) return null;
+
+        var bytes = new byte[Bytes];
+        int sum = 90;
+        for (int i = 0; i < Bytes; i++)
+        {
+            int k = Sync.Length + i * 3, low = at(k + 2), v = at(k) * 32 + at(k + 1) * 4 + (low >> 1), ones = low & 1;
+            for (int x = v; x > 0; x >>= 1) ones += x & 1;
+            if (ones % 2 != 1) return null;
+            bytes[i] = (byte)v;
+            if (i < Bytes - 1) sum = (sum + v * ((i + 1) % 7 + 1)) % 256;
+        }
+        return bytes[Bytes - 1] == sum ? bytes : null;
+    }
+
+    // ---------------------------------------------------------------- the latest reading
+    readonly SortedDictionary<int, byte[]> pieces = new SortedDictionary<int, byte[]>();
+    readonly Dictionary<char, string> blocks = new Dictionary<char, string>();
+    byte[] frame;
+    DateTime changedAt = DateTime.MinValue;
+    int pieceId = -1, pieceTotal;
+
+    public bool Live(DateTime now) { return frame != null && (now - changedAt).TotalSeconds < 3; }
+
+    // A frame whose number has stopped changing means the game is frozen or loading, so only a new number counts.
+    public void Take(byte[] f, DateTime now)
+    {
+        if (frame != null && f[1] == frame[1]) return;
+        frame = f; changedAt = now;
+        AddPiece(f);
+    }
+
+    void AddPiece(byte[] f)
+    {
+        int id = f[40], at = f[41] * 256 + f[42], total = f[43] * 256 + f[44], n = f[45];
+        if (id == 0 || n == 0 || n > Chunk || at + n > total) return;
+        if (id != pieceId || total != pieceTotal) { pieces.Clear(); pieceId = id; pieceTotal = total; }
+        var piece = new byte[n];
+        Array.Copy(f, 46, piece, 0, n);
+        pieces[at] = piece;
+        var all = new byte[total];
+        int have = 0;
+        foreach (var p in pieces)
+        {
+            if (p.Key != have) return;
+            Array.Copy(p.Value, 0, all, have, p.Value.Length);
+            have += p.Value.Length;
+        }
+        if (have != total) return;
+        pieces.Clear(); pieceId = -1;
+        string text = Encoding.UTF8.GetString(all);
+        if (text.Length >= 2 && text[1] == '\n') blocks[text[0]] = text.Substring(2);
+    }
+
+    // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
+    // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
+    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 } };
+    public bool OnThePanel(int file)
+    {
+        string text, wanted = file.ToString();
+        foreach (char map in "AW")
+            if (blocks.TryGetValue(map, out text))
+                foreach (var line in text.Split('\n'))
+                {
+                    var cells = line.Split('\t');
+                    if ((cells[0] == "base" || cells[0] == "seen") && Array.IndexOf(cells[cells.Length - 1].Split(','), wanted) >= 0) return true;
+                }
+        if (blocks.TryGetValue('T', out text))
+            foreach (var line in text.Split('\n')) if (line.EndsWith("\ti:" + wanted)) return true;
+        foreach (var list in PictureColumn)
+            if (blocks.TryGetValue(list.Key, out text))
+                foreach (var line in text.Split('\n'))
+                {
+                    var cells = line.Split('\t');
+                    int at = list.Value >= 0 ? list.Value : cells[0] == "skill" ? 4 : 3;      // "P" has two kinds of line
+                    if (cells.Length > at && cells[at] == wanted && file > 0) return true;
+                }
+        return false;
+    }
+
+    // ---------------------------------------------------------------- what the panel is given
+    static int Word(byte[] f, int i) { return f[i] * 256 + f[i + 1]; }
+    static string Share(byte[] f, int i) { return Number(Word(f, i) / 65535.0, 5); }
+    static string Number(double v, int places) { return Math.Round(v, places).ToString(System.Globalization.CultureInfo.InvariantCulture); }
+    static string Bool(bool b) { return b ? "true" : "false"; }
+
+    static string Quote(string s)
+    {
+        var sb = new StringBuilder("\"");
+        foreach (char c in s)
+        {
+            if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+            else if (c < 32 || c == '\u2028' || c == '\u2029') sb.Append("\\u").Append(((int)c).ToString("x4"));
+            else sb.Append(c);
+        }
+        return sb.Append('"').ToString();
+    }
+
+    public string Json(string status, string pictures, DateTime now)
+    {
+        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"live\":").Append(Bool(Live(now)));
+        if (frame != null)
+        {
+            var f = frame;
+            string[] names = { "combat", "dead", "mounted", "taxi", "resting", "instance", "hasPosition", "hasFacing" };
+            for (int i = 0; i < 8; i++) sb.Append(",\"").Append(names[i]).Append("\":").Append(Bool((f[2] >> i & 1) != 0));
+            sb.Append(",\"protocol\":").Append(f[0]);
+            sb.Append(",\"mail\":").Append(Bool((f[3] & 1) != 0)).Append(",\"vendor\":").Append(Bool((f[3] & 2) != 0)).Append(",\"bank\":").Append(Bool((f[3] & 4) != 0));
+            sb.Append(",\"map\":").Append(Word(f, 4)).Append(",\"x\":").Append(Share(f, 6)).Append(",\"y\":").Append(Share(f, 8));
+            sb.Append(",\"facing\":").Append(Number(f[10] / 255.0 * 360, 1)).Append(",\"level\":").Append(f[11]);
+            sb.Append(",\"xp\":").Append(Number(Word(f, 12) / 100.0, 2)).Append(",\"rested\":").Append(Number(Word(f, 14) / 100.0, 2));
+            sb.Append(",\"free\":").Append(f[16]).Append(",\"slots\":").Append(f[17]);
+            sb.Append(",\"copper\":").Append(Word(f, 18) * 65536L + Word(f, 20));
+            sb.Append(",\"form\":").Append(f[30]).Append(",\"stance\":").Append(f[31]).Append(",\"totems\":").Append(f[32]);
+            sb.Append(",\"fps\":").Append(f[33]).Append(",\"delay\":").Append(Word(f, 34));
+            sb.Append(",\"worldX\":").Append(Share(f, 36)).Append(",\"worldY\":").Append(Share(f, 38));
+            sb.Append(",\"guide\":");
+            if ((f[3] & 8) == 0) sb.Append("null");
+            else sb.Append("{\"map\":").Append(Word(f, 22)).Append(",\"x\":").Append(Share(f, 24)).Append(",\"y\":").Append(Share(f, 26))
+                   .Append(",\"yards\":").Append(Word(f, 28) == 65535 ? "null" : Word(f, 28).ToString()).Append('}');
+        }
+        sb.Append(",\"blocks\":{");
+        string comma = "";
+        foreach (var b in blocks) { sb.Append(comma).Append('"').Append(b.Key).Append("\":").Append(Quote(b.Value)); comma = ","; }
+        return sb.Append("}}").ToString();
+    }
+}

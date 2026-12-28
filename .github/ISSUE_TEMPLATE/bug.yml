@@ -1,0 +1,42 @@
+name: Something is wrong
+description: A page, picture or number that is not right, or something that will not start.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: status
+    attributes:
+      label: What does Status say?
+      description: Session page, then Status. Type it out or paste a picture. Cover your character's name if you would rather not share it.
+    validations: { required: true }
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which edition?
+      options: [Edge Panel in iCUE, Companion on a second monitor, Both]
+    validations: { required: true }
+  - type: dropdown
+    id: class
+    attributes:
+      label: Your class
+      options: [Druid, Hunter, Mage, Paladin, Priest, Rogue, Shaman, Warlock, Warrior]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Glasswright version
+      description: Type /glasswright in game.
+    validations: { required: true }
+  - type: input
+    id: screen
+    attributes:
+      label: Game screen size and mode
+      placeholder: 3840 x 2160, windowed full screen
+  - type: textarea
+    id: addons
+    attributes:
+      label: Other addons, overlays or colour filters

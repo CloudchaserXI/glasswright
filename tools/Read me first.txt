@@ -1,0 +1,12 @@
+Glasswright helper, with the Companion inside
+
+1. Install the Glasswright addon, from CurseForge or the same page as this file.
+2. Keep this whole folder together, anywhere except Program Files.
+3. Open "Glasswright helper.exe". If Windows says it protected your PC, choose More info, then Run anyway.
+4. Log in to the game.
+5. On a Corsair Xeneon Edge, import the Edge Panel file in iCUE.
+   On any other second screen, double-click the helper's icon by the clock and drag the window across.
+
+To remove it: right-click the icon, untick Start with Windows if you had ticked it, choose Exit, and delete this folder.
+
+Free for noncommercial use. Made by CloudchaserXI. Not made or endorsed by Blizzard Entertainment or Corsair.

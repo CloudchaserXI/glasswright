@@ -1,0 +1,727 @@
+/* Glasswright: the panel. Reads the helper on this PC a few times a second and draws the pages.
+   It only shows information: nothing here can send anything to the game. */
+(function () {
+  "use strict";
+  var VERSION = "1.0.0", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
+  var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
+  function id(n) { return document.getElementById(n); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function put(n, html) { var e = id(n); if (e.shown !== html) { e.shown = html; e.innerHTML = html; } }     // redraw only what changed
+
+  // The same panel comes in two editions. iCUE shows it on an Edge. The helper serves it as a page of its own for any other screen, and there
+  // it keeps its own settings and, on a screen of the usual shape, uses the tall layout.
+  var ALONE = location.port === "47841" || /[?&]companion/.test(location.search), tall = null;
+
+  // ---------------------------------------------------------------- settings
+  // iCUE makes each setting a global by name, and does not always say when one changes, so they are read afresh every time.
+  function setting(name, standard) {
+    if (ALONE) { var mine = store("glasswright:settings") || {}; return name in mine ? mine[name] : standard; }
+    try { var v = (0, eval)("typeof " + name + " === 'undefined' ? undefined : " + name); return v === undefined || v === null || v === "" ? standard : v; }
+    catch (e) { return standard; }
+  }
+  function on(name) { var v = setting(name, true); return v === true || v === "true" || v === 1; }
+
+  // ---------------------------------------------------------------- words and numbers
+  var number = function (n) { return Math.round(n).toLocaleString("en-GB"); };
+  function money(copper) {
+    var c = Math.abs(Math.round(copper)), g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, sign = copper < 0 ? "\u2212" : "";
+    var parts = g ? [[number(g), "g"], [s, "s"]] : [[s, "s"], [c % 100, "c"]];
+    return sign + (parts.filter(function (p) { return p[0] !== 0; }).map(function (p) { return p[0] + p[1]; }).join(" ") || "0c");
+  }
+  function span(seconds) {
+    var m = Math.floor(seconds / 60), h = Math.floor(m / 60);
+    return h ? h + "h " + ("0" + m % 60).slice(-2) + "m" : m ? m + "m" : "Under 1m";
+  }
+  function table(text) { return text ? text.split("\n").map(function (l) { return l.split("\t"); }) : []; }
+  // A picture from the player's own game, or a gem of glass until there is one.
+  function pic(n) { n = String(n || "").replace("i:", ""); if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + '" onerror="this.remove()">' : "") + "</i>"; }
+  function row(picture, name, value, note, count) { return '<div class="r">' + (picture === null ? "" : pic(picture)) + (count > 1 ? '<span class="many"><u>' + esc(name) + "</u><em>\u00d7" + count + "</em></span>" : "<span>" + esc(name) + "</span>") + (note ? "<small>" + esc(note) + "</small>" : "") + "<b>" + esc(value) + "</b></div>"; }
+  function rows(list) { return list.map(function (r) { return row(null, r[0], r[1]); }).join(""); }
+  // What to say in an empty box. If the add-on could not read that part (its letter is given), it says that instead.
+  var faults = {}, slips = {};
+  function none(text, part) { return '<div class="empty">' + (part && faults[part] ? "Not available" : text) + "</div>"; }
+  // Draws one part of a page. If it fails, only its own boxes go blank and the rest carries on.
+  function part(name, boxes, fn) {
+    try { fn(); delete slips[name]; }
+    catch (e) { if (!slips[name]) console.error(name, e); slips[name] = true; boxes.forEach(function (n) { put(n, none("Not available")); }); }
+  }
+  var SLOTS = ["", "Head", "Neck", "Shoulders", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Ring", "Ring", "Trinket", "Trinket", "Back", "Main hand", "Off hand", "Ranged"];
+
+  // ---------------------------------------------------------------- what the helper last said
+  var feed = null, failures = 0, page = null, chosen = null, was = "", questPage = 0, repPage = 0;
+
+  // Glass is painted once for each size, class and value, and only again when one of them changes.
+  var cls = "HUNTER";
+  function painted(canvas, key, paint) { if (canvas.painted !== key) { canvas.painted = key; paint(); } }
+  var glass = new Image();
+  glass.onload = function () { panes(); };
+  // Pages with a painting of their own. Until it has loaded, or if it is missing, they stand on the plain glass.
+  var scenes = {};
+  function pictures() {
+  scenes = {}; var from = tall ? "art/tall/" : "art/", mine = scenes;
+  glass.src = from + "glass.jpg";
+  ["quests", "bags", "crafting", "session"].forEach(function (p) {
+    var i = new Image();
+    i.onload = function () { if (scenes !== mine) return; scenes[p] = i; id(p).querySelectorAll(".glow,#hourglass").forEach(function (e) { e.style.visibility = "visible"; }); draw(); };
+    i.src = from + "page-" + p + ".jpg";
+  });
+  }
+  function panes() {
+    var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
+    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src].join(), function () { Glass.wall(wall, 2560, tall ? 1440 : 720, cls, scene || glass, lamp, !!scene); });
+    [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
+      var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
+      if (!w) return;
+      if (!c) { c = document.createElement("canvas"); c.className = "pane"; p.insertBefore(c, p.firstChild); }
+      painted(c, [cls, w, h].join(), function () { Glass.pane(c, w, h, cls, n + 1); });
+    });
+  }
+  // How brightly the thing that glows in a page's painting burns, from 0 to 1. Always an extra to words or a number.
+  function glow(p, v) {
+    var g = id(p).querySelector(".glow").children, use = on("lightUp");
+    g[0].style.opacity = use ? 1 - v : 0; g[1].style.opacity = use ? v : 0;
+  }
+  function glassBar(canvas, value, extra, count) {
+    var w = canvas.offsetWidth, h = canvas.offsetHeight;
+    if (w) painted(canvas, [cls, w, h, value.toFixed(3), extra.toFixed(3), count].join(), function () { Glass.bar(canvas, w, h, cls, value, extra, count); });
+  }
+  function bars(where) { [].forEach.call(where.querySelectorAll("canvas[data-v]"), function (c) { glassBar(c, +c.dataset.v, 0, +c.dataset.n); }); }
+
+  // ---------------------------------------------------------------- the rail
+  var PAGES = [["character", "Character", "showCharacter"], ["map", "Map", "showMap"], ["quests", "Quests", "showQuests"], ["bags", "Bags", "showBags"], ["crafting", "Crafting", "showCrafting"], ["session", "Session", "showSession"]];
+  function rail() {
+    var open = PAGES.filter(function (p) { return on(p[2]); });
+    if (!open.length) open = [PAGES[0]];
+    function has(k) { return open.some(function (p) { return p[0] === k; }); }
+    // once on arriving and once on leaving, so a page picked by hand stays put
+    var now = !feed || !feed.live ? "" : (feed.vendor || feed.bank) && on("bagsAtVendor") ? "bags" : feed.taxi && on("mapInFlight") ? "map" : "";
+    if (now !== was) { was = now; page = now && has(now) ? now : chosen; }
+    if (!has(page)) page = has(setting("firstPage", "character")) ? setting("firstPage", "character") : open[0][0];
+    if (!has(chosen)) chosen = page;
+    put("rail", open.map(function (p) {
+      return '<button data-page="' + p[0] + '"' + (p[0] === page ? ' class="on"' : "") + '><canvas></canvas><img src="art/tab-' + p[0] + '.webp"><span>' + p[1] + "</span></button>";
+    }).join(""));
+    [].forEach.call(id("rail").children, function (b, n) {
+      var c = b.firstChild, w = b.offsetWidth, h = b.offsetHeight;
+      painted(c, [cls, w, h].join(), function () { Glass.lancet(c, w, h, cls, b.className === "on", n + 1); });
+    });
+  }
+  id("rail").addEventListener("pointerdown", function (e) {
+    var b = e.target.closest("button");
+    if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; draw(); }
+  });
+
+  // ---------------------------------------------------------------- the line across the top of every page
+  function title(name) { return name.charAt(0) + name.slice(1).toLowerCase(); }
+  function head(b) {
+    var who = table(b.I)[0] || [], need = +who[4] || 0, wait = +who[7] || 0, Q = table(b.Q).filter(function (q) { return q[4]; }), ready = Q.filter(function (q) { return q[2] === "1"; }).length;
+    function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
+    var short = page === "character";
+    id("head").classList.toggle("short", short);
+    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp"><canvas></canvas><span></span></div>' +
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+    var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
+    box.className = "in";
+    if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
+    var xp = feed.xp / 100, words = need ? Math.floor(feed.xp) + "%" + (feed.rested > 0 ? ", rested " + Math.round(feed.rested) + "%" : "") : "Highest level", say = box.querySelector(".xp span");
+    if (say.textContent !== words) say.textContent = words;
+    glassBar(box.querySelector(".xp canvas"), need ? xp : 1, need ? Math.min(1, xp + feed.rested / 100) : 1, 20);
+  }
+
+  // ---------------------------------------------------------------- Character
+  var ROLES = {
+    melee: [["attack", "Attack power"], ["crit", "Critical chance"], ["strength", "Strength"], ["agility", "Agility"]],
+    ranged: [["ranged", "Ranged power"], ["rangedcrit", "Critical chance"], ["agility", "Agility"], ["armour", "Armour"]],
+    caster: [["spell", "Spell damage"], ["spellcrit", "Critical chance"], ["intellect", "Intellect"], ["spirit", "Spirit"]],
+    healer: [["healing", "Healing power"], ["spellcrit", "Critical chance"], ["intellect", "Intellect"], ["spirit", "Spirit"]],
+    tank: [["armour", "Armour"], ["stamina", "Stamina"], ["dodge", "Dodge"], ["parry", "Parry"], ["block", "Block"]]
+  };
+  var USUAL = { HUNTER: "ranged", WARRIOR: "melee", ROGUE: "melee", PALADIN: "melee", DRUID: "melee", PRIEST: "healer", SHAMAN: "caster", MAGE: "caster", WARLOCK: "caster" };
+  var POWER = { MANA: "Mana", RAGE: "Rage", ENERGY: "Energy", FOCUS: "Focus" }, PERCENT = { crit: 1, rangedcrit: 1, spellcrit: 1, dodge: 1, parry: 1, block: 1 };
+  var windowFor = null;
+  function classArt() {
+    // Breaks run behind the parts that light up, so those stay whole. The Priest's halves fill the window, so there they run in front.
+    var lights = '<div id="parts">' + Glass.parts(cls) + "</div>", breaks = '<div id="cracks"></div>';
+    if (windowFor === cls) return;
+    var mine = windowFor = cls;
+    var tones = Glass.palette(cls), stage = id("stage").style;
+    stage.setProperty("--a", tones.accent); stage.setProperty("--m", tones.mid); stage.setProperty("--d", tones.deep);
+    var art = new Image();                  // a painted window, if there is one for this class
+    art.onload = function () { if (windowFor === mine) { id("window").innerHTML = Glass.classWindow(cls, art.src) + (cls === "PRIEST" ? lights + breaks : breaks + lights) + Glass.frame(); draw(); } };
+    id("window").innerHTML = Glass.classWindow(cls) + '<div id="cracks"></div>';
+    if (/^[A-Z]+$/.test(cls)) art.src = "art/class-" + cls.toLowerCase() + ".jpg";
+  }
+
+  // What you are doing, as a name and as the part of the window that lights. Druid out of any form is the tree.
+  var FORMS = { 1: ["Cat form", "cat"], 2: ["Tree of Life", "tree"], 3: ["Travel form", "leaves"], 4: ["Aquatic form", "leaves"], 5: ["Bear form", "bear"], 8: ["Dire bear form", "bear"],
+    27: ["Flight form", "leaves"], 29: ["Flight form", "leaves"], 16: ["Ghost wolf", "wolf"], 17: ["Battle stance", "sword"], 18: ["Defensive stance", "shield"], 19: ["Berserker stance", "fire"], 30: ["Stealthed", "raven"] };
+  for (var moonkin = 31; moonkin < 36; moonkin++) FORMS[moonkin] = ["Moonkin form", "moon"];
+  FORMS[28] = ["Shadowform", "eclipse"];
+  var TOTEMS = [["fire", "Fire"], ["earth", "Earth"], ["water", "Water"], ["air", "Air"]];
+  var FULL_QUIVER = 1000;                    // arrows at which the arrow in the window is at its brightest
+  var last = { form: 0, totems: 0 };
+  // The name to show, and how brightly each part burns from 0 to 1. lit is null when there is nothing to say, which leaves the window as painted.
+  function doing(T) {
+    if (feed.form !== 255) last.form = feed.form || 0;         // 255: the game would not say just now
+    if (feed.totems !== 255) last.totems = feed.totems || 0;
+    var form = FORMS[last.form], name = form ? form[0] : "", row = {}, buff = {}, lit = {};
+    T.forEach(function (r) { row[r[0]] = r; if (r[0] === "buff") buff[r[1]] = r[2] === "1" ? 1 : 0; });
+    if (cls === "DRUID") lit[form ? form[1] : "tree"] = 1;
+    else if (cls === "WARRIOR") { if (!form) lit = null; else lit[form[1]] = 1; }
+    else if (cls === "HUNTER") {
+      if (!row.petstate) lit = null;
+      else { lit.wolf = row.petstate[1] !== "here" || (row.mood && row.mood[1] === "1") ? 0 : 1; lit.arrow = row.ammo ? Math.min(1, row.ammo[1] / FULL_QUIVER) : 0; }
+    }
+    else if (cls === "PALADIN") { if (!row.aura) lit = null; else { name = row.aura[2]; lit[row.aura[1]] = 1; } }
+    else if (cls === "ROGUE") { lit.raven = last.form === 30 ? 1 : 0; lit.lantern = 1 - lit.raven; lit.daggers = row.poison && row.poison[1] === "1" ? 1 : 0; }
+    else if (cls === "PRIEST") { lit.eclipse = last.form === 28 ? 1 : 0; lit.sun = 1 - lit.eclipse; lit.flame = buff.flame; }
+    else if (cls === "SHAMAN") { lit.wolf = last.form === 16 ? 1 : 0; lit.bolt = buff.bolt; TOTEMS.forEach(function (t, i) { lit[t[0]] = last.totems >> i & 1; }); }
+    else if (cls === "MAGE") { lit.owl = buff.owl; lit.snow = buff.snow; lit.crystal = buff.crystal; lit.fire = feed.resting ? 1 : 0; }
+    else if (cls === "WARLOCK") { var n = row.shards ? +row.shards[2] : 0; lit.imp = row.petstate && row.petstate[1] === "here" ? 1 : 0; lit.fire = buff.fire; [1, 2, 3].forEach(function (i) { lit["shard" + i] = n >= i ? 1 : 0; }); }
+    return { name: name, lit: lit };
+  }
+  var DARK = { tree: .66 }, BRIGHT = { raven: 1.75 };          // the tree fills its window, so it never goes far down; the raven is painted near black
+  function lightWindow(lit) {
+    if (!on("lightUp")) lit = null;
+    id("window").classList.toggle("lit", !!lit);
+    [].forEach.call(id("window").querySelectorAll(".part"), function (e) {
+      var v = lit ? lit[e.dataset.part] || 0 : null, half = e.dataset.part === "sun" || e.dataset.part === "eclipse", f = "none", low = DARK[e.dataset.part] || .4, high = BRIGHT[e.dataset.part] || 1.1;
+      if (lit) f = "brightness(" + (low + (high - low) * v).toFixed(2) + ") saturate(" + (.5 + .5 * v).toFixed(2) + ")" +
+        (v && !half ? " drop-shadow(0 0 5px rgba(255,246,216," + (v * v).toFixed(2) + ")) drop-shadow(0 0 16px rgba(255,233,168," + (v * v).toFixed(2) + "))" : "");
+      if (e.light !== f) e.light = e.style.filter = f;
+    });
+  }
+
+  function character(b) {
+    var I = table(b.I), stats = {}, bag = table(b.B)[0] || [];
+    I.slice(1).forEach(function (r) { stats[r[0]] = r[1]; });
+    var T = table(b.T), now = doing(T), condition = bag[7] ? +bag[7] : null;
+    part("Window", [], function () { lightWindow(now.lit);
+    if (id("cracks")) put("cracks", condition !== null && on("showCracks") ? Glass.cracks(Math.min(1, (90 - condition) / 80)) : ""); });
+
+    part("Supplies", ["tile"], function () {
+      var pet = T.some(function (r) { return r[0] === "pet"; });
+      put("tileTitle", "<span>" + (pet ? "Companion" : "Supplies") + "</span>");
+      var say = { line: function (r) { return [r[1], r[2]]; }, mood: function (r) { return ["Mood", ["", "Unhappy", "Content", "Happy"][+r[1]] || "\u2013"]; }, petfood: function (r) { return ["Pet food", r[1]]; },
+        pet: function (r) { return [r[1] || r[3] || "Pet", "Level " + r[2]]; }, petstate: function (r) { return ["Pet", r[1] === "dead" ? "Dead" : "Away"]; }, poison: function (r) { return ["Weapon poison", r[1] === "1" ? "On" : "None"]; }, ammo: function (r) { return [r[2] || "Ammunition", number(+r[1])]; }, item: function (r) { return [r[1], r[2]]; }, shards: function (r) { return [r[1], r[2]]; }, buff: function (r) { return [r[3], r[2] === "1" ? "On" : "Off"]; },
+        food: function (r) { return ["Food and drink", r[1]]; }, potions: function (r) { return ["Potions", r[1]]; }, bandages: function (r) { return ["Bandages", r[1]]; } };
+      if (cls === "MAGE") {                    // only one armour can be on, so they share a line
+        var coat = T.filter(function (r) { return r[0] === "buff" && r[1] !== "owl"; }), worn = coat.filter(function (r) { return r[2] === "1"; })[0];
+        T = T.filter(function (r) { return coat.indexOf(r) < 0; });
+        if (coat.length) T.splice(1, 0, ["line", "Armour spell", worn ? worn[3] : "None", (worn || coat[0])[4]]);
+      }
+      if (cls === "SHAMAN") T.unshift(["line", "Totems", TOTEMS.filter(function (t, i) { return last.totems >> i & 1; }).map(function (t) { return t[1]; }).join(", ").replace("Fire, Earth, Water, Air", "All four") || "None"]);
+      var shape = { DRUID: ["Form", "None"], WARRIOR: ["Stance", "None"], PALADIN: ["Aura", "None"], ROGUE: ["Stealth", "Off"], PRIEST: ["Form", "None"] }[cls], aura = T.filter(function (r) { return r[0] === "aura"; })[0];
+      if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : ""]);
+      T = T.filter(function (r) { return say[r[0]] && !(r[0] === "petstate" && r[1] === "here"); });
+      if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, ""]);
+      if (T.length < 6 && bag[5]) T.push(["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", ""]);
+      put("tile", T.slice(0, 8).map(function (r) {
+        var p = r[r.length - 1], s = say[r[0]](r);
+        return row(/^i:/.test(p) ? p : r[0] === "pet" && cls === "HUNTER" ? "wolf" : r[0] === "pet" ? "imp" : 0, s[0], s[1]);
+      }).join("") || none("Nothing yet", "T")); });
+
+    part("Stats", ["stats"], function () {
+      var role = setting("role", "auto"), list = [["health", "Health"], ["power", POWER[stats.powertype] || "Power"]].concat(ROLES[role] || ROLES[USUAL[cls]] || ROLES.melee);
+      put("stats", rows(list.filter(function (s) { return stats[s[0]]; }).map(function (s) { return [s[1], PERCENT[s[0]] ? stats[s[0]] + "%" : number(+stats[s[0]])]; })) || none("Nothing yet", "I")); });
+
+    part("Gear", ["gear"], function () {
+      var G = {};
+      table(b.G).forEach(function (g) { if (g[0]) G[g[0]] = g; });
+      var worn = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18].map(function (slot) { return G[slot]; }).filter(Boolean), deep = Math.max(6, Math.ceil(worn.length / 2));
+      id("gear").style.setProperty("--n", deep); id("gear").className = deep < 9 ? "roomy" : "";
+      put("gearNote", condition === null ? "" : condition + "%" + (bag[8] ? ", repairs " + money(+bag[8]) : ""));
+      put("gear", !worn.length ? none("Nothing worn", "G") : worn.map(function (g) {
+        return '<div class="g">' + pic(g[2]) + '<div><span class="cutoff">' + SLOTS[+g[0]] + "</span>" + (g[1] === "" ? '<small class="cutoff">' + esc(g[3]) + "</small>" : '<div class="wear"><i style="width:' + g[1] + '%"></i></div>') + "</div><b>" + (g[1] === "" ? "" : g[1] + "%") + "</b></div>";
+      }).join("")); });
+  }
+
+  // ---------------------------------------------------------------- Map
+  var ROLE = { vendor: ["vendor", "Vendor", "vendors"], repair: ["repair", "Repairs", "vendors"], banker: ["bank", "Bank", "services"], auctioneer: ["bank", "Auction house", "services"], stablemaster: ["stable", "Stable", "services"],
+    innkeeper: ["inn", "Inn", "services"], trainer: ["trainer", "Trainer", "trainers"], weapon: ["trainer", "Weapon trainer", "trainers"], flightmaster: ["flight", "Flight", "flights"] };
+  var LAYERS = [["guide", "guide", "Guide"], ["flights", "flight", "Flights"], ["vendors", "vendor", "Vendors"], ["trainers", "trainer", "Trainers"], ["services", "inn", "Services"]];
+  var FOOT = [16.5, 97];                       // where the pole of the flag meets the ground, in its 104 px picture
+  function mark(kind) {
+    var size = kind === "guide" ? 62 : kind === "town" ? 54 : 48, k = size / 104;
+    return '<image href="art/mark-' + kind + '.webp" width="' + size + '" height="' + size + '" x="' + (kind === "guide" ? -FOOT[0] * k : -size / 2) + '" y="' + (kind === "guide" ? -FOOT[1] * k : -size / 2) + '"/>';
+  }
+  function icon(kind) { return '<img class="ico" src="art/mark-' + kind + '.webp">'; }
+  var pen = document.createElement("canvas").getContext("2d"), glassMap = null, pieces = [], been = {}, beenKey = "";
+  function store(key, value) {
+    try { if (value === undefined) return JSON.parse(localStorage.getItem(key) || "null"); localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    return null;
+  }
+  function zoneGlass(map, who) {
+    var key = "glasswright:" + who + ":" + map;
+    if (beenKey === key) return;
+    beenKey = key;
+    if (glassMap !== map) { glassMap = map; pieces = Glass.zone(map, MAP_W, MAP_H); }
+    been = {};
+    (store(key) || []).forEach(function (n) { been[n] = 1; });
+    id("glass").innerHTML = '<svg width="' + MAP_W + '" height="' + MAP_H + '">' + pieces.map(function (p, n) {
+      return '<polygon points="' + p.points + '"' + ' fill="' + (been[n] ? p.fill : p.dark) + '"/>';
+    }).join("") + "</svg>";
+  }
+  function light(x, y) {                    // the pieces around you light up, and stay lit
+    var changed = false, shapes = id("glass").firstChild.children;
+    pieces.forEach(function (p, n) {
+      if (been[n] || Math.hypot(p.x - x, p.y - y) > 62) return;
+      been[n] = 1; changed = true;
+      shapes[n].setAttribute("fill", p.fill);
+    });
+    if (changed) store(beenKey, Object.keys(been).map(Number));
+  }
+  // The game's own map, put together from its pieces. Until every piece of the ground is here the glass stands in for it.
+  function assemble(A, done) {               // calls done with the finished picture, or with nothing while a piece of the ground is missing
+    var head = A[0], W = +head[1], H = +head[2], tw = +head[3], th = +head[4], jobs = [], across = Math.ceil(W / tw);
+    A[1][1].split(",").forEach(function (f, n) { jobs.push({ f: f, x: n % across * tw, y: Math.floor(n / across) * th, r: W, b: H, base: true }); });
+    A.slice(2).forEach(function (r) {      // an explored part, in 256 pieces from its own top left
+      var x = +r[1], y = +r[2], w = +r[3], h = +r[4], cols = Math.ceil(w / 256);
+      r[5].split(",").forEach(function (f, n) { jobs.push({ f: f, x: x + n % cols * 256, y: y + Math.floor(n / cols) * 256, r: x + w, b: y + h }); });
+    });
+    Promise.all(jobs.map(function (j) {
+      return new Promise(function (done) {
+        var i = new Image();
+        i.onload = function () { j.i = i; done(); }; i.onerror = function () { done(); };
+        i.src = FEED + "/art/" + j.f;
+      });
+    })).then(function () {
+      if (jobs.some(function (j) { return j.base && !j.i; })) return done(null);
+      var c = document.createElement("canvas"), g = c.getContext("2d");
+      c.width = W; c.height = H;
+      jobs.forEach(function (j) {
+        if (!j.i) return;
+        var w = Math.min(j.i.width, j.r - j.x), h = Math.min(j.i.height, j.b - j.y);
+        if (w > 0 && h > 0) g.drawImage(j.i, 0, 0, w, h, j.x, j.y, w, h);
+      });
+      done(c, !jobs.some(function (j) { return !j.i; }));
+    });
+  }
+  var land = { key: "", ready: false, again: 0 };
+  function realMap(text, wanted) {
+    var A = table(text), head = A[0] || [], fits = wanted && +head[0] === feed.map && A[1] && A[1][0] === "base";
+    if (!fits) { land.key = ""; land.ready = false; }
+    else if (land.key !== text || (land.ready !== true && Date.now() > land.again)) {
+      var fresh = land.key.split("\t")[0] !== head[0];
+      land.key = text; land.again = Date.now() + 20000;
+      if (fresh) land.ready = false;
+      paint(text, A);
+    }
+    id("land").classList.toggle("realmap", !!land.ready);
+  }
+  function paint(text, A) {
+    assemble(A, function (picture, whole) {
+      if (land.key !== text || !picture) return;
+      var to = id("real").getContext("2d");
+      to.imageSmoothingQuality = "high";
+      to.drawImage(picture, 0, 0, MAP_W, MAP_H);
+      land.ready = whole || "part";
+      id("land").classList.add("realmap");
+    });
+  }
+  // ---------------------------------------------------------------- where the map is looked at from
+  var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
+  var aim = null, town = null, townZone = null, moving = null, middle = 0;
+  function fitView(x, y) {
+    var z = look.zoom = Math.max(look.zoom, tall ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
+    if (look.follow) { look.x = x; look.y = y; }
+    look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
+    middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
+    look.y = h * 2 > MAP_H ? MAP_H / 2 : Math.max(middle / z, Math.min(MAP_H - (VIEW_H - middle) / z, look.y));
+    id("land").style.transform = "translate(" + Math.round(VIEW_W / 2 - look.x * z) + "px," + Math.round(middle - look.y * z) + "px) scale(" + z + ")";
+    id("follow").className = look.follow ? "on" : "";
+  }
+  function at(px, py) { return [VIEW_W / 2 + (px * MAP_W - look.x) * look.zoom, middle + (py * MAP_H - look.y) * look.zoom]; }
+  id("zoom").addEventListener("pointerdown", function (e) {
+    var by = e.target.dataset.zoom;
+    if (by === undefined) return;
+    if (+by) { look.zoom = Math.max(.52, Math.min(3, look.zoom * by)); store("glasswright:zoom", look.zoom); } else look.follow = true;
+    draw();
+  });
+  id("layers").addEventListener("pointerdown", function (e) {
+    var b = e.target.closest("button");
+    if (b) { layers[b.dataset.layer] = !layers[b.dataset.layer]; store("glasswright:layers", layers); draw(); }
+  });
+  id("world").addEventListener("pointerdown", function () { this.classList.toggle("big"); draw(); });
+  id("view").addEventListener("pointerdown", function (e) {
+    if (e.target.closest("button,#world") || e.isPrimary === false) return;
+    var t = e.target.closest("[data-town]");
+    if (t) { town = town === t.dataset.town ? null : t.dataset.town; return draw(); }
+    moving = { x: e.clientX, y: e.clientY, k: id("view").getBoundingClientRect().width / VIEW_W || 1 };
+  });
+  id("view").addEventListener("pointermove", function (e) {
+    if (!moving || e.isPrimary === false) return;
+    var dx = e.clientX - moving.x, dy = e.clientY - moving.y;
+    if (Math.abs(dx) + Math.abs(dy) > 260) { moving.x = e.clientX; moving.y = e.clientY; return; }      // a stray reading from the touch layer
+    if (!moving.going && Math.abs(dx) + Math.abs(dy) < 8) return;
+    moving.going = true; moving.x = e.clientX; moving.y = e.clientY; look.follow = false;
+    look.x -= dx / moving.k / look.zoom; look.y -= dy / moving.k / look.zoom; draw();
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { id("view").addEventListener(t, function () { moving = null; }); });
+
+  function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
+  function progress(q) {
+    if (q[2] === "1") return "Hand in";
+    return (q[7] || "").split("|").filter(function (o) { return o.charAt(0) === "-"; }).map(function (o) { return o.slice(1); }).join(", ") || "Level " + q[1];
+  }
+
+  var worldKey = "";
+  function worldMap(b, Z, guide) {           // the whole continent in the corner; a tap makes it large and back
+    var W = table(b.W), shown = W[1] && W[1][0] === "base" && setting("mapStyle", "real") === "real", box = id("world"), dot = box.lastChild;
+    if (!shown) { box.style.display = "none"; worldKey = ""; return; }
+    if (worldKey !== b.W) {
+      worldKey = b.W; box.style.display = "none";
+      assemble(W, function (picture) { if (worldKey !== b.W) return; if (!picture) { setTimeout(function () { worldKey = ""; }, 20000); return; } var c = box.firstChild; c.width = picture.width; c.height = picture.height; c.getContext("2d").drawImage(picture, 0, 0); box.style.display = "block"; });
+    }
+    dot.style.display = feed.worldX || feed.worldY ? "" : "none";
+    dot.style.left = feed.worldX * 100 + "%"; dot.style.top = feed.worldY * 100 + "%";
+  }
+
+  function map(b) {
+    var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", known = feed.hasPosition && !!feed.map;
+    var fresh = +Z[0] === feed.map, S = table(b.S), M = table(b.M), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
+    if (townZone !== feed.map) { townZone = feed.map; town = aim = null; look.follow = true; }
+    var across = +Z[8] || 0, down = +Z[9] || 0;
+    function away(x, y) {                    // "340 yards east"
+      var dx = x - feed.x, dy = y - feed.y, far = Math.hypot(dx * across, dy * down);
+      if (!known || !across) return { far: Math.hypot(dx * 1.5, dy), say: known ? direction(dx * 1.5, dy) : "" };
+      return { far: far, say: far < 10 ? "Here" : number(far) + " yd " + direction(dx * across, dy * down) };
+    }
+    // everyone and everything worth a mark: kind, name, small print, x, y, layer
+    var spots = [];
+    if (polestar && +S[0] === feed.map) S.slice(1).forEach(function (s) { var r = ROLE[s[0]]; if (r) spots.push({ kind: r[0], role: r[1], name: s[1], note: s[2] || r[1], x: +s[3], y: +s[4], layer: r[2] }); });
+    var told = spots.some(function (s) { return s.kind === "flight"; });
+    if (M[0] && +M[0][0] === feed.map) M.slice(1).forEach(function (m) {
+      if (m[0] === "flight" ? !told : true) spots.push({ kind: m[0] === "flight" ? "flight" : "town", role: m[0] === "flight" ? "Flight" : "Place", name: m[1], note: m[0] === "flight" ? "Flight" : "", x: +m[2], y: +m[3], layer: m[0] === "flight" ? "flights" : "names", solo: true });
+    });
+
+    id("land").style.display = known ? "" : "none";
+    put("where", known ? esc(fresh ? Z[1] : "\u2026") + (fresh && Z[2] && Z[2] !== Z[1] ? "<small>" + esc(Z[2]) + "</small>" : "") : feed.instance ? "Inside" + (fresh ? " " + esc(Z[1]) : "") : "No map here");
+    id("spot").style.display = known ? "" : "none";
+    if (known) put("spot", (feed.x * 100).toFixed(1) + ", " + (feed.y * 100).toFixed(1));
+    var all = table(b.Q).filter(function (q) { return q[4]; }), near = !fresh ? [] : all.filter(function (q) { return q[5] !== "" || q[3] === Z[1]; });
+    near.sort(function (p, q) { return (q[2] - p[2]) || ((q[5] !== "") - (p[5] !== "")) || (p[1] - q[1]); });
+    if (known) {
+      zoneGlass(feed.map, who);
+      light(feed.x * MAP_W, feed.y * MAP_H);
+      realMap(b.A, setting("mapStyle", "real") === "real");
+      fitView(feed.x * MAP_W, feed.y * MAP_H);
+      put("marks", marks(spots, guide, near));
+    } else put("marks", "");
+    put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
+      return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
+    worldMap(b, Z, guide);
+
+    var line = "";
+    if (guide) {
+      var a = guide.map === feed.map ? away(guide.x, guide.y).say : "";
+      line = guide.map !== feed.map ? [guide.yards === null ? "" : number(guide.yards) + " yd", Z[6] ? "in " + Z[6] : ""].filter(Boolean).join(" ") : guide.yards !== null && guide.yards < 10 ? "Here" : a;
+    }
+    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") : "Next step") + "</h2>" + (guide ? '<b class="cutoff">' + esc(Z[5] || "Marked on the map") + '</b><div class="dim">' + esc(line) + "</div>" : none("No guide running")));
+    var fits = tall ? 7 : 4;
+    put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
+      return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q)) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
+
+    // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
+    var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
+    spots.forEach(function (s) { s.away = away(s.x, s.y); });
+    if (here.length) list = here;
+    else list = spots.filter(function (s) { return !best[s.role] || s.away.far < best[s.role].away.far ? (best[s.role] = s, true) : false; }).filter(function (s) { return best[s.role] === s; });
+    var shown = list.slice(0, 7);
+    if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
+    put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
+      return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
+    }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>");
+  }
+  id("town").addEventListener("pointerdown", function (e) {
+    var r = e.target.closest("[data-aim]");
+    if (!r) return;
+    var a = r.dataset.aim.split("|"), next = { x: +a[0], y: +a[1], name: a.slice(2).join("|") };
+    aim = aim && aim.x === next.x && aim.y === next.y && aim.name === next.name ? null : next;
+    draw();
+  });
+
+  function marks(spots, guide, quests) {
+    var list = [], s = "", flag = "", goal = null, me = at(feed.x, feed.y), x = me[0], y = me[1];
+    function way(to, dash) {
+      var d = "M" + x.toFixed(0) + " " + y.toFixed(0) + "L" + to[0].toFixed(0) + " " + to[1].toFixed(0);
+      s += '<path d="' + d + '" stroke="#0b0c0e" stroke-width="12" stroke-linecap="round" opacity=".85"/><path d="' + d + '" stroke="#fff6da" stroke-width="5" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
+    }
+    if (guide && guide.map === feed.map && layers.guide) { var g = goal = at(guide.x, guide.y); way(g, "2 13"); flag = "<g transform=\"translate(" + g[0].toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>"; }
+    if (aim) { var t = at(aim.x, aim.y); way(t, "16 13"); }
+    quests.forEach(function (q) { if (q[5] !== "") { var p = at(+q[5], +q[6]); list.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1]]); } });
+    // people who would sit on top of each other share one house, which opens their list
+    var groups = [];
+    spots.forEach(function (o) {
+      var p = at(o.x, o.y), g;
+      o.town = null;
+      if (o.layer !== "names" && !layers[o.layer]) return;
+      if (o.solo || o.kind === "flight") return list.push([o.kind, o.kind === "flight" ? "" : o.name, p[0], p[1]]);
+      g = groups.filter(function (k) { return Math.hypot(k.p[0] - p[0], k.p[1] - p[1]) < 46; })[0];
+      if (g) g.all.push(o); else groups.push({ p: p, all: [o] });
+    });
+    groups.forEach(function (g) {
+      var key = g.all[0].name + g.all[0].x;
+      if (g.all.length > 1) g.all.forEach(function (o) { o.town = key; });
+      var place = g.all.length > 1 && list.filter(function (m) { return m[0] === "town" && !m[4] && Math.hypot(m[2] - g.p[0], m[3] - g.p[1]) < 70; })[0];
+      if (place) { place[2] = g.p[0]; place[3] = g.p[1]; place[4] = key; return; }      // the town's own mark opens its list
+      list.push([g.all.length > 1 ? "town" : g.all[0].kind, "", g.p[0], g.p[1], g.all.length > 1 ? key : null]);
+    });
+    // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
+    var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - (tall ? 422 : 290), VIEW_H - (tall ? 290 : 200), VIEW_W, VIEW_H]];
+    function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
+    list = list.filter(function (m) { return m[2] > -20 && m[3] > -20 && m[2] < VIEW_W + 20 && m[3] < VIEW_H + 20 && clear(m[2] - 22, m[3] - 22, m[2] + 22, m[3] + 22); });
+
+    // The game's own map has the names of towns written on it already.
+    // Names go to the right of their mark, or the left if that is taken, or are left off. Earlier marks have first pick.
+    var taken = list.map(function (m) { return [m[2] - 24, m[3] - 24, m[2] + 24, m[3] + 24]; });
+    taken = taken.concat([[x - 30, y - 30, x + 30, y + 30]], covers);
+    pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+    list.forEach(function (m) {
+      var w = pen.measureText(m[1]).width, text = "";
+      if (m[1] && !(m[0] === "town" && land.ready)) [1, -1].some(function (side) {
+        var from = side > 0 ? m[2] + 28 : m[2] - 28 - w, box = [from, m[3] - 16, from + w, m[3] + 16];
+        if (box[0] < 6 || box[2] > VIEW_W - 6 || taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) return false;
+        taken.push(box);
+        text = '<text x="' + 29 * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(m[1]) + "</text>";
+        return true;
+      });
+      s += '<g transform="translate(' + m[2].toFixed(0) + " " + m[3].toFixed(0) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0])) + text + "</g>";
+    });
+    s += flag;
+    // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
+    s += '<g transform="translate(' + x.toFixed(0) + " " + y.toFixed(0) + ") rotate(" + (-feed.facing).toFixed(0) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
+      (feed.hasFacing ? '<path d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g>";
+    return '<svg width="' + VIEW_W + '" height="' + VIEW_H + '" fill="none">' + s + "</svg>";
+  }
+
+  // ---------------------------------------------------------------- Quests
+  function hard(level) {                     // the game says this with a colour; here it is a shape and a word
+    var d = level - feed.level;
+    return d >= 5 ? "\u25b2\u25b2 very hard" : d >= 3 ? "\u25b2 hard" : level <= feed.level - 5 - Math.floor(feed.level / 10) ? "\u25bd easy" : "";
+  }
+  function card(q) {
+    var done = q[2] === "1", level = hard(+q[1]);
+    return '<div class="q' + (done ? " done" : "") + (q[8] ? " tagged" : "") + '"><div class="t">' + (done ? icon("done") : "") + '<b class="cutoff">' + esc(q[4]) + "</b><small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + "</div>" +
+      (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o) { return "<small>" + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
+  }
+  function quests(b) {
+    var all = table(b.Q).filter(function (q) { return q[4]; }), zone = (table(b.Z)[0] || [])[1], groups = {}, order = [], log = id("log");
+    var ready = all.filter(function (q) { return q[2] === "1"; });
+    all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
+    order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
+    put("log", (ready.length ? "<h3>Ready to hand in</h3>" + ready.map(card).join("") : "") + order.map(function (z) { return "<h3>" + esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + "</h3>" + groups[z].map(card).join(""); }).join("") || none("Your quest log is empty", "Q"));
+    // On the tall layout the cards are as large as lets the whole log fit.
+    for (var q = tall ? 1.4 : 1; ; q -= .05) { log.style.setProperty("--q", q.toFixed(2)); if (q <= 1.01 || log.scrollWidth <= log.clientWidth + 4) break; }
+    var step = log.clientWidth + 28, count = Math.max(1, Math.ceil((log.scrollWidth - 4) / step));      // columns that do not fit run off to the right, a page at a time
+    questPage %= count;
+    glow("quests", ready.length ? 1 : 0);           // the lantern is lit when a quest is ready to hand in
+    log.scrollLeft = questPage * step;
+    id("more").style.display = count > 1 ? "block" : ""; id("more").textContent = questPage + 1 + " of " + count + " \u25b8";
+  }
+  id("more").addEventListener("pointerdown", function () { questPage++; draw(); });
+
+  // ---------------------------------------------------------------- Bags
+  var picked = null, KEEP = { 0: 1, 5: 1, 6: 1, 12: 1 };        // food and potions, reagents, ammunition and quest things are never offered for sale
+  function bags(b) {
+    var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), room = 120, lines = tall ? 14 : 8;
+    glow("bags", feed.slots ? Math.min(1, feed.free / feed.slots * 2.5) : 1);      // the chest dims as the bags fill
+    put("free", "<b>" + feed.free + "</b> free of " + feed.slots);
+    var one = picked && items.filter(function (r) { return r[0] === picked; })[0];
+    put("picked", one ? esc(one[0]) + (+one[3] ? ", " + money(+one[3]) + (+one[1] > 1 ? " for " + one[1] : "") : "") : "");
+    var show = items.slice(0, room), empty = Math.max(0, Math.min(feed.free, room - show.length));
+    // the largest squares that let everything fit
+    var wide = id("grid").clientWidth + 7, high = id("grid").clientHeight + 7, size = 118, across;
+    while (size > 40 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < show.length + empty) size--;
+    id("grid").style.gridTemplateColumns = "repeat(" + across + "," + size + "px)"; id("grid").style.gridAutoRows = size + "px";
+    put("grid", show.map(function (r) {
+      return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+r[1] > 1 ? "<b>" + r[1] + "</b>" : "") + "</i>";
+    }).join("") + new Array(empty + 1).join('<div class="e"></div>'));
+    var sell = items.filter(function (r) { return r[2] !== "0" && +r[3] > 0 && !KEEP[r[5]]; });
+    var top = [];
+    if (+h[2]) top.push(row(null, "Junk", money(+h[3])));
+    if (h[8]) top.push(row(null, "Repair bill", money(+h[8])));
+    put("worth", top.join("") + sell.slice(0, lines - top.length).map(function (r) { return row(r[4], r[0], money(+r[3]), "", +r[1]); }).join("") || none("Nothing a vendor would buy", "B"));
+  }
+  id("grid").addEventListener("pointerdown", function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
+
+  // ---------------------------------------------------------------- Crafting
+  function crafting(b) {
+    var P = table(b.P), skills = P.filter(function (r) { return r[0] === "skill"; }), make = P.filter(function (r) { return r[0] === "make"; });
+    put("skills", skills.slice(0, 5).map(function (r) {
+      return '<div class="skill">' + pic(r[4]) + "<b>" + esc(r[1]) + '</b><canvas data-v="' + (+r[3] ? r[2] / r[3] : 0) + '" data-n="12"></canvas><b>' + r[2] + " / " + r[3] + "</b></div>"; }).join("") || none("No professions yet", "P"));
+    bars(id("skills"));
+    var unread = skills.filter(function (r) { return r[5] !== "1" && r[1]; }).map(function (r) { return r[1]; });
+    glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
+    id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(12, make.length) / 2)));
+    put("make", make.slice(0, 12).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") ||
+      none(unread.length && unread.length === skills.length ? "Open each profession once" : "Nothing from what you carry", "P"));
+  }
+
+  // ---------------------------------------------------------------- Session
+  var STANDING = ["", "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honoured", "Revered", "Exalted"];
+  var DIARY = { zone: ["guide", "Entered "], level: ["trainer", "Reached level "], quest: ["done", "Handed in "], enter: ["fight", "Entered "], leave: ["fight", "Left "], death: ["fight", "Died in "] };
+  // The sand in the hourglass runs down as you near the next level. Sizes are those of tests/cut_scene.py.
+  var UPPER = [[290, 250, 710], [380, 240, 722], [440, 246, 712], [490, 258, 697], [550, 300, 655], [620, 355, 605], [700, 420, 540], [760, 455, 510], [806, 468, 494]];
+  var LOWER = [[860, 466, 498], [890, 432, 532], [950, 370, 595], [1020, 305, 655], [1100, 262, 700], [1190, 240, 726], [1250, 250, 716], [1300, 290, 680], [1335, 360, 610]];
+  function inside(rows, y) {                 // the left and right of the glass at a height
+    for (var i = 1; i < rows.length - 1 && rows[i][0] < y; i++);
+    var p = rows[i - 1], q = rows[i], k = (y - p[0]) / (q[0] - p[0]);
+    return [p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+  }
+  function level(rows, share) {              // how high the sand stands when it fills this share of a bulb
+    var all = 0, y, w, need, last = rows[rows.length - 1][0];
+    for (y = rows[0][0]; y < last; y += 5) { w = inside(rows, y); all += w[1] - w[0]; }
+    need = all * share;
+    for (y = last - 5; y > rows[0][0] && need > 0; y -= 5) { w = inside(rows, y); need -= w[1] - w[0]; }
+    return y;
+  }
+  function pour(done) {
+    done = Math.round(done * 100) / 100;
+    var a = level(UPPER, .8 * (1 - done)), b = level(LOWER, .8 * done), u = inside(UPPER, a), l = inside(LOWER, b), s = "";
+    function image(name, x, y, w, h, more) { return '<image href="art/' + name + '.webp" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" preserveAspectRatio="none"' + (more || "") + "/>"; }
+    function body(y, end, name) { return '<clipPath id="' + name + '"><rect y="' + y + '" width="960" height="' + (end - y) + '"/></clipPath>' + image("sand", 0, 0, 960, 1560, ' clip-path="url(#' + name + ')"'); }
+    // The surface and the hill are painted at one width and drawn at the width of the glass where they lie.
+    function lid(name, x, y, left, tip, across, w, h) { var k = (x[1] - x[0]) / across; return image(name, x[0] - left * k, y - tip * k, w * k, h * k); }
+    if (done < 1) {
+      var foot = done > .02 ? b - 118 * (l[1] - l[0]) / 487 : 1330;
+      s += '<clipPath id="run"><rect y="780" width="960" height="' + (foot - 780) + '"/></clipPath>' + image("sand-run", 462, 795, 40, 540, ' clip-path="url(#run)"');
+      s += body(a, 833, "sandA") + lid("sand-top", u, a, 8, 48, 439, 456, 96);
+    }
+    if (done > .02) s += body(b, 1345, "sandB") + lid("sand-hill", l, b, 8, 134, 487, 504, 207);
+    put("hourglass", s);
+  }
+  function session(b) {
+    pour(!on("lightUp") || !+(table(b.I)[0] || [])[4] ? .5 : feed.xp / 100);
+    id("status").textContent = "Status " + (trouble().length ? "\u26a0" : "\u2713");
+    part("Session", ["totals"], function () {
+      var N = (table(b.N)[0] || []).map(Number), need = +(table(b.I)[0] || [])[4] || 0, played = N[0] || 0, rate = played >= 300 ? N[1] / played : 0;     // a rate from under five minutes is noise
+      var left = need * (1 - feed.xp / 100), list = [["Played", b.N ? span(played) : "\u2013"], ["Gold made", b.N ? money(N[2]) : "\u2013"]];
+      if (need) list.push(["XP an hour", rate ? number(rate * 3600) : "\u2013"], ["Next level in", rate ? span(left / rate) : "\u2013"]);
+      list.push(["Quests done", b.N ? N[3] : "\u2013"], ["Deaths", b.N ? N[4] : "\u2013"], ["Frame rate", feed.live ? feed.fps : "\u2013"], ["Delay", feed.live ? feed.delay + " ms" : "\u2013"]);
+      put("totals", list.map(function (t) { return '<div class="tot"><b>' + esc(t[1]) + "</b><small>" + t[0] + "</small></div>"; }).join("")); });
+    part("Diary", ["diary"], function () { put("diary", table(b.L).filter(function (l) { return DIARY[l[1]]; }).slice(tall ? -16 : -10).reverse().map(function (l) {
+      var d = new Date(l[0] * 1000), k = DIARY[l[1]];
+      return '<div class="r"><time>' + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "</time>" + icon(k[0]) + "<span>" + k[1] + esc(l[2]) + "</span>" + (l[3] ? "<small>" + l[3] + " min</small>" : "") + "</div>"; }).join("") || none("Nothing yet", "L")); });
+    part("Reputation", ["reps"], function () {
+      var R = table(b.R).filter(function (r) { return r[0]; }), size = tall ? 14 : 8, count = Math.max(1, Math.ceil(R.length / size));
+      repPage %= count;
+      id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
+      put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
+        return '<div class="rep"><span class="cutoff">' + esc(r[0]) + '</span><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><b>' + (STANDING[+r[1]] || "") + "</b></div>"; }).join("") || none("Nobody knows you yet", "R"));
+      bars(id("reps")); });
+  }
+  id("status").addEventListener("pointerdown", function (e) { e.stopPropagation(); statusOpen = true; draw(); });
+  id("moreRep").addEventListener("pointerdown", function () { repPage++; draw(); });
+
+  // ---------------------------------------------------------------- how each piece is doing
+  // The same page waits for the first reading and, later, opens from the header when something needs a look.
+  var statusOpen = false;
+  var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
+  // One row for each piece: its name, "ok", "note" or "bad", and a few words.
+  function standing() {
+    var b = feed && feed.blocks || {}, H = {}, broken = Object.keys(slips), list = [], seen = !!feed && !!feed.protocol, same = seen && feed.protocol === PROTOCOL;
+    table(b.H).forEach(function (h) { if (h[0] !== "fault") H[h[0]] = h; });
+    Object.keys(faults).forEach(function (f) { var n = PARTS[f] || f; if (broken.indexOf(n) < 0) broken.push(n); });
+    var helper = !!feed && failures < 3, game = H.game, link = H.link;
+    list.push(["Helper", helper ? "ok" : "bad", helper ? feed.helper : "Not running"]);
+    list.push(["Game", !helper ? "note" : /not running/.test(feed.status) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
+      !helper ? "Unknown" : /not running/.test(feed.status) ? "Not running" : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
+    list.push(["Add-on", !seen ? "bad" : !same ? "bad" : helper && feed.live ? "ok" : "note", !seen ? "Not seen: log in, and keep the game's corner uncovered" : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel" : "Older than this panel") : (H.addon ? H.addon[1] : "") + (helper && feed.live ? "" : ", last seen earlier")]);
+    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Not linked" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    var art = feed && feed.pictures || "";
+    list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);
+    list.push(["Panel", broken.length ? "bad" : "ok", broken.length ? "Not available: " + broken.join(", ") : VERSION]);
+    return list;
+  }
+  function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
+  function setup(ready) {
+    var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
+    put("setup", "<h2>" + (ready ? "Status" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : "") + "</h2>" + standing().map(function (p) {
+      return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span></div>"; }).join(""));
+  }
+  id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
+
+  // ---------------------------------------------------------------- the settings page, for the edition without iCUE
+  // Made from the same list in index.html that iCUE makes its own from.
+  var settingsOpen = false, words = function (t) { return t.replace(/tr\('([^']*)'\)/g, "$1"); };
+  function settingsPage() {
+    id("settings").style.display = settingsOpen ? "flex" : "none";
+    if (!settingsOpen) return;
+    var all = {};
+    [].forEach.call(document.querySelectorAll('meta[name="x-icue-property"]'), function (m) {
+      var d = m.dataset, standard = d.default.replace(/'/g, "");
+      all[m.content] = { name: words(d.label), kind: d.type, standard: d.type === "switch" ? standard === "true" : standard, choices: [] };
+      (d.values || "").replace(/'key':'([^']*)','value':tr\('([^']*)'\)/g, function (x, key, value) { all[m.content].choices.push([key, value]); });
+    });
+    settingsPage.all = all;
+    put("settings", "<h2>Settings<button data-settings>Close</button></h2><div class=\"all\">" + JSON.parse(id("x-icue-groups").textContent).map(function (g) {
+      return "<h3>" + esc(words(g.title)) + "</h3>" + g.properties.map(function (p) {
+        var s = all[p], v = setting(p, s.standard), text = s.kind === "switch" ? (v ? "\u2713 On" : "Off") : s.choices.filter(function (c) { return c[0] === v; })[0][1];
+        return '<button class="set' + (v ? "" : " off") + '" data-set="' + p + '"><span>' + esc(s.name) + "</span><b>" + esc(text) + "</b></button>"; }).join(""); }).join("") + "</div>");
+  }
+  id("settings").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-set]");
+    if (!b) return;
+    var name = b.dataset.set, s = settingsPage.all[name], v = setting(name, s.standard), mine = store("glasswright:settings") || {}, keys = s.choices.map(function (c) { return c[0]; });
+    mine[name] = s.kind === "switch" ? !v : keys[(keys.indexOf(v) + 1) % keys.length];      // a tap moves on to the next choice
+    store("glasswright:settings", mine); draw();
+  });
+  id("stage").addEventListener("click", function (e) {
+    if (e.target.closest("[data-settings]")) { settingsOpen = !settingsOpen; draw(); }
+    if (e.target.closest("[data-full]")) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+  });
+
+  var DRAW = { character: character, map: map, quests: quests, bags: bags, crafting: crafting, session: session };
+  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
+  function draw() {
+    var b = feed && feed.blocks, ready;
+    faults = {};
+    if (b) table(b.H).forEach(function (h) { if (h[0] === "fault") faults[h[1]] = true; });
+    ready = !!(b && (b.I || faults.I) && (b.Z || faults.Z) && feed.protocol === PROTOCOL);
+    if (ready) cls = (table(b.I)[0] || [])[1] || cls;
+    classArt();
+    rail();
+    settingsPage();
+    var pages = ready && !statusOpen;
+    PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && p[0] === page); });
+    id("setup").style.display = pages || settingsOpen ? "none" : "flex";
+    var stopped = failures >= 3 ? "The Glasswright helper has stopped" : feed && !feed.live ? feed.status : "";
+    id("notice").style.display = pages && stopped ? "block" : "none";
+    put("notice", "Not live: " + esc(stopped));
+    id("head").style.display = pages && !settingsOpen ? "" : "none";
+    if (!pages || settingsOpen) { setup(ready); return panes(); }
+    part("Header", [], function () { head(b); });
+    part(PAGES.filter(function (p) { return p[0] === page; })[0][1], BOXES[page], function () { DRAW[page](b); });
+    panes();
+  }
+
+  // ---------------------------------------------------------------- fitting the screen, and the clock
+  // At its own size nothing is scaled at all, which keeps the text sharp. Some Edges run one row short, at 2560 by 719: that counts as full size.
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight, shape = ALONE && w / h < 2.6;
+    if (shape !== tall) {
+      tall = shape; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
+      id("stage").classList.toggle("tall", tall); pictures();
+    }
+    var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
+    stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
+    if (ALONE) { stage.left = Math.max(0, (w / s - 2560) / 2) + "px"; stage.top = Math.max(0, (h / s - H) / 2) + "px"; }      // in the middle of what is left over
+  }
+  window.addEventListener("resize", function () { fit(); draw(); });
+  if (ALONE) document.title = "Glasswright";
+  fit();
+
+  function ask() {
+    var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 2000);
+    fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { return r.json(); })
+      .then(function (d) { feed = d; failures = 0; }, function () { failures++; })
+      .then(function () {
+        clearTimeout(late);
+        try { draw(); } catch (e) { console.error(e); }
+        setTimeout(ask, failures ? 2000 : page === "map" && feed.live ? 200 : 500);
+      });
+  }
+  draw();
+  ask();
+})();

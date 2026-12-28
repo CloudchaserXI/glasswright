@@ -1,0 +1,300 @@
+/* Glasswright: everything drawn as glass. The class window (until there is a picture for the class) and the map. */
+window.Glass = (function () {
+  "use strict";
+
+  function dice(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  function clip(poly, nx, ny, d) {
+    var out = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length], da = a[0] * nx + a[1] * ny - d, db = b[0] * nx + b[1] * ny - d;
+      if (da <= 0) out.push(a);
+      if ((da < 0) !== (db < 0) && da !== db) { var t = da / (da - db); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]); }
+    }
+    return out;
+  }
+
+  /* Cuts a sheet of glass into pieces: [{x, y, points}]. The same seed always gives the same pieces. */
+  function cut(w, h, size, seed) {
+    var r = dice(seed), at = [], out = [];
+    for (var j = -1; j < h / size + 1; j++) for (var i = -1; i < w / size + 1; i++)
+      at.push([(i + .5 + (r() - .5) * .84 + Math.abs(j % 2) * .5) * size, (j + .5 + (r() - .5) * .84) * size]);
+    at.forEach(function (p) {
+      var poly = [[0, 0], [w, 0], [w, h], [0, h]];
+      for (var k = 0; k < at.length && poly.length; k++) {
+        var q = at[k], nx = q[0] - p[0], ny = q[1] - p[1];
+        if (q === p || Math.abs(nx) > 3.2 * size || Math.abs(ny) > 3.2 * size) continue;
+        poly = clip(poly, nx, ny, (q[0] * q[0] + q[1] * q[1] - p[0] * p[0] - p[1] * p[1]) / 2);
+      }
+      if (poly.length > 2) out.push({ x: p[0], y: p[1], points: poly.map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ") });
+    });
+    return out;
+  }
+
+  function mix(a, b, t) {
+    t = Math.max(0, Math.min(1, t));
+    var s = "#";
+    for (var i = 1; i < 7; i += 2) { var x = parseInt(a.substr(i, 2), 16), y = parseInt(b.substr(i, 2), 16); s += ("0" + Math.round(x + (y - x) * t).toString(16)).slice(-2); }
+    return s;
+  }
+
+  // ---------------------------------------------------------------- class windows
+  /* accent, then the glass from top to bottom */
+  var CLASSES = {
+    HUNTER: ["#e8b45c", "#e2a24a", "#3f7a6a", "#16362f"], DRUID: ["#f0a868", "#d98a4e", "#5d6f4a", "#1c3226"],
+    PRIEST: ["#f2d58a", "#f6e6b4", "#8a7cc4", "#2b2a57"], MAGE: ["#8fd0f0", "#bfe6f5", "#4a86b8", "#1c2f5c"],
+    WARRIOR: ["#e0b088", "#d9a26f", "#8c5a44", "#3a2222"], PALADIN: ["#f3b6cb", "#f7dfa6", "#c47f98", "#4a2740"],
+    ROGUE: ["#f0e07a", "#cdbf62", "#5f6470", "#1e2129"], SHAMAN: ["#8db8f5", "#9fd4d6", "#3e6fa8", "#1a2c50"],
+    WARLOCK: ["#c3b0f2", "#b08fd8", "#5e4a8c", "#1f2a2a"]
+  };
+  function accent(cls) { return (CLASSES[cls] || CLASSES.HUNTER)[0]; }
+
+  var LEAD = 'stroke="#0b0c0e" stroke-linejoin="round" stroke-linecap="round"', THICK = LEAD + ' stroke-width="7"', THIN = LEAD + ' stroke-width="4"';
+  function hills(near, far) {
+    return '<path d="M0 520Q140 455 270 505T520 480V664H0Z" fill="' + far + '" ' + THICK + '/><path d="M0 590Q180 535 330 575T520 560V664H0Z" fill="' + near + '" ' + THICK + '/>';
+  }
+  var SCENES = {
+    HUNTER: function () {
+      var s = '<circle cx="260" cy="200" r="118" fill="#f3dda2" ' + THICK + '/><path d="M260 82v236M142 200h236" ' + THIN + '/>';
+      [[60, 470, 1.1], [160, 510, .8], [395, 500, .9], [480, 460, 1.15]].forEach(function (t) {
+        for (var i = 0; i < 3; i++) {
+          var x = t[0], k = t[2], y = t[1] - 150 * k + i * 62 * k, w = (38 + i * 20) * k;
+          s += '<path d="M' + x + " " + (y - 62 * k) + "L" + (x + w) + " " + (y + 34 * k) + "H" + (x - w) + 'Z" fill="' + mix("#2f6b58", "#123029", i / 2.6) + '" ' + THICK + "/>";
+        }
+      });
+      return s + hills("#12332b", "#1d4a3d") +
+        '<path d="M108 266L260 470L414 266" fill="none" stroke="#0b0c0e" stroke-width="13"/><path d="M108 266L260 470L414 266" fill="none" stroke="#f4efe2" stroke-width="5"/>' +
+        '<path d="M252 150H268V470H252Z" fill="#d79a45" ' + THICK + '/><path d="M260 74L290 152H230Z" fill="#e9eef0" ' + THICK + '/><path d="M260 74V152" ' + THIN + "/>" +
+        '<path d="M150 250Q262 176 372 250Q396 268 420 262Q398 292 366 278Q262 214 156 278Q124 292 102 262Q126 268 150 250Z" fill="#a8603a" ' + THICK + '/><path d="M236 196H284V240H236Z" fill="#e2a24a" ' + THICK + "/>" +
+        '<path d="M252 400L222 430V500L252 470ZM268 400L298 430V500L268 470Z" fill="#c9503c" ' + THICK + "/>";
+    },
+    DRUID: function () {
+      // a crescent moon behind an old oak
+      var s = '<circle cx="260" cy="205" r="150" fill="#33455a" ' + THICK + '/><path d="M330 72A150 150 0 1 0 330 338A118 118 0 1 1 330 72Z" fill="#f6ead0" ' + THICK + "/>" + hills("#1a3324", "#2c4d33");
+      s += '<path d="M232 600Q250 500 236 420L176 350L196 336L246 384L252 300H272L276 384L330 332L350 348L288 424Q276 500 296 600Z" fill="#7a5236" ' + THICK + '/><path d="M262 420V590" ' + THIN + "/>";
+      [[150, 330, 62], [370, 326, 62], [206, 262, 66], [318, 258, 66], [262, 210, 70], [262, 312, 46]].forEach(function (c, i) {
+        s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '" fill="' + ["#4d7a45", "#3f6b40", "#6b9450", "#5a8748", "#86a858", "#4d7a45"][i] + '" ' + THICK + "/>";
+        s += '<path d="M' + c[0] + " " + (c[1] - c[2]) + "V" + (c[1] + c[2]) + "M" + (c[0] - c[2]) + " " + c[1] + "H" + (c[0] + c[2]) + '" ' + THIN + "/>";
+      });
+      return s;
+    },
+    PRIEST: function () {
+      var s = "", c = 260, m = 235;
+      for (var i = 0; i < 24; i++) {
+        var a = i * Math.PI / 12, h = Math.PI / 24, R = i % 2 ? 250 : 205;
+        s += '<polygon points="' + [[104, a - h], [R, a], [104, a + h]].map(function (p) { return (c + p[0] * Math.cos(p[1])).toFixed(1) + "," + (m + p[0] * Math.sin(p[1])).toFixed(1); }).join(" ") + '" fill="' + (i % 2 ? "#f0c65c" : "#fbeec4") + '" ' + THIN + "/>";
+      }
+      return s + '<circle cx="260" cy="235" r="108" fill="#fdf6df" ' + THICK + '/><circle cx="260" cy="235" r="78" fill="#8fb4dc" ' + THICK + "/>" +
+        '<path d="M260 150C300 215 304 246 260 316C216 246 220 215 260 150Z" fill="#fff8e2" ' + THICK + '/><path d="M260 200C276 232 277 250 260 288C243 250 244 232 260 200Z" fill="#f0b94a" ' + THIN + "/>" +
+        '<path d="M236 316H284V500H236Z" fill="#fbf1d2" ' + THICK + '/><path d="M196 500H324L306 540H214Z" fill="#e0aa45" ' + THICK + "/>" + hills("#3a3270", "#4a3f86").replace(/^.*?\/>/, "");
+    }
+  };
+  function plain(c) {      // a star, for classes with no picture yet
+    var s = "", at = function (r, k) { var a = k * Math.PI / 8 - Math.PI / 2; return (260 + r * Math.cos(a)).toFixed(1) + " " + (320 + r * Math.sin(a)).toFixed(1); };
+    s += '<circle cx="260" cy="320" r="172" fill="' + c[3] + '" ' + THICK + "/>";
+    for (var i = 0; i < 16; i += 2) {
+      var long = i % 4 === 0 ? 214 : 138;
+      s += '<path d="M' + at(0, 0) + "L" + at(62, i - 1) + "L" + at(long, i) + 'Z" fill="' + mix(c[1], "#ffffff", .35) + '" ' + THICK + '/><path d="M' + at(0, 0) + "L" + at(62, i + 1) + "L" + at(long, i) + 'Z" fill="' + c[2] + '" ' + THICK + "/>";
+    }
+    return s;
+  }
+  var ARCH = "M4 660V170Q34 34 260 4Q486 34 516 170V660Z";
+  var FRAME = '<path d="' + ARCH + '" fill="none" stroke="#0b0c0e" stroke-width="12"/><path d="' + ARCH + '" fill="none" stroke="#6d747c" stroke-width="3"/>';
+  function frame() { return '<svg viewBox="0 0 520 664" width="520" height="664">' + FRAME + "</svg>"; }
+  /* The arched window. art is the address of a painted picture for the class; without one the scene is drawn here. */
+  function classWindow(cls, art) {
+    var c = CLASSES[cls] || CLASSES.HUNTER, r = dice(7), w = 520, h = 664, arch = ARCH, s = "";
+    if (art) s = '<image href="' + art + '" width="520" height="664" preserveAspectRatio="xMidYMid slice"/>';
+    else cut(w, h, 58, 3).forEach(function (p) {
+      var t = p.y / h + (r() - .5) * .3;
+      s += '<polygon points="' + p.points + '" fill="' + mix(mix(c[1], c[2], t * 1.7), c[3], t * 1.3 - .55) + '" ' + LEAD + ' stroke-width="5"/>';
+    });
+    return '<svg viewBox="0 0 520 664" width="520" height="664"><defs><radialGradient id="light" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient>' +
+      '<clipPath id="arch"><path d="' + arch + '"/></clipPath></defs><g clip-path="url(#arch)">' + s + (art ? "" : (SCENES[cls] || plain)(c) + '<rect width="520" height="664" fill="url(#light)"/>') + '</g>' +
+      FRAME + '</svg>';
+  }
+
+  /* The parts of a painted window that can light up: x, y, width, height within the 520 by 664 window. */
+  var PARTS = {
+    MAGE: { fire: [91, 198.5, 119.5, 172.5], crystal: [220, 83, 79, 133.5], snow: [297.5, 249, 151.5, 176], owl: [91, 409, 123.5, 173] },
+    WARLOCK: { imp: [44, 292.5, 140, 177.5], fire: [187, 233, 147, 251], shard1: [338.5, 361, 149, 57], shard2: [334.5, 262.5, 128, 99], shard3: [312, 181.5, 78, 138] },
+    ROGUE: { lantern: [105, 274, 80.5, 145], raven: [314.5, 306.5, 155, 141.5], daggers: [154.5, 191, 210.5, 349] },
+    PRIEST: { sun: [0, 0, 262, 613], eclipse: [257.5, 0, 262.5, 613], flame: [236, 214, 48.5, 98.5] },
+    SHAMAN: { wolf: [130, 177.5, 320, 289], bolt: [268, 97, 146.5, 178], fire: [56.5, 421, 73.5, 111.5], earth: [171.5, 460, 66, 81], water: [279.5, 461.5, 76.5, 79.5], air: [397, 444, 72, 85.5] },
+    PALADIN: { hammer: [198, 222, 124, 247.5], shield: [78, 387.5, 140.5, 248], dove: [357.5, 281, 123.5, 157.5] },
+    WARRIOR: { sword: [195, 120, 131, 341.5], shield: [80.5, 413.5, 156.5, 195.5], fire: [286.5, 373, 143.5, 217.5] },
+    HUNTER: { wolf: [295, 387.5, 199, 248.5], arrow: [246, 182.5, 27.5, 240] },
+    DRUID: { bear: [18.5, 415, 186, 143], cat: [312.5, 419, 199, 137.5], moon: [172.5, 138, 170.5, 182], tree: [14.5, 45.5, 476.5, 571], leaves: [20.5, 171.5, 477, 259] }
+  };
+  /* The same picture again, only the parts, each laid exactly over itself and shown when it is lit. */
+  function parts(cls) {
+    var set = PARTS[cls] || {}, name = cls.toLowerCase();
+    return Object.keys(set).map(function (k) {
+      var b = set[k];
+      return '<img class="part" data-part="' + k + '" src="art/' + name + "-" + k + '.webp" style="left:' + b[0] + "px;top:" + b[1] + "px;width:" + b[2] + "px;height:" + b[3] + 'px">';
+    }).join("");
+  }
+
+  /* Breaks in a window, from the rim inwards: amount goes from 0 (none) to 1. The same wear always gives the same breaks. */
+  //          rim x, y, heading, length, width, and the wear at which it starts
+  var BREAKS = [[462, 98, 2.35, 200, 15, 0], [4, 318, .42, 180, 14, .2], [392, 660, -1.85, 170, 14, .4], [516, 392, 2.75, 165, 13, .58], [92, 78, 1.0, 180, 13, .74]];
+  var CHIP = "M418 40L402 84L436 92L424 128L470 142L488 178L540 168V20Z";      // the piece that has fallen out at the worst wear
+  var broken = BREAKS.map(function (k, n) {
+    var r = dice(90 + n * 13);
+    function run(x, y, heading, length, width) {
+      var line = [[x, y]], turn = r() < .5 ? 1 : -1, gone = 0;
+      while (gone < length) {
+        var step = 20 + r() * 34, way = heading + turn * (.28 + r() * .5);
+        turn = -turn; gone += step; x += Math.cos(way) * step; y += Math.sin(way) * step; line.push([x, y]);
+      }
+      return { line: line, width: width };
+    }
+    var main = run(k[0], k[1], k[2], k[3], k[4]), at = main.line[2];
+    return { from: k[5], main: main, fork: run(at[0], at[1], k[2] + (n % 2 ? -.95 : .95), k[3] * .42, k[4] * .6) };
+  });
+  function gash(run, share) {                // a jagged gap, wide at the rim and closing to a point, lit along one edge
+    var end = share * (run.line.length - 1), pts = run.line.slice(0, Math.floor(end) + 1), i = Math.floor(end), t = end - i, next = run.line[i + 1];
+    if (t > .05 && next) pts.push([run.line[i][0] + t * (next[0] - run.line[i][0]), run.line[i][1] + t * (next[1] - run.line[i][1])]);
+    if (pts.length < 2) return "";
+    var one = [], two = [];
+    pts.forEach(function (p, j) {
+      var q = pts[Math.min(j + 1, pts.length - 1)], o = pts[Math.max(j - 1, 0)], dx = q[0] - o[0], dy = q[1] - o[1], d = Math.hypot(dx, dy) || 1;
+      var w = run.width * Math.min(1, .35 + share) * (1 - Math.pow(j / (pts.length - 1), 1.8)) / 2;
+      one.push((p[0] - dy / d * w).toFixed(1) + " " + (p[1] + dx / d * w).toFixed(1)); two.push((p[0] + dy / d * w).toFixed(1) + " " + (p[1] - dx / d * w).toFixed(1));
+    });
+    return '<path d="M' + one.join("L") + "L" + two.slice().reverse().join("L") + 'Z" fill="#06070a" stroke="#06070a" stroke-width="2.5"/><path d="M' + one.join("L") + '" stroke="#f3f7f8" stroke-width="2"/>';
+  }
+  function cracks(amount) {
+    var s = broken.map(function (b) {
+      var share = Math.min(1, (amount - b.from) / .3);
+      return share > 0 ? (share > .5 ? gash(b.fork, (share - .5) * 2) : "") + gash(b.main, share) : "";
+    }).join("");
+    if (amount > .8) s += '<path d="' + CHIP + '" fill="#101317" stroke="#06070a" stroke-width="7"/><path d="' + CHIP + '" stroke="#f3f7f8" stroke-width="2"/>';
+    return s && '<svg viewBox="0 0 520 664" width="520" height="664" fill="none" stroke-linejoin="miter" clip-path="url(#arch)">' + s + "</svg>";
+  }
+
+  // ---------------------------------------------------------------- the map
+  var SKIES = [["#c9b57c", "#4f7a4c"], ["#a9b98a", "#3f6f78"], ["#d0a878", "#8a6a4c"], ["#9db4c0", "#5a7590"], ["#c8a0a0", "#6e5a80"], ["#b9c08a", "#6d8a58"]];
+  /* One zone's glass: each zone gets its own cut and its own two tones, so it looks the same on every visit. */
+  function zone(map, w, h) {
+    var r = dice(map * 31 + 5), tones = SKIES[map % SKIES.length], bend = r() * 6;
+    var pieces = cut(w, h, 46, map * 7 + 1);
+    pieces.forEach(function (p) {
+      var t = .5 + .35 * Math.sin(p.x / 260 + bend) * Math.cos(p.y / 210 + bend * 2) + (r() - .5) * .3;
+      p.fill = mix(tones[0], tones[1], t);
+      p.dark = mix(p.fill, "#1a1e25", .7);          // the same glass with no light behind it: not visited yet
+    });
+    return pieces;
+  }
+
+  // ---------------------------------------------------------------- panes, bars and buttons, painted at their exact size
+  var grain = (function () {                 // the seeds and streaks in old hand-made glass
+    var c = document.createElement("canvas"), g = c.getContext("2d"), r = dice(11), n;
+    c.width = c.height = 256;
+    for (n = 0; n < 90; n++) {
+      g.strokeStyle = r() < .5 ? "rgba(255,255,255," + (.02 + r() * .05) + ")" : "rgba(0,0,0," + (.04 + r() * .08) + ")"; g.lineWidth = .6 + r() * 3;
+      var x = r() * 256, y = r() * 256, l = 30 + r() * 90; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 8 * r(), y + l / 3, x - 8 * r(), y + l / 1.5, x + 6 * r(), y + l); g.stroke();
+    }
+    for (n = 0; n < 34; n++) { g.fillStyle = "rgba(255,255,255," + (.06 + r() * .14) + ")"; g.beginPath(); g.ellipse(r() * 256, r() * 256, .6 + r(), 1 + r() * 2, .2, 0, 7); g.fill(); }
+    return c;
+  })();
+  function trace(g, pts) { g.beginPath(); pts.forEach(function (p, i) { g[i ? "lineTo" : "moveTo"](p[0], p[1]); }); g.closePath(); }
+  /* One piece of glass with light behind it. glow is how much light, from 0 to 1. */
+  function piece(g, pts, colour, glow, seed) {
+    var xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var l = Math.min.apply(0, xs), r = Math.max.apply(0, xs), t = Math.min.apply(0, ys), b = Math.max.apply(0, ys), cx = (l + r) / 2, cy = (t + b) / 2, R = Math.max(r - l, b - t) * .62;
+    g.save(); trace(g, pts); g.clip();
+    var f = g.createRadialGradient(cx, cy - (b - t) * .12, 0, cx, cy, R);
+    f.addColorStop(0, mix(mix(colour, "#0c0e13", .62), mix(colour, "#ffffff", .34), glow)); f.addColorStop(.55, mix(mix(colour, "#0c0e13", .7), colour, glow)); f.addColorStop(1, mix(colour, "#0a0b10", .8 - glow * .42));
+    g.fillStyle = f; g.fillRect(l, t, r - l, b - t);
+    g.globalAlpha = .55 + glow * .45; g.fillStyle = g.createPattern(grain, "repeat"); g.translate(-(seed * 53 % 256), -(seed * 97 % 256)); g.fillRect(l, t, r - l + 256, b - t + 256);
+    g.restore();
+  }
+  /* Lead, rounded and catching a little light from above. */
+  function lead(g, pts, width, open) {
+    g.lineJoin = g.lineCap = "round";
+    [["#050608", width, 0], ["#30353d", width * .5, -.6], ["#7d858e", Math.max(1, width * .16), -width * .2]].forEach(function (k) {
+      g.save(); g.translate(0, k[2]); g.beginPath(); pts.forEach(function (p, i) { g[i ? "lineTo" : "moveTo"](p[0], p[1]); }); if (!open) g.closePath();
+      g.strokeStyle = k[0]; g.lineWidth = k[1]; g.stroke(); g.restore();
+    });
+  }
+  function box(x, y, w, h) { return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }
+  function sheet(canvas, w, h) { canvas.width = w; canvas.height = h; return canvas.getContext("2d"); }
+  function palette(cls) { var c = CLASSES[cls] || CLASSES.HUNTER; return { accent: c[0], top: c[1], mid: c[2], deep: c[3] }; }
+
+  /* A pane: the wall's glass darkened to read on, in a border of small lit pieces, with a jewel at each corner. */
+  function pane(canvas, w, h, cls, seed) {
+    var g = sheet(canvas, w, h), p = palette(cls), r = dice(seed * 17 + 3), B = h < 120 ? 11 : 20, o = 4, n = 0;
+    trace(g, box(o, o, w - 2 * o, h - 2 * o)); g.fillStyle = "rgba(8,10,15,.70)"; g.fill();
+    var shade = g.createLinearGradient(0, 0, 0, h); shade.addColorStop(0, "rgba(0,0,0,.5)"); shade.addColorStop(.14, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.22)"); g.fillStyle = shade; g.fill();
+    function run(length, place) {              // a side of the border, cut into uneven pieces, alike from both ends
+      var at = o + B + 14, end = length - at, count = Math.max(2, Math.round((end - at) / 74)), cuts = [], sum = 0, span = end - at, i;
+      for (i = 0; i < count; i++) { cuts.push(.62 + r() * .8); sum += cuts[i]; }
+      cuts.forEach(function (c, k) {
+        var size = c / sum * span, t = r(), colour = t < .36 ? p.mid : t < .6 ? p.top : t < .78 ? p.accent : mix(p.deep, p.mid, .4);
+        var pts = place(at, size); piece(g, pts, colour, .5 + r() * .42, ++n); if (k) lead(g, [pts[0], pts[3]], 5, true); at += size;
+      });
+    }
+    run(w, function (a, s) { return [[a, o], [a + s, o], [a + s, o + B], [a, o + B]]; });
+    run(w, function (a, s) { return [[a, h - o - B], [a + s, h - o - B], [a + s, h - o], [a, h - o]]; });
+    run(h, function (a, s) { return [[o, a], [o, a + s], [o + B, a + s], [o + B, a]]; });
+    run(h, function (a, s) { return [[w - o - B, a], [w - o - B, a + s], [w - o, a + s], [w - o, a]]; });
+    lead(g, box(o, o, w - 2 * o, h - 2 * o), 8); lead(g, box(o + B, o + B, w - 2 * (o + B), h - 2 * (o + B)), 6);
+    [[1, 1, o, o], [-1, 1, w - o, o], [-1, -1, w - o, h - o], [1, -1, o, h - o]].forEach(function (k) {
+      function at(list) { return list.map(function (q) { return [k[2] + k[0] * q[0], k[3] + k[1] * q[1]]; }); }
+      var C = B + 20, plate = at([[0, 0], [C, 0], [C, C * .35], [C * .35, C], [0, C]]), gem = at([[12, 3], [23, 12], [12, 23], [3, 12]].map(function (q) { return [(q[0] + 2) * C / 40, (q[1] + 2) * C / 40]; }));
+      piece(g, plate, p.deep, .5, ++n); lead(g, plate, 6); piece(g, gem, p.accent, 1, ++n); lead(g, gem, 4);
+    });
+  }
+
+  /* The wall behind everything: the painted glass, in the class's colours and brightest where the light comes from. */
+  function wall(canvas, w, h, cls, picture, lamp, painting) {
+    var g = sheet(canvas, w, h), p = palette(cls), f;
+    g.drawImage(picture, 0, 0, w, h);
+    g.globalCompositeOperation = "color"; g.fillStyle = mix(p.mid, p.deep, .3);
+    if (painting) {                          // a painting brings its own light: the class only touches the quiet glass on its left
+      f = g.createLinearGradient(w * .4, 0, w * .66, 0); f.addColorStop(0, g.fillStyle); f.addColorStop(1, g.fillStyle + "00"); g.fillStyle = f;
+      g.globalAlpha = .4; g.fillRect(0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; return;
+    }
+    g.globalAlpha = .55; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "color-dodge"; g.globalAlpha = 1;
+    f = g.createRadialGradient(lamp, h * .46, 60, lamp, h * .46, 1250); f.addColorStop(0, mix(p.accent, "#000000", .52)); f.addColorStop(.4, mix(p.mid, "#000000", .64)); f.addColorStop(1, "#000000");
+    g.fillStyle = f; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "source-over";
+  }
+
+  /* A long bar of glass pieces, lit up to value; the pieces after that up to extra are half lit and carry a stroke across. */
+  function bar(canvas, w, h, cls, value, extra, count) {
+    var g = sheet(canvas, w, h), p = palette(cls), r = dice(count * 7 + 1), i, step = (w - 8) / count;
+    g.fillStyle = "#06070a"; g.fillRect(0, 0, w, h);
+    for (i = 0; i < count; i++) {
+      var x = 4 + i * step, lean = i && i < count ? 5 : 0, next = i < count - 1 ? 5 : 0, pts = [[x + lean, 4], [x + step + next, 4], [x + step - next, h - 4], [x - lean, h - 4]];
+      var here = value * count - i, soon = extra * count - i, tone = mix(p.accent, p.top, r() * .7);
+      piece(g, pts, mix(p.deep, p.mid, r() * .5), .06, i + 1);
+      if (soon > 0) { g.save(); g.beginPath(); g.rect(x - 6, 0, soon >= 1 ? step + 12 : step * soon + 6, h); g.clip(); piece(g, pts, p.mid, .42, i + 1); g.strokeStyle = "rgba(255,255,255,.34)"; g.lineWidth = 2; trace(g, pts); g.clip(); g.beginPath(); for (var k = -h; k < step + h; k += 11) { g.moveTo(x + k, h); g.lineTo(x + k + h * .6, 0); } g.stroke(); g.restore(); }
+      if (here > 0) { g.save(); g.beginPath(); g.rect(x - 6, 0, here >= 1 ? step + 12 : step * here + 6, h); g.clip(); piece(g, pts, tone, .95, i + 1); g.restore(); }
+      if (i) lead(g, [pts[0], pts[3]], 5, true);
+    }
+    var shine = g.createLinearGradient(0, 0, 0, h); shine.addColorStop(0, "rgba(255,255,255,.05)"); shine.addColorStop(.28, "rgba(255,255,255,.26)"); shine.addColorStop(.42, "rgba(255,255,255,0)"); shine.addColorStop(1, "rgba(0,0,0,.42)");
+    g.fillStyle = shine; g.fillRect(0, 0, w, h);
+    if (value > 0 && value < 1) { var v = 4 + value * (w - 8); g.fillStyle = "#fffbe8"; g.shadowColor = "#fff2c0"; g.shadowBlur = 12; g.fillRect(v - 2, 3, 4, h - 6); g.shadowBlur = 0; }
+    lead(g, box(3, 3, w - 6, h - 6), 6);
+  }
+
+  /* A pointed window for the page buttons. */
+  function lancet(canvas, w, h, cls, on, seed) {
+    var g = sheet(canvas, w, h), p = palette(cls), r = dice(seed * 29 + 2), m = 5, pts = [], i;
+    for (i = 0; i <= 20; i++) { var t = i / 20, x = t * 2 - 1; pts.push([m + t * (w - 2 * m), m + 26 * Math.pow(Math.abs(x), 1.7)]); }
+    pts.push([w - m, h - m], [m, h - m]);
+    g.save(); trace(g, pts); g.clip();
+    cut(w, h, 46, seed + 40).forEach(function (q) {
+      var k = q.points.split(" ").map(function (c) { return c.split(",").map(Number); });
+      piece(g, k, on ? mix(mix(p.mid, p.top, r() * .6), p.deep, q.y / h * .55) : mix(p.deep, p.mid, r() * .6), on ? .62 + r() * .25 : .1 + r() * .1, seed + q.x);
+      trace(g, k); g.strokeStyle = "#07080b"; g.lineWidth = 3.5; g.stroke();
+    });
+    var f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(.42, "rgba(5,6,9,0)"); f.addColorStop(.8, "rgba(5,6,9,.88)"); g.fillStyle = f; g.fillRect(0, 0, w, h); g.restore();
+    lead(g, pts, 9);
+    if (on) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = 3; g.shadowColor = p.accent; g.shadowBlur = 12; g.stroke(); g.restore(); }
+  }
+
+  return { accent: accent, palette: palette, parts: parts, cracks: cracks, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
+})();

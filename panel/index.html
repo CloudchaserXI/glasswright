@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tr('Glasswright')</title>
+  <link rel="icon" type="image/png" href="resources/icon.png" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <meta name="x-icue-property" content="showCharacter" data-label="tr('Character page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showMap" data-label="tr('Map page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showQuests" data-label="tr('Quests page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showBags" data-label="tr('Bags page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showCrafting" data-label="tr('Crafting page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showSession" data-label="tr('Session page')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="firstPage" data-label="tr('Page shown first')" data-type="combobox" data-default="'character'" data-values="[{'key':'character','value':tr('Character')},{'key':'map','value':tr('Map')},{'key':'quests','value':tr('Quests')},{'key':'bags','value':tr('Bags')},{'key':'crafting','value':tr('Crafting')},{'key':'session','value':tr('Session')}]" />
+  <meta name="x-icue-property" content="bagsAtVendor" data-label="tr('Open Bags while at a vendor or bank')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="mapInFlight" data-label="tr('Open the Map while flying')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="role" data-label="tr('Stats to show')" data-type="combobox" data-default="'auto'" data-values="[{'key':'auto','value':tr('Pick for my class')},{'key':'melee','value':tr('Melee damage')},{'key':'ranged','value':tr('Ranged damage')},{'key':'caster','value':tr('Spell damage')},{'key':'healer','value':tr('Healing')},{'key':'tank','value':tr('Tanking')}]" />
+  <meta name="x-icue-property" content="mapStyle" data-label="tr('Map style')" data-type="combobox" data-default="'real'" data-values="[{'key':'real','value':tr('Game map')},{'key':'glass','value':tr('Stained glass')}]" />
+  <meta name="x-icue-property" content="lightUp" data-label="tr('Pictures light up with what you are doing')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="showCracks" data-label="tr('Window cracks as armour wears')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="usePolestar" data-label="tr('Use Polestar (next step and townsfolk)')" data-type="switch" data-default="true" />
+  <script id="x-icue-groups" type="application/json">
+[ { "title": "tr('Pages')", "properties": ["showCharacter", "showMap", "showQuests", "showBags", "showCrafting", "showSession", "firstPage", "bagsAtVendor", "mapInFlight"] }, { "title": "tr('Your character')", "properties": ["role", "lightUp", "showCracks"] }, { "title": "tr('Map')", "properties": ["mapStyle", "usePolestar"] } ]
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="wall"></canvas>
+    <nav id="rail"></nav>
+    <section class="p head" id="head"></section>
+
+    <main class="page" id="character">
+      <div id="window"></div>
+      <section class="p" id="tile-box"><h2 id="tileTitle"></h2><div class="rows" id="tile"></div></section>
+      <section class="p" id="stats-box"><h2>Stats</h2><div class="rows" id="stats"></div></section>
+      <section class="p" id="gear-box"><h2>Gear<small id="gearNote"></small></h2><div id="gear"></div></section>
+    </main>
+
+    <main class="page" id="map">
+      <section class="p" id="mapBox">
+        <div id="view"><div id="land"><canvas id="real" width="1554" height="1036"></canvas><div id="glass"></div></div><div id="marks"></div>
+          <div id="where" class="plate"></div><div id="spot" class="plate"></div>
+          <div id="zoom"><button data-zoom="1.3">+</button><button data-zoom="0.77">−</button><button data-zoom="0" id="follow">◎</button></div>
+          <div id="layers"></div>
+          <div id="world"><canvas></canvas><i></i></div></div>
+      </section>
+      <section class="p" id="guide"></section>
+      <section class="p" id="near"></section>
+      <section class="p" id="town"></section>
+    </main>
+
+    <main class="page" id="quests">
+      <div class="glow"><i class="low"></i><i class="high"></i></div>
+      <section class="p" id="log-box"><h2>Quest log<button id="more"></button></h2><div id="log"></div></section>
+    </main>
+
+    <main class="page" id="bags">
+      <div class="glow"><i class="low"></i><i class="high"></i></div>
+      <section class="p" id="grid-box"><h2><span id="free"></span><small id="picked"></small></h2><div id="grid"></div></section>
+      <section class="p" id="sell-box"><h2>Best to sell</h2><div class="rows" id="worth"></div></section>
+    </main>
+
+    <main class="page" id="crafting">
+      <div class="glow"><i class="low"></i><i class="high"></i></div>
+      <section class="p" id="skill-box"><h2>Professions</h2><div class="rows" id="skills"></div></section>
+      <section class="p" id="make-box"><h2>Can make now</h2><div id="make"></div></section>
+    </main>
+
+    <main class="page" id="session">
+      <svg id="hourglass" viewBox="0 0 960 1560"></svg>
+      <section class="p" id="total-box"><h2>This session</h2><div id="totals"></div></section>
+      <section class="p" id="diary-box"><h2>Diary<button id="status"></button></h2><div class="rows" id="diary"></div></section>
+      <section class="p" id="rep-box"><h2>Reputation<button id="moreRep"></button></h2><div class="rows" id="reps"></div></section>
+    </main>
+
+    <section class="p" id="setup"></section>
+    <section class="p" id="settings"></section>
+    <div id="notice"></div>
+  </div>
+  <script src="scripts/glass.js"></script>
+  <script src="scripts/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+name: An idea
+description: Something you would like to see. Read, but not promised.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would it show, and when would you look at it?
+    validations: { required: true }

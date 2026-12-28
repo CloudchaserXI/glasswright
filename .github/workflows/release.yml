@@ -1,0 +1,57 @@
+# Builds the three downloads on GitHub's own Windows machine.
+# A change to the code only checks that everything still builds. A tag such as v1.0.0 also puts the downloads on a draft release,
+# and nothing is public until that draft is published by hand.
+name: Build
+on:
+  push:
+    branches: [main]
+    paths: ["addon/**", "helper/**", "panel/**", "tools/**", ".github/workflows/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the helper
+        shell: cmd
+        run: |
+          call helper\build.cmd < nul
+          if not exist "helper\Glasswright helper.exe" exit /b 1
+          exit /b 0
+      - name: Make the downloads
+        shell: bash
+        run: |
+          version=$(python -c "import json; print(json.load(open('panel/manifest.json', encoding='utf-8'))['version'])")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          python tools/pack.py "$version" "helper/Glasswright helper.exe" out
+          cat RELEASE-NOTES.md out/checksums.txt > notes.md
+          cat out/checksums.txt
+      - name: Look for private paths in the helper
+        shell: bash
+        run: |
+          if grep -aiE '[a-z]:\\(users|a)\\|\.pdb' "helper/Glasswright helper.exe"; then exit 1; fi
+          if tr -d '\000' < "helper/Glasswright helper.exe" | grep -aqiE '[a-z]:\\users'; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloads
+          path: out/
+          retention-days: 7
+      - name: Record where it was built
+        if: github.ref_type == 'tag' && !github.event.repository.private     # GitHub offers this for public repositories
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            helper/Glasswright helper.exe
+            out/*.zip
+            out/*.icuewidget
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget --draft --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md

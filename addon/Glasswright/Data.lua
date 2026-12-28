@@ -1,0 +1,489 @@
+-- Glasswright: what is read from the game, and how it is laid out for the helper.
+local ADDON, LL = ...
+local Num, Text, True, Ask = LL.Num, LL.Text, LL.True, LL.Ask
+local floor, min, max = math.floor, math.min, math.max
+
+local function row(...)
+  local r = { ... }
+  for i = 1, select("#", ...) do r[i] = r[i] == nil and "" or tostring(r[i]) end
+  return table.concat(r, "\t")
+end
+LL.Row = row
+local function round(v, places) v = Num(v) return v and string.format("%." .. (places or 0) .. "f", v) or "" end
+LL.Round = round
+
+-- Forever keeps most item calls under C_Item and C_Container.
+local ItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+local ItemKind = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+
+local function here() return Num(Ask(C_Map and C_Map.GetBestMapForUnit, "player")) end
+
+local function pointXY(p)
+  if type(p) ~= "table" then return nil end
+  local x, y
+  if p.GetXY then x, y = p:GetXY() else x, y = p.x, p.y end
+  x, y = Num(x), Num(y)
+  if x and y then return x, y end
+end
+
+-- ------------------------------------------------------------------ bags
+local LAST_BAG = (NUM_BAG_SLOTS or 4) + (NUM_REAGENTBAG_SLOTS or 0)
+local bags = { free = 0, total = 0, items = {} }
+LL.bags = bags
+
+local function readBags()
+  local box = C_Container
+  LL.Need(box and box.GetContainerNumSlots, "bag calls")
+  bags.free, bags.total, bags.items = 0, 0, {}
+  for bag = 0, LAST_BAG do
+    local slots = Num(Ask(box.GetContainerNumSlots, bag)) or 0
+    if bag <= (NUM_BAG_SLOTS or 4) then             -- a reagent bag's items count, its slots do not
+      bags.total = bags.total + slots
+      bags.free = bags.free + (Num((Ask(box.GetContainerNumFreeSlots, bag))) or 0)
+    end
+    for slot = 1, slots do
+      local it = Ask(box.GetContainerItemInfo, bag, slot)
+      local id = type(it) == "table" and Num(it.itemID)
+      if id then
+        local seen = bags.items[id]
+        if not seen then
+          local info = { Ask(ItemInfo, id) }
+          local kind = { Ask(ItemKind, id) }
+          seen = { n = 0, quality = Num(it.quality) or 1, name = Text(it.itemName or info[1]), sell = Num(info[11]) or 0, picture = Num(it.iconFileID),
+            class = Num(kind[6]), sub = Num(kind[7]) }
+          if it.hasNoValue then seen.sell = 0 end
+          bags.items[id] = seen
+        end
+        seen.n = seen.n + (Num(it.stackCount) or 1)
+      end
+    end
+  end
+end
+
+-- Item classes are numbers, so this works in every language: 0 is consumable (1 potion, 5 food and drink, 7 bandage).
+local function countKind(class, sub)
+  local n, most, picture = 0, 0, nil
+  for _, it in pairs(bags.items) do
+    if it.class == class and it.sub == sub then
+      n = n + it.n
+      if it.n > most then most, picture = it.n, it.picture end
+    end
+  end
+  return n, picture
+end
+
+local function wear()
+  local worst, slot, sum, n = nil, nil, 0, 0
+  for i = 1, 18 do
+    local now, full = Ask(GetInventoryItemDurability, i)
+    now, full = Num(now), Num(full)
+    if now and full and full > 0 then
+      local p = now / full * 100
+      sum, n = sum + p, n + 1
+      if not worst or p < worst then worst, slot = p, i end
+    end
+  end
+  return worst, slot, n > 0 and sum / n or nil
+end
+
+-- "B": head line = free, total, junk count, junk value, food and drink, worst slot, its condition, average condition,
+-- repair bill (only while a repairer is open). Then a row for each kind of thing carried, the dearest first: name, count,
+-- quality, vendor value of them all, picture, item class.
+local function buildBags()
+  readBags()
+  local rows, junk, junkValue = {}, 0, 0
+  for _, it in pairs(bags.items) do
+    local value = it.sell * it.n
+    if it.quality == 0 then junk, junkValue = junk + it.n, junkValue + value end
+    rows[#rows + 1] = { it.name, it.n, it.quality, value, it.picture or 0, it.class or 15 }
+  end
+  table.sort(rows, function(a, b) if a[4] ~= b[4] then return a[4] > b[4] end return a[1] < b[1] end)
+  local worst, slot, average = wear()
+  local bill = MerchantFrame and MerchantFrame:IsShown() and Num((Ask(GetRepairAllCost))) or nil
+  local out = { row(bags.free, bags.total, junk, junkValue, (countKind(0, 5)), slot, round(worst), round(average), bill) }
+  for i = 1, min(96, #rows) do out[#out + 1] = row(unpack(rows[i])) end
+  LL.SetBlock("B", out)
+end
+
+-- ------------------------------------------------------------------ character
+local function best(fn)          -- the highest of the six magic schools
+  local top
+  for school = 2, 7 do local v = Num((Ask(fn, school))) if v and (not top or v > top) then top = v end end
+  return top
+end
+
+-- "I": first line = name, class token, level, XP, XP needed, rested XP, bind place, hearthstone seconds left.
+-- Then one "key value" row per stat the game gives; the panel picks what suits the class or the player's choice.
+local function buildCharacter()
+  local class = select(2, UnitClass("player"))
+  local started, length = Ask(C_Container and C_Container.GetItemCooldown, 6948)
+  started, length = Num(started) or 0, Num(length) or 0
+  local wait = length > 0 and max(0, started + length - GetTime()) or 0
+  local out = { row(Text(UnitName("player")), Text(class), Num(UnitLevel("player")), Num(UnitXP("player")), Num(UnitXPMax("player")),
+    Num(GetXPExhaustion()) or 0, Text(Ask(GetBindLocation)), floor(wait)) }
+  local function stat(key, value) if value and value ~= "" then out[#out + 1] = row(key, value) end end
+  stat("health", Num((Ask(UnitHealthMax, "player"))))
+  local _, power = Ask(UnitPowerType, "player")
+  stat("power", Num((Ask(UnitPowerMax, "player"))))
+  stat("powertype", Text(power))
+  stat("armour", Num((select(2, Ask(UnitArmor, "player")))))
+  for i, key in ipairs({ "strength", "agility", "stamina", "intellect", "spirit" }) do
+    stat(key, Num((select(2, Ask(UnitStat, "player", i)))))
+  end
+  local function attack(fn)
+    local base, plus, minus = Ask(fn, "player")
+    base = Num(base)
+    return base and base + (Num(plus) or 0) + (Num(minus) or 0)
+  end
+  stat("attack", attack(UnitAttackPower))
+  stat("ranged", attack(UnitRangedAttackPower))
+  stat("crit", round((Ask(GetCritChance)), 1))
+  stat("rangedcrit", round((Ask(GetRangedCritChance)), 1))
+  stat("spellcrit", round(best(GetSpellCritChance), 1))
+  stat("spell", best(GetSpellBonusDamage))
+  stat("healing", Num((Ask(GetSpellBonusHealing))))
+  stat("dodge", round((Ask(GetDodgeChance)), 1))
+  stat("parry", round((Ask(GetParryChance)), 1))
+  stat("block", round((Ask(GetBlockChance)), 1))
+  LL.SetBlock("I", out)
+end
+
+-- ------------------------------------------------------------------ the tile that changes with the class
+-- Reagents by item number. The game supplies the names, so a number it does not know is simply left out.
+LL.REAGENTS = {
+  PRIEST = { 17028, 17029, 17056 }, MAGE = { 17031, 17032, 17020, 17056 }, WARLOCK = { 6265 }, SHAMAN = { 17030 },
+  PALADIN = { 21177, 17033 }, DRUID = { 17021, 17026 }, ROGUE = { 5140, 5530 },
+}
+local HAS_PET = { HUNTER = true, WARLOCK = true }
+
+local function petFood()
+  local can = C_PetInfo and C_PetInfo.CanPetEatItem
+  if not can then return nil end
+  local n, answered = 0, false
+  for id, it in pairs(bags.items) do
+    if it.class == 0 and it.sub == 5 then
+      local yes = Ask(can, id)
+      if yes ~= nil then answered = true end
+      if True(yes) then n = n + it.n end
+    end
+  end
+  return answered and n or (next(bags.items) and countKind(0, 5) == 0 and 0) or nil
+end
+
+-- Lasting spells a class window shows, by the part it lights. Compared by name, so every rank counts in any language.
+local BUFFS = {
+  PRIEST = { { "flame", 588 } }, SHAMAN = { { "bolt", 324 } }, WARLOCK = { { "fire", 687, 706 } },
+  MAGE = { { "owl", 1459, 23028 }, { "snow", 168, 7302 }, { "crystal", 6117 } },
+}
+local function spellName(id) return Text((Ask(C_Spell and C_Spell.GetSpellName or GetSpellInfo, id))) end
+local function buffNames()
+  local up = {}
+  for i = 1, 40 do
+    local name
+    if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
+      local aura = Ask(C_UnitAuras.GetBuffDataByIndex, "player", i)
+      name = type(aura) == "table" and Text(aura.name) or ""
+    else name = Text((Ask(UnitBuff, "player", i))) end
+    if name == "" then break end
+    up[name] = true
+  end
+  return up
+end
+
+-- "T": "key value" rows, already in the order to show them; "item" rows carry a name and a count. Where the game has a
+-- picture for a row it is the last cell, as "i:" and its number.
+local function picture(v) v = Num(v) return v and "i:" .. v or "" end
+local function spellPicture(id) return picture((Ask(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture, id))) end
+local function buildTile()
+  local class = select(2, UnitClass("player"))
+  local out = {}
+  local function add(key, ...) out[#out + 1] = row(key, ...) end
+  if HAS_PET[class] and True(Ask(UnitExists, "pet")) then
+    add("pet", Text(Ask(UnitName, "pet")), Num(Ask(UnitLevel, "pet")), Text(Ask(UnitCreatureFamily, "pet")))
+    if class == "HUNTER" then
+      local mood = Num((Ask(C_PetInfo and C_PetInfo.GetPetHappiness or GetPetHappiness)))
+      if mood and mood > 0 then add("mood", mood) end
+      local food = petFood()
+      if food then add("petfood", food, picture(select(2, countKind(0, 5)))) end
+    end
+  end
+  if HAS_PET[class] then
+    add("petstate", not True(Ask(UnitExists, "pet")) and "away" or True(Ask(UnitIsDead, "pet")) and "dead" or "here")
+  end
+  if class == "PALADIN" then                        -- the aura that is up, and its own name in the player's language
+    for i = 1, Num((Ask(GetNumShapeshiftForms))) or 0 do
+      local _, active, _, spell = Ask(GetShapeshiftFormInfo, i)
+      if True(active) and Num(spell) then 
+        local name, part = spellName(spell), "shield"
+        if name == spellName(7294) then part = "hammer" elseif name == spellName(19746) then part = "dove" end
+        add("aura", part, name, spellPicture(spell))
+       end
+    end
+  elseif class == "ROGUE" then
+    local main, _, _, _, off = Ask(GetWeaponEnchantInfo)
+    add("poison", (True(main) or True(off)) and 1 or 0)
+  end
+  if BUFFS[class] then                                -- "buff", part, up or not, its name (the first of them if none is up)
+    local up = buffNames()
+    for _, b in ipairs(BUFFS[class]) do
+      local on, name, seen = 0, spellName(b[2]), b[2]
+      for i = 2, #b do local n = spellName(b[i]) if n ~= "" and up[n] then on, name, seen = 1, n, b[i] end end
+      if name ~= "" then add("buff", b[1], on, name, spellPicture(seen)) end
+    end
+  end
+  if class == "HUNTER" then
+    local ammo = Num(Ask(GetInventoryItemID, "player", 0))
+    if ammo then add("ammo", Num(Ask(GetInventoryItemCount, "player", 0)) or 0, Text((Ask(ItemInfo, ammo))), picture(Ask(GetInventoryItemTexture, "player", 0))) end
+  end
+  for _, id in ipairs(LL.REAGENTS[class] or {}) do
+    local name = Text((Ask(ItemInfo, id)))
+    if name ~= "" then add(id == 6265 and "shards" or "item", name, bags.items[id] and bags.items[id].n or 0,
+      picture(bags.items[id] and bags.items[id].picture or (select(10, Ask(ItemInfo, id))))) end
+  end
+  for _, k in ipairs({ { "food", 5 }, { "potions", 1 }, { "bandages", 7 } }) do
+    local n, p = countKind(0, k[2])
+    add(k[1], n, picture(p))
+  end
+  LL.SetBlock("T", out)
+end
+
+-- ------------------------------------------------------------------ quests
+-- "Q": number, level, done (1) or not (0), zone heading, title, map x, map y (0 to 1, blank if not on this map), then
+-- the objectives, each led by + for done or - for open, and the game's own word for the kind of quest (Dungeon, Elite).
+local function buildQuests()
+  local log = C_QuestLog
+  LL.Need(log and log.GetNumQuestLogEntries and log.GetInfo, "quest calls")
+  local places = {}
+  local map = here()
+  for _, q in ipairs(map and Ask(log.GetQuestsOnMap, map) or {}) do
+    local id, x, y = Num(q.questID), Num(q.x), Num(q.y)
+    if id and x and y then places[id] = { x, y } end
+  end
+  local out, heading = {}, ""
+  for i = 1, Num((Ask(log.GetNumQuestLogEntries))) or 0 do
+    local q = Ask(log.GetInfo, i)
+    if type(q) == "table" then
+      if q.isHeader then heading = Text(q.title)
+      elseif not q.isHidden and Num(q.questID) then
+        local objectives = {}
+        for _, o in ipairs(Ask(log.GetQuestObjectives, q.questID) or {}) do
+          objectives[#objectives + 1] = (True(o.finished) and "+" or "-") .. (Text(o.text):gsub("|", "/"))
+        end
+        local p, tag = places[q.questID], Ask(log.GetQuestTagInfo, q.questID)
+        out[#out + 1] = row(q.questID, Num(q.level), True(Ask(log.IsComplete, q.questID)) and 1 or 0, heading, Text(q.title),
+          p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
+          Text(type(tag) == "table" and tag.tagName or ""))
+      end
+    end
+  end
+  LL.SetBlock("Q", out)
+end
+
+-- ------------------------------------------------------------------ the map
+local function continentOf(map)
+  for _ = 1, 8 do
+    local info = map and Ask(C_Map.GetMapInfo, map)
+    if type(info) ~= "table" then return nil end
+    if Num(info.mapType) == 2 then return map end
+    map = Num(info.parentMapID)
+  end
+end
+local whole = {}                          -- the continent of the map you are on, looked up once a map
+local function continent()
+  local map = here()
+  if whole.of ~= map then whole.of, whole.map = map, continentOf(map) end
+  return whole.map
+end
+-- Where a spot on one map falls on another, from 0 to 1.
+local function onto(map, x, y, big)
+  if not big then return nil end
+  if map == big then return x, y end
+  local l, r, t, b = Ask(C_Map.GetMapRectOnMap, map, big)
+  l, r, t, b = Num(l), Num(r), Num(t), Num(b)
+  if l and r and t and b and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
+end
+-- How many yards a map is across and down.
+local function yards(map)
+  if not (map and CreateVector2D) then return nil end
+  local _, p = Ask(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(0, 0))
+  local _, q = Ask(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(1, 1))
+  local a, b = pointXY(p)
+  local c, d = pointXY(q)
+  if a and b and c and d then return math.abs(d - b), math.abs(c - a) end      -- the world counts north first, then west
+end
+
+-- "Z": map number, zone, place, yes/no for a guide, its name, what it points at, the guide's zone, our version, the map's
+-- width and height in yards, and where the guide points on the continent.
+local function buildZone()
+  local g = LL.guide
+  local there = g and Ask(C_Map and C_Map.GetMapInfo, g.map)
+  local across, down = yards(here())
+  local gx, gy
+  if g then gx, gy = onto(g.map, g.x, g.y, continent()) end
+  LL.SetBlock("Z", { row(here() or 0, Text(Ask(GetRealZoneText)), Text(Ask(GetSubZoneText)), g and 1 or 0, g and g.name, g and g.label,
+    type(there) == "table" and Text(there.name) or "", LL.VERSION,
+    round(across), round(down), round(gx, 4), round(gy, 4)) })
+end
+
+-- "M": what the game itself marks on this zone's map: kind, name, x, y. Flight points, then towns and other places.
+local function buildMarks()
+  local map = here()
+  if not map then return LL.SetBlock("M", { "0" }) end
+  local out = { tostring(map) }
+  local function add(kind, name, position)
+    local x, y = pointXY(position)
+    if x and #out < 60 then out[#out + 1] = row(kind, Text(name), round(x, 4), round(y, 4)) end
+  end
+  local side = UnitFactionGroup("player") == "Alliance" and 2 or 1      -- the game's numbers: 0 both, 1 Horde, 2 Alliance
+  for _, n in ipairs(Ask(C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap, map) or {}) do
+    local f = Num(n.faction)
+    if not f or f == 0 or f == side then add("flight", n.name, n.position) end
+  end
+  for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
+    local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
+    if type(p) == "table" then add("place", p.name, p.position) end
+  end
+  LL.SetBlock("M", out)
+end
+
+-- "A": which of the game's own pictures make up this zone's map, for a helper that reads them from the player's install.
+-- First line = map, width, height, tile width, tile height. Then "base" and the pictures left to right, top to bottom,
+-- and one "seen" row for each explored part: x, y, width, height and its pictures. Only numbers are sent, never a picture.
+local function buildArt()
+  local map = here()
+  local layer = map and Ask(C_Map.GetMapArtLayers, map)
+  layer = type(layer) == "table" and layer[1]
+  local base = layer and Ask(C_Map.GetMapArtLayerTextures, map, 1)
+  if type(base) ~= "table" or #base == 0 then return LL.SetBlock("A", { tostring(map or 0) }) end
+  local out = { row(map, Num(layer.layerWidth), Num(layer.layerHeight), Num(layer.tileWidth), Num(layer.tileHeight)), row("base", table.concat(base, ",")) }
+  for _, part in ipairs(Ask(C_MapExplorationInfo and C_MapExplorationInfo.GetExploredMapTextures, map) or {}) do
+    if type(part.fileDataIDs) == "table" and not part.isShownByMouseOver then
+      out[#out + 1] = row("seen", Num(part.offsetX), Num(part.offsetY), Num(part.textureWidth), Num(part.textureHeight), table.concat(part.fileDataIDs, ","))
+    end
+  end
+  LL.SetBlock("A", out)
+end
+
+-- "W": the whole continent, in the same form as "A": map, width, height, tile width, tile height, name; then its pictures.
+local function buildWorld()
+  local map = continent()
+  local layer = map and Ask(C_Map.GetMapArtLayers, map)
+  layer = type(layer) == "table" and layer[1]
+  local base = layer and Ask(C_Map.GetMapArtLayerTextures, map, 1)
+  if type(base) ~= "table" or #base == 0 then return LL.SetBlock("W", { "0" }) end
+  local info = Ask(C_Map.GetMapInfo, map)
+  LL.SetBlock("W", { row(map, Num(layer.layerWidth), Num(layer.layerHeight), Num(layer.tileWidth), Num(layer.tileHeight), type(info) == "table" and Text(info.name) or ""),
+    row("base", table.concat(base, ",")) })
+end
+
+-- "S": who offers what in this zone, if another add-on told us: map, then role, name, title, x, y.
+local function buildPlaces()
+  local places = LL.places
+  local out = { tostring(places and places.map or 0) }
+  for _, p in ipairs(places and places.list or {}) do
+    if Num(p[4]) and Num(p[5]) and #out <= 120 then out[#out + 1] = row(Text(p[1]), Text(p[2]), Text(p[3]), round(p[4], 4), round(p[5], 4)) end
+  end
+  LL.SetBlock("S", out)
+end
+
+LL.builders = { W = buildWorld, S = buildPlaces, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
+
+-- ------------------------------------------------------------------ the fast part: 46 bytes of numbers in every frame
+local function guideDistance(g)          -- in yards; nil where the game gives no position or on another continent
+  if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+  local land, p = Ask(C_Map.GetWorldPosFromMapPos, g.map, CreateVector2D(g.x, g.y))
+  local a, b, _, myLand = Ask(UnitPosition, "player")
+  local x, y = pointXY(p)
+  a, b = Num(a), Num(b)
+  if not (x and a and b) or land ~= myLand then return nil end
+  return math.sqrt((x - a) ^ 2 + (y - b) ^ 2)
+end
+
+local sequence = 0
+function LL.FillFrame(withText)
+  local f = LL.frame
+  for i = 1, LL.BYTES do f[i] = 0 end
+  local function byte(at, v) f[at] = max(0, min(255, floor((Num(v) or 0) + 0.5))) end
+  local function word(at, v) v = max(0, min(65535, floor((Num(v) or 0) + 0.5))) f[at], f[at + 1] = floor(v / 256), v % 256 end
+  local function flags(at, list) local v = 0 for i, on in ipairs(list) do if on then v = v + 2 ^ (i - 1) end end f[at] = v end
+
+  sequence = sequence % 255 + 1
+  f[1], f[2] = LL.PROTOCOL, sequence
+  LL.Try("place", function()
+    local facing = Num(Ask(GetPlayerFacing))
+    local x, y
+    local map = here()
+    if map then x, y = pointXY(Ask(C_Map.GetPlayerMapPosition, map, "player")) end
+    if x == 0 and y == 0 then x, y = nil, nil end
+    flags(3, { LL.InCombat(), True(Ask(UnitIsDeadOrGhost, "player")), True(Ask(IsMounted)), True(Ask(UnitOnTaxi, "player")),
+      True(Ask(IsResting)), True((Ask(IsInInstance))), x ~= nil, facing ~= nil })
+    word(5, map)
+    word(7, (x or 0) * 65535)
+    word(9, (y or 0) * 65535)
+    byte(11, (facing or 0) / (2 * math.pi) * 255)
+    flags(4, { True(Ask(HasNewMail)), MerchantFrame ~= nil and True(MerchantFrame:IsShown()), BankFrame ~= nil and True(BankFrame:IsShown()),
+      LL.guide ~= nil })
+  end)
+  LL.Try("you", function()
+    byte(12, UnitLevel("player"))
+    local xp, need = Num(UnitXP("player")) or 0, Num(UnitXPMax("player")) or 0
+    if need > 0 then
+      word(13, xp / need * 10000)
+      word(15, (Num(GetXPExhaustion()) or 0) / need * 10000)
+    end
+    byte(17, bags.free)
+    byte(18, bags.total)
+    local money = Num(GetMoney()) or 0
+    word(19, floor(money / 65536))
+    word(21, money % 65536)
+  end)
+  LL.Try("way", function()
+    local g = LL.guide
+    if g then
+      word(23, g.map)
+      word(25, g.x * 65535)
+      word(27, g.y * 65535)
+      word(29, guideDistance(g) or 65535)
+    end
+  end)
+  LL.Try("form", function()
+    -- What shape or stance you are in. 255 means the game would not say, as it may in a fight; the panel then keeps the last one.
+    local function shape(at, fn)
+      if not fn then return end
+      local answer = Ask(fn)
+      if answer == nil then byte(at, 0) else byte(at, Num(answer) or 255) end
+    end
+    shape(31, GetShapeshiftFormID)
+    shape(32, GetShapeshiftForm)
+    -- Which totems stand: fire 1, earth 2, water 4, air 8. 255 again means not told.
+    if GetTotemInfo and select(2, UnitClass("player")) == "SHAMAN" then
+      local v = 0
+      for i = 1, 4 do
+        local up, name, _, lasts = Ask(GetTotemInfo, i)
+        if LL.Hidden(up) or LL.Hidden(lasts) then v = 255 break end
+        if True(up) and (Num(lasts) or 0) > 0 then v = v + 2 ^ (i - 1) end
+      end
+      byte(33, v)
+    end
+  end)
+  LL.Try("speed", function()
+    -- How smoothly the game is running. These change all the time, so on their own they never repaint the strip.
+    byte(34, Ask(GetFramerate))
+    word(35, (select(4, Ask(GetNetStats))))
+    local big, bx, by = continent(), nil, nil
+    if big then bx, by = pointXY(Ask(C_Map.GetPlayerMapPosition, big, "player")) end
+    word(37, (bx or 0) * 65535)
+    word(39, (by or 0) * 65535)
+  end)
+  if withText then
+    local id, at, length, piece = LL.NextPiece()
+    byte(41, id)
+    word(42, at)
+    word(44, length)
+    byte(46, #piece)
+    for i = 1, #piece do f[46 + i] = piece:byte(i) end
+  end
+  local sum = 90
+  for i = 1, LL.BYTES - 1 do sum = (sum + f[i] * (i % 7 + 1)) % 256 end
+  f[LL.BYTES] = sum
+end
