@@ -71,7 +71,15 @@ Optional, and off until you turn them on. They need the `glasswright-touch-addon
 
 To turn them on, right-click the helper's icon by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.
 
-> **Use at your own risk.** Touch buttons press keys in the game for you. This is a grey area that Blizzard has not approved, and it can warn, suspend or close an account. Do your own research first. I use them, but nobody can promise you that it is safe.
+> **Touch buttons: use at your own risk**
+>
+> Buttons on the Glasswright panel will press keys in World of Warcraft for you: to open your bags, tidy them, or point Polestar at someone in town.
+>
+> This is a grey area. Blizzard has not approved it. Its licence does not allow outside programs that make play easier, and it can warn, suspend or close an account.
+>
+> Do your own research before you turn this on. I use them, and players press keys with a Stream Deck in much the same way, but nobody can promise you that it is safe.
+>
+> One touch presses one key, once. Nothing is pressed in a fight, and nothing is pressed unless you touch it. Everything else in Glasswright works the same with this off.
 
 One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. Nothing is pressed in a fight, while you type, or without a touch. A combination you already use is left alone, and its button is not shown. Without them, the map works just the same and shows the way to anyone you tap in the *Nearest* list.
 

@@ -139,12 +139,30 @@
 
   // ---------------------------------------------------------------- the line across the top of every page
   function title(name) { return name.charAt(0) + name.slice(1).toLowerCase(); }
+  // Polestar's step: which way it lies and how far, on this map or, for another zone, worked out on the continent.
+  function nextStep(b) {
+    var Z = table(b.Z)[0] || [], g = on("usePolestar") ? feed.guide : null, east = 0, south = 0, yards;
+    if (!g) return null;
+    yards = g.yards;
+    if (g.map === feed.map) {
+      if (feed.hasPosition) { east = (g.x - feed.x) * (+Z[8] || 1.5); south = (g.y - feed.y) * (+Z[9] || 1); if (+Z[8]) yards = Math.hypot(east, south); }
+    } else if (Z[10] && Z[11] && (feed.worldX || feed.worldY)) { east = (Z[10] - feed.worldX) * 1.5; south = Z[11] - feed.worldY; }
+    var zone = g.map !== feed.map && Z[6] || "", way = east || south ? direction(east, south) : "";
+    return { by: Z[4] || "Next step", title: Z[5] || "Marked on the map", zone: zone, east: east, south: south, yards: yards,
+      say: g.map === feed.map && yards !== null && yards < 10 ? "Here" : [yards === null ? "" : number(yards) + " yd", way].filter(Boolean).join(" ") };
+  }
+  // Why the numbers stand still, if they do.
+  function stopped() {
+    if (failures >= 3) return "The Glasswright helper has stopped";
+    if (!feed || feed.live) return "";
+    return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
+  }
   function head(b) {
     var who = table(b.I)[0] || [], need = +who[4] || 0, wait = +who[7] || 0, Q = table(b.Q).filter(function (q) { return q[4]; }), ready = Q.filter(function (q) { return q[2] === "1"; }).length;
     function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
-    var short = page === "character";
+    var short = page === "character", pause = stopped();
     id("head").classList.toggle("short", short);
-    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp"><canvas></canvas><span></span></div>' +
+    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
       fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
@@ -460,11 +478,11 @@
       if (m[0] === "flight" ? !told : true) spots.push({ kind: m[0] === "flight" ? "flight" : "town", role: m[0] === "flight" ? "Flight" : "Place", name: m[1], note: m[0] === "flight" ? "Flight" : "", x: +m[2], y: +m[3], layer: m[0] === "flight" ? "flights" : "names", solo: true });
     });
 
-    // A step in another zone: which way it lies, worked out on the continent. "far" is where that puts it on this map, well off the edge.
-    var afar = null;
-    if (guide && guide.map !== feed.map && Z[10] && Z[11] && (feed.worldX || feed.worldY)) {
-      var ex = (Z[10] - feed.worldX) * 1.5, ey = Z[11] - feed.worldY, off = Math.hypot(ex, ey), yd = guide.yards || 5000;
-      if (off > 0) afar = { say: direction(ex, ey), x: feed.x + ex / off * yd / (across || 1500), y: feed.y + ey / off * yd / (down || 1000) };
+    // A step in another zone lies well off the edge of this map.
+    var next = nextStep(b), afar = null;
+    if (next && guide.map !== feed.map && (next.east || next.south)) {
+      var off = Math.hypot(next.east, next.south), yd = next.yards || 5000;
+      afar = { x: feed.x + next.east / off * yd / (across || 1500), y: feed.y + next.south / off * yd / (down || 1000) };
     }
     id("land").style.display = known ? "" : "none";
     if (!known) id("real").style.display = "none";
@@ -484,12 +502,7 @@
       return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
     worldMap(b, Z, guide);
 
-    var line = "";
-    if (guide) {
-      var a = guide.map === feed.map ? away(guide.x, guide.y).say : "";
-      line = guide.map !== feed.map ? [guide.yards === null ? "" : number(guide.yards) + " yd", afar ? afar.say : ""].filter(Boolean).join(" ") : guide.yards !== null && guide.yards < 10 ? "Here" : a;
-    }
-    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") + '<small class="cutoff">' + esc(line) + "</small>" : "Next step") + "</h2>" + (guide ? "<b>" + esc(Z[5] || "Marked on the map") + (guide.map !== feed.map && Z[6] ? " <small>in " + esc(Z[6]) + "</small>" : "") + "</b>" : none("No guide running")));
+    put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
     var fits = tall ? 7 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
@@ -619,10 +632,9 @@
     return d >= 5 ? "\u25b2\u25b2 very hard" : d >= 3 ? "\u25b2 hard" : level <= feed.level - 5 - Math.floor(feed.level / 10) ? "\u25bd easy" : "";
   }
   function card(q) {
-    var done = q[2] === "1", level = hard(+q[1]), last = (q[7] || "").split("|").pop().replace(/^[+-]/, "");
-    var goal = q[9] || (/\d+\s*\/\s*\d+/.test(last) ? "" : last);          // the zone to hand it in, or the errand in the game's own words
-    return '<div class="q' + (done ? " done" : "") + (q[8] ? " tagged" : "") + '">' + (done ? icon("done") : "") + '<div class="t">' + '<b class="cutoff">' + esc(q[4]) + "</b><small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + "</div>" +
-      (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done ? (goal ? '<small class="cutoff">\u2192 ' + esc(goal) + "</small>" : "") : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
+    var done = q[2] === "1", level = hard(+q[1]);
+    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("done") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
+      (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
   }
   function quests(b) {
     var all = table(b.Q).filter(function (q) { return q[4]; }), zone = (table(b.Z)[0] || [])[1], groups = {}, order = [], log = id("log");
@@ -630,8 +642,8 @@
     all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
     var key = [b.Q, !!faults.Q, zone, feed.level, tall, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
-    if (ready.length) list.push(["Ready to hand in", ready]);
-    order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : ""), groups[z]]); });
+    if (ready.length) list.push(["Ready to hand in \u00b7 " + ready.length, ready]);
+    order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + " \u00b7 " + groups[z].length, groups[z]]); });
     if (log.key !== key && log.clientWidth) {
       log.key = key; log.shown = "";
       log.pages = list.length ? layOut(log, list) : null;
@@ -640,11 +652,13 @@
     var count = log.pages ? log.pages.length : 1;
     questPage %= count;
     if (log.pages) put("log", log.pages[questPage]);
+    var next = nextStep(b);
+    put("step", next ? icon("guide") + "<b>" + esc(next.title) + "</b><small>" + esc([next.say, next.zone && "in " + next.zone].filter(Boolean).join(" ")) + "</small>" : "");
     glow("quests", ready.length ? 1 : 0);           // the lantern is lit when a quest is ready to hand in
     id("more").style.display = count > 1 ? "block" : ""; id("more").textContent = questPage + 1 + " of " + count + " \u25b8";
   }
   id("more").addEventListener("pointerdown", function () { questPage++; draw(); });
-  // The log is laid out by hand, so every column starts level under a heading of its own. It takes the least room that holds
+  // The log is laid out by hand, and a group that runs on into the next column is not named twice. It takes the least room that holds
   // every quest: more of the painting shows with few of them, and with a full log the page is all log and the cards draw in.
   var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85];
   function layOut(log, list) {
@@ -658,9 +672,9 @@
       list.forEach(function (g) {
         var head = tallness(cells[n]), html = cells[n++].outerHTML;
         g[1].forEach(function (q, i) {
-          var need = tallness(cells[n]), fresh = !columns.length || used + need + (i ? 0 : head) > high + 6;      // the last card's gap may hang over
+          var need = tallness(cells[n]), fresh = !columns.length || used + need + (i ? 0 : head) > high + parseFloat(getComputedStyle(cells[n]).marginBottom);      // the last card's gap may hang over
           if (fresh) { columns.push(""); used = 0; }
-          if (fresh || !i) { columns[columns.length - 1] += html; used += head; }
+          if (!i) { columns[columns.length - 1] += html; used += head; }
           columns[columns.length - 1] += cells[n++].outerHTML; used += need;
         });
       });
@@ -851,14 +865,27 @@
     var pages = ready && !statusOpen;
     PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && p[0] === page); });
     id("setup").style.display = pages || settingsOpen ? "none" : "flex";
-    var stopped = failures >= 3 ? "The Glasswright helper has stopped" : feed && !feed.live ? feed.status : "";
-    id("notice").style.display = pages && stopped ? "block" : "none";
-    put("notice", "Not live: " + esc(stopped));
     id("head").style.display = pages && !settingsOpen ? "" : "none";
     if (!pages || settingsOpen) { setup(ready); return panes(); }
     part("Header", [], function () { head(b); });
     part(PAGES.filter(function (p) { return p[0] === page; })[0][1], BOXES[page], function () { DRAW[page](b); });
+    whole();
     panes();
+  }
+  // A name too long for its place is set a little smaller, then on two lines, before any of it is cut.
+  function whole() {
+    var fonts = !!(document.fonts && document.fonts.check("800 26px Alegreya"));
+    [].forEach.call(document.querySelectorAll(".page.on .r span, .page.on .cutoff, .page.on .two b, .page.on .two small, .page.on .many u, #step b"), function (e) {
+      var key = [e.textContent, fonts, tall].join("\u0001"), st = e.style;
+      if (e.fitted === key || e.querySelector("u") || !e.clientWidth) return;
+      e.fitted = key;
+      st.fontSize = st.whiteSpace = st.lineHeight = st.display = st.webkitLineClamp = st.webkitBoxOrient = "";
+      if (e.scrollWidth <= e.clientWidth) return;
+      var size = parseFloat(getComputedStyle(e).fontSize), fits = e.clientWidth / e.scrollWidth;
+      st.fontSize = size * Math.max(.78, fits * .985) + "px";
+      if (fits > .79 || e.closest("h2")) return;
+      st.whiteSpace = "normal"; st.lineHeight = "1"; st.display = "-webkit-box"; st.webkitLineClamp = 2; st.webkitBoxOrient = "vertical";
+    });
   }
 
   // ---------------------------------------------------------------- fitting the screen, and the clock
