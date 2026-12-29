@@ -460,6 +460,12 @@
       if (m[0] === "flight" ? !told : true) spots.push({ kind: m[0] === "flight" ? "flight" : "town", role: m[0] === "flight" ? "Flight" : "Place", name: m[1], note: m[0] === "flight" ? "Flight" : "", x: +m[2], y: +m[3], layer: m[0] === "flight" ? "flights" : "names", solo: true });
     });
 
+    // A step in another zone: which way it lies, worked out on the continent. "far" is where that puts it on this map, well off the edge.
+    var afar = null;
+    if (guide && guide.map !== feed.map && Z[10] && Z[11] && (feed.worldX || feed.worldY)) {
+      var ex = (Z[10] - feed.worldX) * 1.5, ey = Z[11] - feed.worldY, off = Math.hypot(ex, ey), yd = guide.yards || 5000;
+      if (off > 0) afar = { say: direction(ex, ey), x: feed.x + ex / off * yd / (across || 1500), y: feed.y + ey / off * yd / (down || 1000) };
+    }
     id("land").style.display = known ? "" : "none";
     if (!known) id("real").style.display = "none";
     put("where", known ? esc(fresh ? Z[1] : "\u2026") + (fresh && Z[2] && Z[2] !== Z[1] ? "<small>" + esc(Z[2]) + "</small>" : "") : feed.instance ? "Inside" + (fresh ? " " + esc(Z[1]) : "") : "No map here");
@@ -472,7 +478,7 @@
       light(feed.x * MAP_W, feed.y * MAP_H);
       realMap(b.A, setting("mapStyle", "real") === "real");
       fitView(feed.x * MAP_W, feed.y * MAP_H);
-      put("marks", marks(spots, guide, near));
+      put("marks", marks(spots, guide, near, afar));
     } else put("marks", "");
     put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
       return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
@@ -481,9 +487,9 @@
     var line = "";
     if (guide) {
       var a = guide.map === feed.map ? away(guide.x, guide.y).say : "";
-      line = guide.map !== feed.map ? [guide.yards === null ? "" : number(guide.yards) + " yd", Z[6] ? "in " + Z[6] : ""].filter(Boolean).join(" ") : guide.yards !== null && guide.yards < 10 ? "Here" : a;
+      line = guide.map !== feed.map ? [guide.yards === null ? "" : number(guide.yards) + " yd", afar ? afar.say : ""].filter(Boolean).join(" ") : guide.yards !== null && guide.yards < 10 ? "Here" : a;
     }
-    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") + '<small class="cutoff">' + esc(line) + "</small>" : "Next step") + "</h2>" + (guide ? "<b>" + esc(Z[5] || "Marked on the map") + "</b>" : none("No guide running")));
+    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") + '<small class="cutoff">' + esc(line) + "</small>" : "Next step") + "</h2>" + (guide ? "<b>" + esc(Z[5] || "Marked on the map") + (guide.map !== feed.map && Z[6] ? " <small>in " + esc(Z[6]) + "</small>" : "") + "</b>" : none("No guide running")));
     var fits = tall ? 7 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
@@ -520,14 +526,26 @@
     draw();
   });
 
-  function marks(spots, guide, quests) {
+  function marks(spots, guide, quests, afar) {
+    function edge(to, inside) {                  // the last point in view on the way there
+      var dx = to[0] - x, dy = to[1] - y, k = 1;
+      [[dx, x, VIEW_W], [dy, y, VIEW_H]].forEach(function (a) { if (a[0]) k = Math.min(k, ((a[0] > 0 ? a[2] - inside : inside) - a[1]) / a[0]); });
+      k = Math.max(0, k); return [x + dx * k, y + dy * k];
+    }
     var list = [], s = "", flag = "", goal = null, me = at(feed.x, feed.y), x = me[0], y = me[1];
     function way(to, dash) {
       var d = "M" + x.toFixed(0) + " " + y.toFixed(0) + "L" + to[0].toFixed(0) + " " + to[1].toFixed(0);
-      s += '<path d="' + d + '" stroke="#0b0c0e" stroke-width="12" stroke-linecap="round" opacity=".85"/><path d="' + d + '" stroke="#fff6da" stroke-width="5" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
+      s += '<path d="' + d + '" stroke="#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/><path d="' + d + '" stroke="#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
     }
-    if (guide && guide.map === feed.map && layers.guide) { var g = goal = at(guide.x, guide.y); way(g, "2 13"); flag = "<g transform=\"translate(" + g[0].toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>"; }
-    if (aim) { var t = at(aim.x, aim.y); way(t, "16 13"); }
+    var g = guide && guide.map === feed.map && layers.guide && at(guide.x, guide.y), beyond = null;
+    if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }      // out of view: the flag waits at the edge
+    if (g) { goal = g; way(g, "20 12"); 
+      // Close by and below you, the flag would stand on the line and hide it, so it stands beside the end instead.
+      var near = Math.hypot(g[0] - x, g[1] - y) < 150 && g[1] > y, aside = near ? 26 : 0;
+      flag = "<g transform=\"translate(" + (g[0] + aside).toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>" + (near ? '<circle cx="' + g[0].toFixed(0) + '" cy="' + g[1].toFixed(0) + '" r="8" fill="#fff6da" stroke="#0b0c0e" stroke-width="4"/>' : ""); }
+    else if (afar && layers.guide) beyond = at(afar.x, afar.y);
+    if (beyond) way(edge(beyond, 0), "20 12");
+    if (aim) { var t = at(aim.x, aim.y); way(t, "1 14"); }
     quests.forEach(function (q) { if (q[5] !== "") { var p = at(+q[5], +q[6]); list.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1]]); } });
     // people who would sit on top of each other share one house, which opens their list
     var groups = [];
@@ -551,14 +569,32 @@
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
     var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - (tall ? 422 : 290), VIEW_H - (tall ? 290 : 200), VIEW_W, VIEW_H]];
     function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
-    list = list.filter(function (m) { return m[2] > -20 && m[3] > -20 && m[2] < VIEW_W + 20 && m[3] < VIEW_H + 20 && clear(m[2] - 22, m[3] - 22, m[2] + 22, m[3] + 22); });
+    // One that lies right on the edge is drawn just inside it, whole.
+    list = list.filter(function (m) {
+      if (m[2] < 0 || m[3] < 0 || m[2] > VIEW_W || m[3] > VIEW_H) return false;
+      m[2] = Math.max(26, Math.min(VIEW_W - 38, m[2])); m[3] = Math.max(26, Math.min(VIEW_H - 32, m[3]));
+      return clear(m[2] - 22, m[3] - 22, m[2] + 22, m[3] + 22); });
+    // A quest stands beside anyone it would hide or be hidden by, and is drawn on top.
+    var asks = list.filter(isQuest), others = list.filter(function (m) { return !isQuest(m); });
+    function isQuest(m) { return m[0] === "done" || m[0] === "quest"; }
+    asks.forEach(function (q) {
+      var o = others.filter(function (m) { return Math.hypot(m[2] - q[2], m[3] - q[3]) < 38; })[0];
+      if (o) { var dx = q[2] - o[2], dy = q[3] - o[3], far = Math.hypot(dx, dy); if (far < 1) { dx = -1; dy = 0; far = 1; } q[2] = o[2] + dx / far * 40; q[3] = o[3] + dy / far * 40; }
+    });
+    if (beyond && x > 0 && y > 0 && x < VIEW_W && y < VIEW_H) {      // the flag waits where the way leaves the map, clear of the buttons
+      var end = edge(beyond, 34), long = Math.hypot(end[0] - x, end[1] - y), back;
+      for (back = 0; back < long - 50; back += 6) { goal = [end[0] - (end[0] - x) / long * back, end[1] - (end[1] - y) / long * back]; if (clear(goal[0] - 24, goal[1] - 30, goal[0] + 24, goal[1] + 24)) break; }
+      if (goal) flag = "<g transform=\"translate(" + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ")\">" + mark("guide") + "</g>";
+    }
 
     // The game's own map has the names of towns written on it already.
     // Names go to the right of their mark, or the left if that is taken, or are left off. Earlier marks have first pick.
     var taken = list.map(function (m) { return [m[2] - 24, m[3] - 24, m[2] + 24, m[3] + 24]; });
     taken = taken.concat([[x - 30, y - 30, x + 30, y + 30]], covers);
     pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+    var top = "", under;
     list.forEach(function (m) {
+      under = s; s = "";
       var w = pen.measureText(m[1]).width, text = "";
       if (m[1] && !(m[0] === "town" && land.ready)) [1, -1].some(function (side) {
         var from = side > 0 ? m[2] + 28 : m[2] - 28 - w, box = [from, m[3] - 16, from + w, m[3] + 16];
@@ -568,8 +604,9 @@
         return true;
       });
       s += '<g transform="translate(' + m[2].toFixed(0) + " " + m[3].toFixed(0) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
+      if (isQuest(m)) { top += s; s = under; } else s = under + s;
     });
-    s += flag;
+    s += top + flag;
     // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
     s += '<g transform="translate(' + x.toFixed(0) + " " + y.toFixed(0) + ") rotate(" + (-feed.facing).toFixed(0) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
       (feed.hasFacing ? '<path d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g>";
