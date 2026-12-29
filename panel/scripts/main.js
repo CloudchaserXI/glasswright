@@ -260,7 +260,7 @@
     if (glassMap !== map) { glassMap = map; pieces = Glass.zone(map, MAP_W, MAP_H); }
     been = {};
     (store(key) || []).forEach(function (n) { been[n] = 1; });
-    id("glass").innerHTML = '<svg width="' + MAP_W + '" height="' + MAP_H + '">' + pieces.map(function (p, n) {
+    id("glass").innerHTML = '<svg viewBox="0 0 ' + MAP_W + " " + MAP_H + '">' + pieces.map(function (p, n) {
       return '<polygon points="' + p.points + '"' + ' fill="' + (been[n] ? p.fill : p.dark) + '"/>';
     }).join("") + "</svg>";
   }
@@ -314,12 +314,21 @@
   function paint(text, A) {
     assemble(A, function (picture, whole) {
       if (land.key !== text || !picture) return;
-      var to = id("real").getContext("2d");
-      to.imageSmoothingQuality = "high";
-      to.drawImage(picture, 0, 0, MAP_W, MAP_H);
+      land.picture = picture; land.drawn = "";
       land.ready = whole || "part";
-      id("land").classList.add("realmap");
+      draw();
     });
+  }
+  // Only what is in view is drawn, straight from the game's picture at the screen's own size: enlarging a finished picture would blur it.
+  function showLand(left, top, z) {
+    var c = id("real"), k = (+id("stage").style.zoom || 1) * (window.devicePixelRatio || 1), w = Math.round(VIEW_W * k), h = Math.round(VIEW_H * k), key = [left, top, z, w, h].join();
+    c.style.display = land.ready ? "block" : "none";
+    if (!land.ready || land.drawn === key) return;
+    land.drawn = key;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    var g = c.getContext("2d");
+    g.clearRect(0, 0, w, h); g.imageSmoothingQuality = "high";
+    g.drawImage(land.picture, left * k, top * k, MAP_W * z * k, MAP_H * z * k);
   }
   // ---------------------------------------------------------------- where the map is looked at from
   var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
@@ -330,7 +339,10 @@
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
     look.y = h * 2 > MAP_H ? MAP_H / 2 : Math.max(middle / z, Math.min(MAP_H - (VIEW_H - middle) / z, look.y));
-    id("land").style.transform = "translate(" + Math.round(VIEW_W / 2 - look.x * z) + "px," + Math.round(middle - look.y * z) + "px) scale(" + z + ")";
+    var left = Math.round(VIEW_W / 2 - look.x * z), top = Math.round(middle - look.y * z), glass = id("glass").firstChild;
+    id("land").style.transform = "translate(" + left + "px," + top + "px)";
+    glass.setAttribute("width", MAP_W * z); glass.setAttribute("height", MAP_H * z);
+    showLand(left, top, z);
     id("follow").className = look.follow ? "on" : "";
   }
   function at(px, py) { return [VIEW_W / 2 + (px * MAP_W - look.x) * look.zoom, middle + (py * MAP_H - look.y) * look.zoom]; }
@@ -362,8 +374,13 @@
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { id("view").addEventListener(t, function () { moving = null; }); });
 
   function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
-  function progress(q) {
-    if (q[2] === "1") return "Hand in";
+  function endsIn(q, zone) {                 // the log files a quest under where it began; the game's map or its own words say where it ends
+    if (q[2] !== "1" || !zone) return false;
+    var name = " " + zone.toLowerCase().replace(/^the /, "") + " ";
+    return q[9] ? q[9] === zone : (q[7] || "").split("|").some(function (o) { return !/\d+\s*\/\s*\d+/.test(o) && (" " + o.toLowerCase().replace(/[.,;:!?()]/g, " ") + " ").indexOf(name) >= 0; });
+  }
+  function progress(q, zone) {
+    if (q[2] === "1") return "Hand in" + (q[9] && q[9] !== zone ? ": " + q[9] : "");
     return (q[7] || "").split("|").filter(function (o) { return o.charAt(0) === "-"; }).map(function (o) { return o.slice(1); }).join(", ") || "Level " + q[1];
   }
 
@@ -398,10 +415,11 @@
     });
 
     id("land").style.display = known ? "" : "none";
+    if (!known) id("real").style.display = "none";
     put("where", known ? esc(fresh ? Z[1] : "\u2026") + (fresh && Z[2] && Z[2] !== Z[1] ? "<small>" + esc(Z[2]) + "</small>" : "") : feed.instance ? "Inside" + (fresh ? " " + esc(Z[1]) : "") : "No map here");
     id("spot").style.display = known ? "" : "none";
     if (known) put("spot", (feed.x * 100).toFixed(1) + ", " + (feed.y * 100).toFixed(1));
-    var all = table(b.Q).filter(function (q) { return q[4]; }), near = !fresh ? [] : all.filter(function (q) { return q[5] !== "" || q[3] === Z[1]; });
+    var all = table(b.Q).filter(function (q) { return q[4]; }), near = !fresh ? [] : all.filter(function (q) { return q[5] !== "" || q[3] === Z[1] || endsIn(q, Z[1]); });
     near.sort(function (p, q) { return (q[2] - p[2]) || ((q[5] !== "") - (p[5] !== "")) || (p[1] - q[1]); });
     if (known) {
       zoneGlass(feed.map, who);
@@ -422,7 +440,7 @@
     put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") + '<small class="cutoff">' + esc(line) + "</small>" : "Next step") + "</h2>" + (guide ? "<b>" + esc(Z[5] || "Marked on the map") + "</b>" : none("No guide running")));
     var fits = tall ? 7 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
-      return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q)) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
+      return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;

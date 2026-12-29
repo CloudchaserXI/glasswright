@@ -68,9 +68,9 @@ nav span{position:relative}nav .on{color:#fff;font-weight:800}nav .on img{filter
 #mapBox{left:188px;top:126px;width:1424px;height:570px;padding:24px}#guide{left:1624px;top:126px;width:456px;height:184px}#near{left:1624px;top:322px;width:456px;height:374px}#town{left:2092px;top:126px;width:444px;height:570px}
 #view{position:absolute!important;left:24px;top:24px;right:24px;bottom:24px;overflow:hidden;touch-action:none;background:#0b0d12}
 #view::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 46px 8px rgba(0,0,0,.75);pointer-events:none}
-#land{position:absolute;left:0;top:0;width:1554px;height:1036px;transform-origin:0 0}
-#real{position:absolute;inset:0;display:none}
-.realmap #real{display:block}.realmap #glass polygon{fill:none;stroke-opacity:.13;stroke-width:1.8}
+#land{position:absolute;left:0;top:0;}
+#real{position:absolute;left:0;top:0;width:100%;height:100%;display:none}
+.realmap #glass polygon{fill:none;stroke-opacity:.13;stroke-width:1.8}
 #glass{position:absolute;inset:0}#glass svg,#marks svg{display:block}#marks{position:absolute;inset:0;pointer-events:none}#marks [data-town]{pointer-events:all}
 #glass polygon{stroke:#0b0c0e;stroke-width:2.6;stroke-linejoin:round}
 #marks .many rect{fill:#0b0c0e;stroke:#fff6da;stroke-width:1.5}#marks .many text{font-size:20px;stroke:none;text-anchor:middle}
