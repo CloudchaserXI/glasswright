@@ -199,6 +199,12 @@ function Glasswright.SetLink(name, version, fine)
   if LL.Want then LL.Want("H", 0) end
 end
 
+-- The optional Touch add-on tells its version and which of its buttons work here: Glasswright.SetTouch("1.0", "1 2 3").
+function Glasswright.SetTouch(version, list)
+  LL.touch = { version = LL.Text(version), can = LL.Text(list) }
+  if LL.Want then LL.Want("H", 0) end
+end
+
 -- Who offers what on one map: Glasswright.SetPlaces(map, { { role, name, title, x, y }, ... }), or nil for nobody.
 function Glasswright.SetPlaces(map, list)
   LL.places = LL.Num(map) and type(list) == "table" and { map = map, list = list } or nil

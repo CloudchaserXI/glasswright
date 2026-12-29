@@ -13,6 +13,8 @@ A stained-glass panel for World of Warcraft: Forever, made for the Corsair Xeneo
 | **2. Helper** `glasswright-helper` | Yes | Yes, the Companion is inside |
 | **3. Edge Panel** `glasswright-edge-panel` | Yes | No |
 
+Optional: `glasswright-touch-addon`, for [Touch buttons](#touch-buttons).
+
 They are all on the [latest release](../../releases/latest). The addon is also on CurseForge.
 
 Windows only. The Edge Panel needs iCUE 5.47 or newer.
@@ -60,6 +62,19 @@ Cracks spread as your gear wears. The quest lantern lights for a hand-in, the ch
 
 ![The Companion's Character page](pictures/companion-1-character.jpg)
 
+## Touch buttons
+
+Optional, and off until you turn them on. They need the `glasswright-touch-addon` download, unzipped beside the other addon folders.
+
+- **Map:** *Guide me to* points Polestar's arrow at the nearest repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank, and *Back to the guide* returns it to your step. These need Polestar.
+- **Bags:** *Open bags* and *Tidy bags*.
+
+To turn them on, right-click the helper's icon by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.
+
+> **Use at your own risk.** Touch buttons press keys in the game for you. This is a grey area that Blizzard has not approved, and it can warn, suspend or close an account. Do your own research first. I use them, but nobody can promise you that it is safe.
+
+One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. Nothing is pressed in a fight, while you type, or without a touch. A combination you already use is left alone, and its button is not shown. Without them, the map works just the same and shows the way to anyone you tap in the *Nearest* list.
+
 ## Settings
 
 - **Edge Panel:** the widget's settings in iCUE.
@@ -71,7 +86,7 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Is it safe?
 
-- **In game** it only shows information. It never presses a key, clicks, or changes anything.
+- **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off, and in a download of their own.
 - **The helper** reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game, change its files or connect to the internet. Only your own PC can open the Companion.
 - **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Glasswright helper.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
 - If Windows **Smart App Control** is on, it may refuse the helper with no way to allow it. Please do not turn it off for this.
@@ -80,7 +95,7 @@ You can also build it yourself: run `helper\build.cmd`, which uses the compiler 
 
 ## Remove it
 
-Right-click the helper's icon. Untick **Start with Windows** if you had ticked it, then choose **Exit**. Delete the helper's folder, the `Glasswright` and `Glasswright_Polestar` addon folders, and the widget in iCUE. Nothing else is left, apart from a small settings file in the game's `WTF` folder.
+Right-click the helper's icon. Untick **Start with Windows** if you had ticked it, then choose **Exit**. Delete the helper's folder, the `Glasswright`, `Glasswright_Polestar` and `Glasswright_Touch` addon folders, and the widget in iCUE. Nothing else is left, apart from a small settings file in the game's `WTF` folder.
 
 ## Bugs and ideas
 

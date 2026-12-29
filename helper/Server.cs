@@ -11,7 +11,7 @@ public static class Server
 {
     public const int Port = 47841;
 
-    public static void Start(Func<string> json, Func<int, byte[]> art)
+    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press)
     {
         var listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
         listener.Start();
@@ -21,7 +21,7 @@ public static class Server
             {
                 TcpClient client;
                 try { client = listener.AcceptTcpClient(); } catch (SocketException) { Thread.Sleep(200); continue; }     // a caller that hung up
-                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art); } catch { } });
+                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art, press); } catch { } });
             }
         });
         t.IsBackground = true;
@@ -60,7 +60,7 @@ public static class Server
         return File.ReadAllBytes(file);
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art)
+    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press)
     {
         client.ReceiveTimeout = client.SendTimeout = 3000;
         var stream = client.GetStream();
@@ -76,10 +76,12 @@ public static class Server
         var lines = Encoding.ASCII.GetString(buffer, 0, n).Split(new[] { "\r\n" }, StringSplitOptions.None);
         var request = lines[0].Split(' ');
         string origin = null, host = "";
+        bool asked = false;
         foreach (var line in lines)
         {
             if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) origin = line.Substring(7).Trim();
             if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) host = line.Substring(5).Trim().Split(':')[0].ToLowerInvariant();
+            if (line.StartsWith("X-Glasswright:", StringComparison.OrdinalIgnoreCase)) asked = true;       // a plain form or link on a website cannot send this
         }
         string status = "404 Not Found", kind = "application/json; charset=utf-8", keep = "no-store";
         var body = new byte[0];
@@ -100,9 +102,14 @@ public static class Server
                 if (picture != null) { status = "200 OK"; body = picture; kind = "image/png"; keep = "max-age=86400"; }
             }
         }
+        else if (request[0] == "POST" && request.Length > 1 && asked && request[1].StartsWith("/glasswright/press/"))
+        {
+            int button;
+            if (int.TryParse(request[1].Substring("/glasswright/press/".Length), out button)) { status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"" + press(button) + "\"}"); }
+        }
         var head = "HTTP/1.1 " + status + "\r\nContent-Type: " + kind + "\r\nContent-Length: " + body.Length
             + "\r\nCache-Control: " + keep + "\r\nConnection: close\r\n";
-        if (allowed) head += "Access-Control-Allow-Origin: " + (origin ?? "*") + "\r\nAccess-Control-Allow-Private-Network: true\r\nVary: Origin\r\n";
+        if (allowed) head += "Access-Control-Allow-Origin: " + (origin ?? "*") + "\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Headers: X-Glasswright\r\nVary: Origin\r\n";
         var headBytes = Encoding.ASCII.GetBytes(head + "\r\n");
         stream.Write(headBytes, 0, headBytes.Length);
         stream.Write(body, 0, body.Length);

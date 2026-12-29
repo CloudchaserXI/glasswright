@@ -5,7 +5,7 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: ["addon/**", "helper/**", "panel/**", "tools/**", ".github/workflows/**"]
+    paths: ["addon/**", "touch/**", "helper/**", "panel/**", "tools/**", ".github/workflows/**"]
     tags: ["v*"]
   workflow_dispatch:
 permissions:

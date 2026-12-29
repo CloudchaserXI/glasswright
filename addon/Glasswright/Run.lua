@@ -17,6 +17,7 @@ function LL.builders.H()
   local version, _, _, interface = LL.Ask(GetBuildInfo)
   local out = { LL.Row("addon", LL.VERSION), LL.Row("game", LL.Text(version), LL.Num(interface), LL.TESTED) }
   if LL.link then out[#out + 1] = LL.Row("link", LL.link.name, LL.link.version, LL.link.fine and 1 or 0) end
+  if LL.touch then out[#out + 1] = LL.Row("touch", LL.touch.version, LL.touch.can) end
   local parts = {}
   for part in pairs(LL.faults) do if #part <= 7 then parts[#parts + 1] = part end end       -- a slip in one event is not a part
   table.sort(parts)

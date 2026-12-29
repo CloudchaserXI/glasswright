@@ -1,10 +1,11 @@
-"""Makes the downloads: the addon, the helper with the Companion inside it, and the Edge Panel for iCUE.
+"""Makes the downloads: the addon, the optional Touch addon, the helper with the Companion inside it, and the Edge Panel for iCUE.
 Usage: pack.py VERSION HELPER.EXE OUTDIR    It stops if any file still carries another version number."""
 import hashlib, os, re, sys, zipfile
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 version, exe, out = sys.argv[1:4]
 STAMPS = {"addon/Glasswright/Glasswright.toc": r"## Version: (\S+)", "addon/Glasswright_Polestar/Glasswright_Polestar.toc": r"## Version: (\S+)",
+          "touch/Glasswright_Touch/Glasswright_Touch.toc": r"## Version: (\S+)", "touch/Glasswright_Touch/Touch.lua": r'VERSION = "([^"]+)"',
           "addon/Glasswright/Core.lua": r'LL\.VERSION = "([^"]+)"', "panel/manifest.json": r'"version": "([^"]+)"',
           "panel/scripts/main.js": r'VERSION = "([^"]+)"', "helper/Strip.cs": r'Version = "([^"]+)"', "helper/Program.cs": r'AssemblyVersion\("([^"]+)\.0"\)'}
 
@@ -36,6 +37,7 @@ for path, pattern in STAMPS.items():
 
 os.makedirs(out, exist_ok=True)
 pack("glasswright-addon-%s.zip" % version, files("addon"))
+pack("glasswright-touch-addon-%s.zip" % version, files("touch"))
 pack("glasswright-helper-%s.zip" % version,
      [(exe, "Glasswright helper.exe"), (os.path.join(root, "tools", "Read me first.txt"), "Read me first.txt"), (os.path.join(root, "LICENSE"), "LICENSE.txt")]
      + [(full, "panel/" + inside) for full, inside in files("panel", ("manifest.json", "translation.json"))])

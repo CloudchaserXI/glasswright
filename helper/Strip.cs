@@ -54,6 +54,22 @@ public sealed class Strip
 
     public bool Live(DateTime now) { return frame != null && (now - changedAt).TotalSeconds < 3; }
 
+    // Why a touch may not press a key just now, or null if it may. The add-on says which buttons work, and when it is a bad moment.
+    public string Refusal(int button, DateTime now)
+    {
+        string how;
+        if (!Live(now)) return "The game is not live";
+        if ((frame[3] & 16) == 0 || !blocks.TryGetValue('H', out how)) return "Touch add-on not loaded";
+        if ((frame[2] & 1) != 0) return "Not in a fight";
+        if ((frame[3] & 32) != 0) return "You are typing";
+        foreach (var line in how.Split('\n'))
+        {
+            var cells = line.Split('\t');
+            if (cells[0] == "touch" && cells.Length > 2 && Array.IndexOf(cells[2].Split(' '), button.ToString()) >= 0) return null;
+        }
+        return "Not available here";
+    }
+
     // A frame whose number has stopped changing means the game is frozen or loading, so only a new number counts.
     public void Take(byte[] f, DateTime now)
     {
@@ -128,16 +144,16 @@ public sealed class Strip
         return sb.Append('"').ToString();
     }
 
-    public string Json(string status, string pictures, DateTime now)
+    public string Json(string status, string pictures, bool touch, DateTime now)
     {
-        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"live\":").Append(Bool(Live(now)));
+        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"live\":").Append(Bool(Live(now)));
         if (frame != null)
         {
             var f = frame;
             string[] names = { "combat", "dead", "mounted", "taxi", "resting", "instance", "hasPosition", "hasFacing" };
             for (int i = 0; i < 8; i++) sb.Append(",\"").Append(names[i]).Append("\":").Append(Bool((f[2] >> i & 1) != 0));
             sb.Append(",\"protocol\":").Append(f[0]);
-            sb.Append(",\"mail\":").Append(Bool((f[3] & 1) != 0)).Append(",\"vendor\":").Append(Bool((f[3] & 2) != 0)).Append(",\"bank\":").Append(Bool((f[3] & 4) != 0));
+            sb.Append(",\"mail\":").Append(Bool((f[3] & 1) != 0)).Append(",\"vendor\":").Append(Bool((f[3] & 2) != 0)).Append(",\"bank\":").Append(Bool((f[3] & 4) != 0)).Append(",\"touchAddon\":").Append(Bool((f[3] & 16) != 0));
             sb.Append(",\"map\":").Append(Word(f, 4)).Append(",\"x\":").Append(Share(f, 6)).Append(",\"y\":").Append(Share(f, 8));
             sb.Append(",\"facing\":").Append(Number(f[10] / 255.0 * 360, 1)).Append(",\"level\":").Append(f[11]);
             sb.Append(",\"xp\":").Append(Number(Word(f, 12) / 100.0, 2)).Append(",\"rested\":").Append(Number(Word(f, 14) / 100.0, 2));

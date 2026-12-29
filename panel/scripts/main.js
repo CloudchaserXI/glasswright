@@ -1,5 +1,5 @@
 /* Glasswright: the panel. Reads the helper on this PC a few times a second and draws the pages.
-   It only shows information: nothing here can send anything to the game. */
+   It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
   var VERSION = "1.0.0", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
@@ -113,6 +113,30 @@
     if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; draw(); }
   });
 
+  // ---------------------------------------------------------------- touch buttons
+  // Optional, and off until switched on in the helper. The numbers are the add-on's (Touch.lua). A button shows only if it works for this player.
+  var BAGS = [[1, "Open bags"], [2, "Tidy bags"]], WAYS = [[3, "Repairs", "repair", "Repairs"], [4, "Vendor", "vendor", "Vendor"], [5, "Auctioneer", "auction", "Auction house"], [6, "Innkeeper", "inn", "Inn"], [7, "Class trainer", "trainer", "mine"], [8, "Stable", "stable", "Stable"], [9, "Mailbox", "mail", ""], [10, "Bank", "bank", "Bank"]];
+  var answer = {}, asking = 0;
+  function touchable(n) {
+    if (!feed || !feed.touch || !feed.touchAddon || !feed.live) return false;
+    var t = table(feed.blocks.H).filter(function (h) { return h[0] === "touch"; })[0];
+    return !!t && (t[2] || "").split(" ").indexOf(String(n)) >= 0;
+  }
+  function button(n, name, picture, far) {
+    if (!touchable(n)) return "";
+    return '<button class="touch' + (feed.combat ? " off" : "") + '" data-press="' + n + '">' + (picture || "") + "<span>" + esc(answer[n] || name) + (far && !answer[n] ? "<small>" + far + "</small>" : "") + "</span></button>";
+  }
+  id("stage").addEventListener("pointerdown", function (e) {
+    var b = e.target.closest("[data-press]"), n = b && +b.dataset.press;
+    if (!n) return;
+    e.stopPropagation();
+    if (Date.now() - asking < 1000) return;            // one touch, one key
+    asking = Date.now(); answer[n] = "\u2026"; draw();
+    fetch(FEED + "/press/" + n, { method: "POST", headers: { "X-Glasswright": "1" } }).then(function (r) { return r.json(); })
+      .then(function (d) { return d.said === "ok" ? "\u2713" : d.said; }, function () { return "No answer"; })
+      .then(function (said) { answer[n] = said; draw(); setTimeout(function () { delete answer[n]; draw(); }, said === "\u2713" ? 1200 : 3000); });
+  }, true);
+
   // ---------------------------------------------------------------- the line across the top of every page
   function title(name) { return name.charAt(0) + name.slice(1).toLowerCase(); }
   function head(b) {
@@ -121,7 +145,7 @@
     var short = page === "character";
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp"><canvas></canvas><span></span></div>' +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
@@ -478,7 +502,13 @@
     }
     var shown = list.slice(0, 7);
     if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
-    put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
+    // with Touch buttons on, the list becomes buttons that point Polestar's own arrow
+    spots.forEach(function (s) { if (s.kind === "trainer" && s.note.toLowerCase().indexOf(cls.toLowerCase()) >= 0 && (!best.mine || s.away.far < best.mine.away.far)) best.mine = s; });
+    var ways = here.length || !polestar ? [] : WAYS.filter(function (w) { return touchable(w[0]); });
+
+    if (ways.length) put("town", "<h2>Guide me to</h2><div class=\"ways\">" + ways.map(function (w) {
+      return button(w[0], w[1], icon(w[2]), best[w[3]] ? number(best[w[3]].away.far) + " yd" : ""); }).join("") + "</div>" + button(11, "Back to the guide"));
+    else put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
       return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
     }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>");
   }
@@ -726,6 +756,7 @@
       !helper ? "Unknown" : /not running/.test(feed.status) ? "Not running" : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
     list.push(["Add-on", !seen ? "bad" : !same ? "bad" : helper && feed.live ? "ok" : "note", !seen ? "Not seen: log in, and keep the game's corner uncovered" : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel" : "Older than this panel") : (H.addon ? H.addon[1] : "") + (helper && feed.live ? "" : ", last seen earlier")]);
     list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Not linked" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is not loaded" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);
     list.push(["Panel", broken.length ? "bad" : "ok", broken.length ? "Not available: " + broken.join(", ") : VERSION]);

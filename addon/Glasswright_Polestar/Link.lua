@@ -1,8 +1,9 @@
 -- Glasswright: Polestar link. Copyright (C) 2026 CloudchaserXI. Licensed under the GNU GPL, version 3 only (see LICENSE).
 --
 -- Once a second, reads where Polestar's arrow is pointing, and in each new zone who offers what there, and passes both
--- to Glasswright. It changes nothing in Polestar. Nav and Codex are Polestar's own internals and may change with an
--- update; if they do, Glasswright shows no guide or no townsfolk and its status page says so.
+-- to Glasswright. It changes nothing in Polestar, unless you use the optional Touch buttons to point its arrow. Nav, Codex
+-- and GoTo are Polestar's own internals and may change with an update; if they do, Glasswright shows no guide or no
+-- townsfolk and its Connection page says so.
 local last, placesFor, told
 
 local function polestar(part) return type(Polestar) == "table" and Polestar[part] or nil end
@@ -62,6 +63,16 @@ local function fine()
   local nav, codex = polestar("Nav"), polestar("Codex")
   return type(nav) == "table" and type(nav.GetTarget) == "function" and type(codex) == "table" and type(codex.WithRole) == "function" and type(codex.Npc) == "function"
 end
+
+-- For the optional Touch buttons: points Polestar's own arrow at the nearest of a kind, or back at its guide.
+local function guiding(what)
+  local nav, go = polestar("Nav"), polestar("GoTo")
+  if what == "back" then return type(nav) == "table" and (nav.ReleaseTarget or nav.ClearTarget) or nil end
+  if type(go) ~= "table" or type(go.Search) ~= "function" or type(go.Go) ~= "function" then return nil end
+  return function() local found = ask(go.Search, what) if type(found) == "table" and found[1] then ask(go.Go, found[1]) end end
+end
+function Glasswright.CanGuide(what) return type(guiding(what)) == "function" end
+function Glasswright.GuideTo(what) local go = guiding(what) if go then ask(go) end end
 
 local function check()
   local ok = fine()

@@ -488,7 +488,7 @@ function LL.FillFrame(withText)
     word(9, (y or 0) * 65535)
     byte(11, (facing or 0) / (2 * math.pi) * 255)
     flags(4, { True(Ask(HasNewMail)), MerchantFrame ~= nil and True(MerchantFrame:IsShown()), BankFrame ~= nil and True(BankFrame:IsShown()),
-      LL.guide ~= nil })
+      LL.guide ~= nil, LL.touch ~= nil, GetCurrentKeyBoardFocus ~= nil and True(GetCurrentKeyBoardFocus() ~= nil) })
   end)
   LL.Try("you", function()
     byte(12, UnitLevel("player"))

@@ -9,6 +9,7 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 | **Game: newer than tested** | The game has been patched since this version. Most pages should still work. Look for an update. |
 | **Add-on: Not seen** | See the next section. |
 | **Add-on: newer or older than this panel** | Update all the pieces to the same version. |
+| **Touch buttons: On, but the Touch add-on is not loaded** | Install `glasswright-touch-addon`, tick it in the AddOns list and restart the game. |
 | **Pictures: Some not downloaded yet** | The game has not fetched them. Visit the area, or let the game finish downloading. |
 | **Pictures: Cannot read the game's files** | Use the stained-glass map in the settings, and report the message. |
 | **Panel: Not available** | One part has failed and the rest carries on. Please report which. |
@@ -20,6 +21,11 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 3. Look at the top right corner of the game. If a window, overlay or another addon covers it, type `/glasswright corner tl` to move the strip to the top left.
 4. If the game is in exclusive full screen, try windowed full screen.
 5. Sharpening, colour filters or picture scaling can blur the strip. Try `/glasswright cell 5`, then `/glasswright dim 60`. To go back: `/glasswright cell 3` and `/glasswright dim 25`.
+
+## Touch buttons
+
+- **The buttons are not there.** Look at Connection. The *Guide me to* buttons also need Polestar. A button whose keys you already use for something else is left out.
+- **"Click on the game first".** Windows would not bring the game to the front. Click on the game once. If the game runs as administrator, the buttons cannot reach it.
 
 ## Other things
 

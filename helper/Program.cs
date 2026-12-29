@@ -2,7 +2,8 @@
 // which is where the Glasswright add-on draws its strip, and gives the panel what it reads.
 //
 // For the map it also reads the zone pictures out of the game's own files on this PC, and keeps copies beside itself.
-// It does not look into the running game, change any of its files or press any keys. It connects to nothing on the internet.
+// It does not look into the running game or change any of its files, and it connects to nothing on the internet.
+// It presses no keys unless you turn on Touch buttons, which are off and come with a warning (see Touch.cs).
 // Written for C# 5, so the compiler that comes with Windows can build it (see build.cmd).
 using System;
 using System.Diagnostics;
@@ -27,6 +28,7 @@ static class Program
     static readonly Strip Reader = new Strip();
     static readonly Art Pictures = new Art(System.IO.Path.Combine(Application.StartupPath, "game pictures"));
     static string status = "Starting", gameFolder;
+    static IntPtr window;
 
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int id);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, System.Text.StringBuilder name, ref int size);
@@ -45,7 +47,7 @@ static class Program
         using (new Mutex(true, "GlasswrightHelper", out first))
         {
             if (!first) { if (Server.HasPanel) OpenPanel(); return; }      // started twice: show the window instead
-            try { Server.Start(() => { lock (Lock) return Reader.Json(status, Pictures.Fault, DateTime.UtcNow); }, Picture); }
+            try { Server.Start(() => { lock (Lock) return Reader.Json(status, Pictures.Fault, Touch.On, DateTime.UtcNow); }, Picture, Press); }
             catch (System.Net.Sockets.SocketException)
             {
                 MessageBox.Show("Another program is using port " + Server.Port + ", so the Glasswright helper cannot start.", "Glasswright helper");
@@ -68,10 +70,12 @@ static class Program
         open.Click += delegate { OpenPanel(); };
         var start = new ToolStripMenuItem("Start with Windows");
         start.Click += delegate { StartWithWindows(!StartsWithWindows()); };
+        var touch = new ToolStripMenuItem("Touch buttons (your own risk)");
+        touch.Click += delegate { Touch.Switch(); };
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += delegate { Application.Exit(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, new ToolStripSeparator(), open, start, exit });
-        menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); };
+        menu.Items.AddRange(new ToolStripItem[] { state, new ToolStripSeparator(), open, start, touch, exit });
+        menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; };
         using (var icon = new NotifyIcon { Text = "Glasswright helper", ContextMenuStrip = menu, Icon = TrayIcon(), Visible = true })
         {
             if (Server.HasPanel) icon.DoubleClick += delegate { OpenPanel(); };
@@ -127,7 +131,7 @@ static class Program
     {
         foreach (var name in Games)
             foreach (var p in Process.GetProcessesByName(name))
-                using (p) if (p.MainWindowHandle != IntPtr.Zero) { gameFolder = FolderOf(p.Id); return p.MainWindowHandle; }
+                using (p) if (p.MainWindowHandle != IntPtr.Zero) { gameFolder = FolderOf(p.Id); return window = p.MainWindowHandle; }
         return IntPtr.Zero;
     }
 
@@ -147,6 +151,11 @@ static class Program
     {
         lock (Lock) if (!Reader.OnThePanel(file)) return null;
         return Pictures.Png(file, gameFolder);
+    }
+
+    static string Press(int button)
+    {
+        return Touch.Press(button, window, () => { lock (Lock) return Reader.Refusal(button, DateTime.UtcNow); });
     }
 
     static void Say(string s) { lock (Lock) status = s; }
