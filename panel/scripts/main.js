@@ -240,7 +240,26 @@
 
   // ---------------------------------------------------------------- Map
   var ROLE = { vendor: ["vendor", "Vendor", "vendors"], repair: ["repair", "Repairs", "vendors"], banker: ["bank", "Bank", "services"], auctioneer: ["auction", "Auction house", "services"], stablemaster: ["stable", "Stable", "services"],
-    innkeeper: ["inn", "Inn", "services"], trainer: ["trainer", "Trainer", "trainers"], weapon: ["trainer", "Weapon trainer", "trainers"], flightmaster: ["flight", "Flight", "flights"] };
+    innkeeper: ["inn", "Inn", "services"], trainer: ["trainer", "Trainer", "trainers"], weapon: ["fight", "Weapon trainer", "trainers"], flightmaster: ["flight", "Flight", "flights"] };
+  // What a vendor sells, worked out from the title the game gives them. A title that says nothing known stays a plain sack.
+  var GOODS = [
+    ["armour", /armou?r|harness/i], ["ammo", /arrow|bullet|ammun|fletch|bowyer|gunsmith|\bbows?\b|\bguns?\b/i], ["reagent", /reagent|alchem|potion|herb|poison|shady/i],
+    ["food", /food|drink|baker|bread|butcher|meat|fruit|cook|bartend|barkeep|innkeep|barmaid|\bwine|\bale\b|brew|fish(?!ing)|mushroom|cheese|grocer|\bpies?\b|waitress|tavern|vintner|spirits/i],
+    ["trade", /suppl|trade goods|tradesm|blacksmith|leatherwork|tailor|engineer|enchant|mining|skinn|fishing|first aid|cloth\b|leather goods|inscri|scribe|jewel|\bgems?\b/i],
+    ["armour", /shield|mail\b|plate|cloth(ier|ing)|leather|robe|tabard/i], ["weapon", /weapon|blade|sword|axe|mace|stave|staff|dagger|polearm|\bwands?\b|hammer|two-hand|\barms\b|thrown|knife|knives/i]];
+  function goods(kind, title) {               // whoever repairs keeps the picture of what they sell, if that is known
+    var found = GOODS.filter(function (g) { return g[1].test(title || ""); })[0];
+    return !found || kind === "repair" && /^(master )?blacksmith$/i.test(title) ? kind : found[0];
+  }
+  // Trainers nobody of this class could use are left out, and so are those of a third main profession. Anyone the titles do not settle is shown.
+  var CLASSES = ["druid", "hunter", "mage", "paladin", "priest", "rogue", "shaman", "warlock", "warrior"], MAIN = [["leatherworking", /leatherwork/i], ["skinning", /skinn/i], ["blacksmithing", /blacksmith|(armou?r|weapon) ?(smith|crafter)/i],
+    ["tailoring", /tailor/i], ["engineering", /engineer/i], ["alchemy", /alchem/i], ["enchanting", /enchant/i], ["mining", /mining|miner\b/i], ["herbalism", /herbal/i]];
+  function teachesMe(title, skills) {
+    var of = /pet trainer/i.test(title) ? "hunter" : /portal/i.test(title) ? "mage" : /demon trainer/i.test(title) ? "warlock" : CLASSES.filter(function (c) { return new RegExp("\\b" + c, "i").test(title); })[0];
+    if (of) return of === cls.toLowerCase();
+    var craft = MAIN.filter(function (m) { return m[1].test(title); })[0], mine = MAIN.filter(function (m) { return skills.indexOf(m[0]) >= 0; });
+    return !craft || mine.length < 2 || mine.indexOf(craft) >= 0;
+  }
   var LAYERS = [["guide", "guide", "Guide"], ["flights", "flight", "Flights"], ["vendors", "vendor", "Vendors"], ["trainers", "trainer", "Trainers"], ["services", "inn", "Services"]];
   var FOOT = [16.5, 97];                       // where the pole of the flag meets the ground, in its 104 px picture
   function mark(kind) {
@@ -407,8 +426,11 @@
       return { far: far, say: far < 10 ? "Here" : number(far) + " yd " + direction(dx * across, dy * down) };
     }
     // everyone and everything worth a mark: kind, name, small print, x, y, layer
-    var spots = [];
-    if (polestar && +S[0] === feed.map) S.slice(1).forEach(function (s) { var r = ROLE[s[0]]; if (r) spots.push({ kind: r[0], role: r[1], name: s[1], note: s[2] || r[1], x: +s[3], y: +s[4], layer: r[2] }); });
+    var spots = [], skills = table(b.P).filter(function (r) { return r[0] === "skill"; }).map(function (r) { return r[1].toLowerCase(); });
+    if (polestar && +S[0] === feed.map) S.slice(1).forEach(function (s) {
+      var r = ROLE[s[0]], sells = r && r[2] === "vendors";
+      if (r && (s[0] !== "trainer" || teachesMe(s[2] || "", skills))) spots.push({ kind: sells ? goods(r[0], s[2]) : r[0], role: r[1], name: s[1], note: (s[2] || r[1]) + (s[0] === "repair" && s[2] ? ", repairs" : ""), x: +s[3], y: +s[4], layer: r[2] });
+    });
     var told = spots.some(function (s) { return s.kind === "flight"; });
     if (M[0] && +M[0][0] === feed.map) M.slice(1).forEach(function (m) {
       if (m[0] === "flight" ? !told : true) spots.push({ kind: m[0] === "flight" ? "flight" : "town", role: m[0] === "flight" ? "Flight" : "Place", name: m[1], note: m[0] === "flight" ? "Flight" : "", x: +m[2], y: +m[3], layer: m[0] === "flight" ? "flights" : "names", solo: true });
@@ -449,7 +471,7 @@
     else {
       spots.forEach(function (s) {
         (s.role === "Repairs" ? ["Repairs", "Vendor"] : [s.role]).forEach(function (role) {        // whoever repairs also buys and sells
-          if (!best[role] || s.away.far < best[role].away.far) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
+          if (!best[role] || s.away.far < best[role].away.far) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : role === "Repairs" ? "repair" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
         });
       });
       list = Object.keys(best).map(function (role) { return best[role]; });
