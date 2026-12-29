@@ -1,4 +1,4 @@
-@font-face{font-family:Almendra;font-weight:700;src:url(../fonts/almendra-latin-700-normal.woff2)}
+@font-face{font-family:Almendra;font-weight:700;src:url(../fonts/almendra-latin-700-normal.woff2);unicode-range:U+20-2F,U+3A-24F,U+2010-2027}/* no figures: its 1 reads as a capital I, so they come from Alegreya */
 @font-face{font-family:Alegreya;font-weight:500;src:url(../fonts/alegreya-sans-latin-500-normal.woff2)}
 @font-face{font-family:Alegreya;font-weight:700;src:url(../fonts/alegreya-sans-latin-700-normal.woff2)}
 @font-face{font-family:Alegreya;font-weight:800;src:url(../fonts/alegreya-sans-latin-800-normal.woff2)}
@@ -13,7 +13,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0}
 .p{position:absolute;padding:38px 42px 36px;overflow:hidden;display:flex;flex-direction:column}
 .p>canvas.pane{position:absolute;left:0;top:0;pointer-events:none}
 .p>*:not(canvas.pane){position:relative}
-h2{font:700 36px/1.1 Almendra,Georgia,serif;color:var(--a);text-shadow:0 2px 3px #000;margin-bottom:12px;padding-bottom:10px;display:flex;align-items:center;flex:none;gap:16px;white-space:nowrap;background:linear-gradient(90deg,var(--a),transparent) 0 100%/72% 2px no-repeat}
+h2{font:700 36px/1.1 Almendra,Alegreya,Georgia,serif;color:var(--a);text-shadow:0 2px 3px #000;margin-bottom:12px;padding-bottom:10px;display:flex;align-items:center;flex:none;gap:16px;white-space:nowrap;background:linear-gradient(90deg,var(--a),transparent) 0 100%/72% 2px no-repeat}
 h2::before{content:"";width:13px;height:13px;transform:rotate(45deg);background:var(--a);border:2px solid #07080b;box-shadow:0 0 9px var(--a);flex:none;margin:0 0 0 4px}
 h2 small,h2 button{margin-left:auto}
 small,.dim{font:500 25px/1.2 Alegreya,"Segoe UI",sans-serif;color:#cfd2d2}
@@ -28,7 +28,7 @@ nav img{position:absolute;left:50%;top:3px;width:78px;height:78px;margin-left:-3
 nav span{position:relative}nav .on{color:#fff;font-weight:800}nav .on img{filter:brightness(1.18) drop-shadow(0 0 5px #ffeebc) drop-shadow(0 0 15px var(--a))}
 
 .head{left:188px;top:24px;width:2348px;height:92px;padding:0 48px 0 50px}.head .in{height:100%;display:flex;align-items:center;gap:34px}
-.head .name{font:700 44px/1 Almendra,Georgia,serif;color:var(--a);text-shadow:0 2px 4px #000;white-space:nowrap}
+.head .name{font:700 44px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);text-shadow:0 2px 4px #000;white-space:nowrap}
 .head .who{white-space:nowrap;font-weight:700}
 .head .xp{flex:1;min-width:0;height:46px;position:relative}.xp canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 .xp span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:800;font-size:28px;letter-spacing:.02em;text-shadow:3.0px 0.0px 0 #07080b,2.8px 1.1px 0 #07080b,2.1px 2.1px 0 #07080b,1.1px 2.8px 0 #07080b,0.0px 3.0px 0 #07080b,-1.1px 2.8px 0 #07080b,-2.1px 2.1px 0 #07080b,-2.8px 1.1px 0 #07080b,-3.0px 0.0px 0 #07080b,-2.8px -1.1px 0 #07080b,-2.1px -2.1px 0 #07080b,-1.1px -2.8px 0 #07080b,-0.0px -3.0px 0 #07080b,1.1px -2.8px 0 #07080b,2.1px -2.1px 0 #07080b,2.8px -1.1px 0 #07080b,0 0 8px #000}      /* a solid dark outline, drawn as shadows so older engines show it too */
@@ -77,7 +77,7 @@ nav span{position:relative}nav .on{color:#fff;font-weight:800}nav .on img{filter
 #marks .many rect{fill:#0b0c0e;stroke:#fff6da;stroke-width:1.5}#marks .many text{font-size:20px;stroke:none;text-anchor:middle}
 #marks text{font:800 26px Alegreya,"Segoe UI",sans-serif;fill:#fff;stroke:#0b0c0e;stroke-width:6;paint-order:stroke}
 .plate{position:absolute;background:rgba(8,10,14,.86);border:2px solid #07080b;outline:1px solid #828a92;border-radius:5px;padding:7px 18px;font-weight:700;font-size:27px;white-space:nowrap;z-index:2}
-#where{left:18px;top:16px;font:700 32px/1.15 Almendra,Georgia,serif;color:var(--a)}#where small{margin-left:12px}#spot{right:18px;top:16px}
+#where{left:18px;top:16px;font:700 32px/1.15 Almendra,Alegreya,Georgia,serif;color:var(--a)}#where small{margin-left:12px}#spot{right:18px;top:16px}
 #zoom{position:absolute;left:18px;top:78px;display:flex;gap:10px;z-index:2}#zoom button{width:56px;height:52px;padding:0;font-size:34px;line-height:1}#zoom .on{outline:3px solid var(--a)}
 #layers{position:absolute;left:18px;bottom:16px;display:flex;gap:10px;z-index:2}
 #layers button{display:flex;align-items:center;gap:8px;padding:0 14px 0 9px;font-size:23px;opacity:.72}#layers .on{opacity:1;outline:2px solid var(--a)}#layers .ico{width:38px;height:38px;margin:-4px -2px -4px -4px}#layers i{font-style:normal;width:22px;text-align:center}
@@ -108,7 +108,7 @@ nav,.head{z-index:2}
 
 /* the quest log: columns of cards */
 #log{overflow:hidden;flex:1;display:grid;grid-template-columns:repeat(var(--columns,3),minmax(0,1fr));column-gap:28px;align-items:start;min-height:0}#log>.empty{grid-column:1/-1}
-#log h3{font:700 calc(var(--q,1)*27px)/1 Almendra,Georgia,serif;color:var(--a);padding:8px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000}
+#log h3{font:700 calc(var(--q,1)*27px)/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding:8px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000}
 .q{padding:calc(var(--q,1)*6px) 0 calc(var(--q,1)*7px) 12px;margin-bottom:calc(var(--q,1)*6px);border-left:4px solid color-mix(in srgb,var(--m) 80%,#fff 15%);background:linear-gradient(90deg,rgba(150,165,180,.13),transparent)}
 .q.done{border-left-color:var(--a);background:linear-gradient(90deg,color-mix(in srgb,var(--a) 26%,transparent),transparent)}
 .q .t{line-height:1.12;font-size:calc(var(--q,1)*26px)}.q .t .end{display:block}.dense .q .t .end{display:inline}.q .t small{white-space:nowrap}.q .tag{display:inline-block;font-size:calc(var(--q,1)*17px);padding:3px 6px;margin-left:3px;vertical-align:.12em}.q .t b{font-size:calc(var(--q,1)*26px);font-weight:800}.q small{font-size:calc(var(--q,1)*23px);line-height:1.2}.q>small{display:block}.q.done{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center;align-content:center}.q.done .ico{grid-row:1;width:calc(var(--q,1)*40px);height:calc(var(--q,1)*40px)}.q.done>*:not(.ico){grid-column:2}.dense .past{display:none}.dense .q{padding:3px 0 4px 12px;margin-bottom:4px}.dense h3{padding:5px 0}
@@ -124,11 +124,11 @@ nav,.head{z-index:2}
 
 .skill{flex:1;max-height:104px;display:grid;grid-template-columns:62px 1fr auto;gap:4px 16px;align-items:center;align-content:center}.skill .pic{grid-row:1/3}
 .skill .pic{width:60px;height:60px}.skill canvas{grid-row:2;grid-column:2/4;width:100%;height:28px;display:block}.skill b:last-child{text-align:right}.skill b{font-size:29px;font-weight:800;white-space:nowrap}
-#make{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(66px,78px);gap:4px 32px;align-content:start}#make h3{grid-column:1/-1;align-self:end;font:700 27px/1 Almendra,Georgia,serif;color:var(--a);padding-bottom:4px;text-shadow:0 2px 3px #000}
+#make{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(66px,78px);gap:4px 32px;align-content:start}#make h3{grid-column:1/-1;align-self:end;font:700 27px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding-bottom:4px;text-shadow:0 2px 3px #000}
 
 #totals{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
 .tot{padding:6px 12px;display:flex;flex-direction:column;justify-content:center;border-left:4px solid var(--a);background:linear-gradient(90deg,rgba(150,165,180,.15),transparent);min-width:0;white-space:nowrap}
-.tot b{font:700 35px/1 Almendra,Georgia,serif}.tot small{line-height:1.1;font-size:23px}#rep-box .rep .cutoff{font-size:24px}#diary .r{gap:10px;font-size:26px}
+.tot b{font:800 34px/1 Alegreya,"Segoe UI",sans-serif}.tot small{line-height:1.1;font-size:23px}#rep-box .rep .cutoff{font-size:24px}#diary .r{gap:10px;font-size:26px}
 #diary .r{max-height:46px}#diary .ico{width:38px;height:38px}#diary time{width:68px;color:#cfd2d2;flex:none}#diary span{font-weight:700}
 #reps{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--columns,1),minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));grid-auto-flow:column;column-gap:28px}#reps>.empty{grid-area:1/1/-1/-1}
 .rep{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;align-content:center;align-items:center;line-height:1.05}.rep .cutoff{grid-column:1/3}.rep canvas{width:100%;height:20px;display:block;min-width:0}.rep b{font-size:22px;text-align:right}
@@ -145,7 +145,7 @@ nav,.head{z-index:2}
 .head .do{width:52px;height:52px;flex:none;font-size:28px;line-height:1;background:linear-gradient(#3a414b,#1b1f26);border:2px solid #07080b;outline:1px solid #79818a;border-radius:5px;box-shadow:inset 0 1px 0 #8f979f}.head .do+.do{margin-left:-20px}
 #settings{left:188px;top:24px;width:2348px;height:672px;display:none;padding:50px 70px;z-index:5}
 #settings h2{font-size:52px}#settings .all{flex:1;min-height:0;columns:3;column-gap:60px;column-fill:auto}
-#settings h3{font:700 32px/1 Almendra,Georgia,serif;color:var(--a);padding:12px 0 8px}
+#settings h3{font:700 32px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding:12px 0 8px}
 #settings .set{display:flex;align-items:center;gap:18px;min-height:60px;width:100%;text-align:left;border-top:1px solid rgba(190,200,210,.2);break-inside:avoid}#settings .set span{flex:1;line-height:1.05}#settings .set b{font-weight:800;white-space:nowrap;padding:6px 14px;min-width:86px;text-align:center;background:linear-gradient(#3a414b,#1b1f26);border:2px solid #07080b;outline:1px solid #79818a;border-radius:5px}
 #settings .set.off b{opacity:.6}
 

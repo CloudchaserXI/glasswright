@@ -482,7 +482,7 @@
     var next = nextStep(b), afar = null;
     if (next && guide.map !== feed.map && (next.east || next.south)) {
       var off = Math.hypot(next.east, next.south), yd = next.yards || 5000;
-      afar = { x: feed.x + next.east / off * yd / (across || 1500), y: feed.y + next.south / off * yd / (down || 1000) };
+      afar = { zone: next.zone, x: feed.x + next.east / off * yd / (across || 1500), y: feed.y + next.south / off * yd / (down || 1000) };
     }
     id("land").style.display = known ? "" : "none";
     if (!known) id("real").style.display = "none";
@@ -551,13 +551,12 @@
       s += '<path d="' + d + '" stroke="#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/><path d="' + d + '" stroke="#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
     }
     var g = guide && guide.map === feed.map && layers.guide && at(guide.x, guide.y), beyond = null;
-    if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }      // out of view: the flag waits at the edge
+    if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }
     if (g) { goal = g; way(g, "20 12"); 
       // Close by and below you, the flag would stand on the line and hide it, so it stands beside the end instead.
       var near = Math.hypot(g[0] - x, g[1] - y) < 150 && g[1] > y, aside = near ? 26 : 0;
       flag = "<g transform=\"translate(" + (g[0] + aside).toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>" + (near ? '<circle cx="' + g[0].toFixed(0) + '" cy="' + g[1].toFixed(0) + '" r="8" fill="#fff6da" stroke="#0b0c0e" stroke-width="4"/>' : ""); }
     else if (afar && layers.guide) beyond = at(afar.x, afar.y);
-    if (beyond) way(edge(beyond, 0), "20 12");
     if (aim) { var t = at(aim.x, aim.y); way(t, "1 14"); }
     quests.forEach(function (q) { if (q[5] !== "") { var p = at(+q[5], +q[6]); list.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1]]); } });
     // people who would sit on top of each other share one house, which opens their list
@@ -594,16 +593,32 @@
       var o = others.filter(function (m) { return Math.hypot(m[2] - q[2], m[3] - q[3]) < 38; })[0];
       if (o) { var dx = q[2] - o[2], dy = q[3] - o[3], far = Math.hypot(dx, dy); if (far < 1) { dx = -1; dy = 0; far = 1; } q[2] = o[2] + dx / far * 40; q[3] = o[3] + dy / far * 40; }
     });
-    if (beyond && x > 0 && y > 0 && x < VIEW_W && y < VIEW_H) {      // the flag waits where the way leaves the map, clear of the buttons
-      var end = edge(beyond, 34), long = Math.hypot(end[0] - x, end[1] - y), back;
-      for (back = 0; back < long - 50; back += 6) { goal = [end[0] - (end[0] - x) / long * back, end[1] - (end[1] - y) / long * back]; if (clear(goal[0] - 24, goal[1] - 30, goal[0] + 24, goal[1] + 24)) break; }
-      if (goal) flag = "<g transform=\"translate(" + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ")\">" + mark("guide") + "</g>";
+    // Somewhere out of view: the way stops short of the edge and the buttons in an arrowhead, with the name of the zone it leads to.
+    var tag = null;
+    if (beyond && x > 0 && y > 0 && x < VIEW_W && y < VIEW_H) {
+      var end = edge(beyond, 24), long = Math.hypot(end[0] - x, end[1] - y), ux = (end[0] - x) / long, uy = (end[1] - y) / long, far = 0, step, last = 0;
+      for (step = 50; step <= long; step += 4) {
+        if (clear(x + ux * step - 20, y + uy * step - 20, x + ux * step + 20, y + uy * step + 20)) last = step; else if (last > 70) break;
+      }
+      far = last || Math.max(50, long);
+      goal = [x + ux * far, y + uy * far];
+      way([goal[0] - ux * 24, goal[1] - uy * 24], "20 12");
+      flag = '<path class="onward" transform="translate(' + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ") rotate(" + (Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0) + ')" d="M14 0L-22 -20L-22 20Z" fill="#fff6da" stroke="#0b0c0e" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/>';
+      pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+      var wide = afar && afar.zone ? pen.measureText(afar.zone).width : 0;
+      if (wide) [1, -1].some(function (side) {
+        var from = side > 0 ? goal[0] + 30 : goal[0] - 30 - wide, box = [from, goal[1] - 16, from + wide, goal[1] + 16];
+        if (box[0] < 6 || box[2] > VIEW_W - 6 || !clear(box[0], box[1], box[2], box[3]) || list.some(function (m) { return box[0] < m[2] + 24 && box[2] > m[2] - 24 && box[1] < m[3] + 24 && box[3] > m[3] - 24; })) return false;
+        tag = box;
+        flag += '<g transform="translate(' + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ')"><text x="' + 30 * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(afar.zone) + "</text></g>";
+        return true;
+      });
     }
 
     // The game's own map has the names of towns written on it already.
     // Names go to the right of their mark, or the left if that is taken, or are left off. Earlier marks have first pick.
     var taken = list.map(function (m) { return [m[2] - 24, m[3] - 24, m[2] + 24, m[3] + 24]; });
-    taken = taken.concat([[x - 30, y - 30, x + 30, y + 30]], covers);
+    taken = taken.concat([[x - 30, y - 30, x + 30, y + 30]], covers, tag ? [tag] : []);
     pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
     var top = "", under;
     list.forEach(function (m) {
