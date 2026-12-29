@@ -248,9 +248,15 @@ window.Glass = (function () {
   }
 
   /* The wall behind everything: the painted glass, in the class's colours and brightest where the light comes from. */
-  function wall(canvas, w, h, cls, picture, lamp, painting) {
-    var g = sheet(canvas, w, h), p = palette(cls), f;
-    g.drawImage(picture, 0, 0, w, h);
+  function wall(canvas, w, h, cls, picture, lamp, painting, side, above) {
+    var g = sheet(canvas, w, h), p = palette(cls), f, pw = w - 2 * side, ph = h - 2 * above;
+    // The picture keeps its shape. Room left over around it is filled with its own edges, turned over, so no join shows.
+    [-1, 0, 1].forEach(function (i) {
+      [-1, 0, 1].forEach(function (j) {
+        if (i && !side || j && !above) return;
+        g.save(); g.translate(side + (i ? i > 0 ? 2 * pw : 0 : 0), above + (j ? j > 0 ? 2 * ph : 0 : 0)); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(picture, 0, 0, pw, ph); g.restore();
+      });
+    });
     g.globalCompositeOperation = "color"; g.fillStyle = mix(p.mid, p.deep, .3);
     if (painting) {                          // a painting brings its own light: the class only touches the quiet glass on its left
       f = g.createLinearGradient(w * .4, 0, w * .66, 0); f.addColorStop(0, g.fillStyle); f.addColorStop(1, g.fillStyle + "00"); g.fillStyle = f;

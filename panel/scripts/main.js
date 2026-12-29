@@ -34,7 +34,9 @@
   }
   function table(text) { return text ? text.split("\n").map(function (l) { return l.split("\t"); }) : []; }
   // A picture from the player's own game, or a gem of glass until there is one.
-  function pic(n) { n = String(n || "").replace("i:", ""); if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + '" onerror="this.remove()">' : "") + "</i>"; }
+  var MOODS = { mood1: "M13 28Q20 20 27 28", mood2: "M13 25.5H27", mood3: "M12 23.5Q20 32 28 23.5" };
+  function pic(n) { n = String(n || "").replace("i:", ""); if (MOODS[n]) return '<i class="pic own"><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round"><circle cx="20" cy="20" r="14.5" fill="var(--a)" stroke="#07080b" stroke-width="3"/><path d="' + MOODS[n] + '" stroke="#07080b" stroke-width="3"/><circle cx="15" cy="16.5" r="2.1" fill="#07080b"/><circle cx="25" cy="16.5" r="2.1" fill="#07080b"/></svg></i>';
+    if (/^art:/.test(n)) return '<i class="pic own"><img src="art/' + n.slice(4) + '.webp"></i>'; if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + '" onerror="this.remove()">' : "") + "</i>"; }
   function row(picture, name, value, note, count) { return '<div class="r">' + (picture === null ? "" : pic(picture)) + (count > 1 ? '<span class="many"><u>' + esc(name) + "</u><em>\u00d7" + count + "</em></span>" : "<span>" + esc(name) + "</span>") + (note ? "<small>" + esc(note) + "</small>" : "") + "<b>" + esc(value) + "</b></div>"; }
   function rows(list) { return list.map(function (r) { return row(null, r[0], r[1]); }).join(""); }
   // What to say in an empty box. If the add-on could not read that part (its letter is given), it says that instead.
@@ -68,7 +70,7 @@
   }
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
-    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src].join(), function () { Glass.wall(wall, 2560, tall ? 1440 : 720, cls, scene || glass, lamp, !!scene); });
+    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above); });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
       if (!w) return;
@@ -210,15 +212,15 @@
         T = T.filter(function (r) { return coat.indexOf(r) < 0; });
         if (coat.length) T.splice(1, 0, ["line", "Armour spell", worn ? worn[3] : "None", (worn || coat[0])[4]]);
       }
-      if (cls === "SHAMAN") T.unshift(["line", "Totems", TOTEMS.filter(function (t, i) { return last.totems >> i & 1; }).map(function (t) { return t[1]; }).join(", ").replace("Fire, Earth, Water, Air", "All four") || "None"]);
+      if (cls === "SHAMAN") T.unshift(["line", "Totems", TOTEMS.filter(function (t, i) { return last.totems >> i & 1; }).map(function (t) { return t[1]; }).join(", ").replace("Fire, Earth, Water, Air", "All four") || "None", "art:shaman-earth"]);
       var shape = { DRUID: ["Form", "None"], WARRIOR: ["Stance", "None"], PALADIN: ["Aura", "None"], ROGUE: ["Stealth", "Off"], PRIEST: ["Form", "None"] }[cls], aura = T.filter(function (r) { return r[0] === "aura"; })[0];
-      if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : ""]);
+      if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : FORMS[last.form] ? "art:" + cls.toLowerCase() + "-" + FORMS[last.form][1] : ""]);
       T = T.filter(function (r) { return say[r[0]] && !(r[0] === "petstate" && r[1] === "here"); });
-      if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, ""]);
-      if (T.length < 6 && bag[5]) T.push(["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", ""]);
+      if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, "art:tab-bags"]);
+      if (T.length < 6 && bag[5]) T.push(["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair"]);
       put("tile", T.slice(0, 8).map(function (r) {
         var p = r[r.length - 1], s = say[r[0]](r);
-        return row(/^i:/.test(p) ? p : r[0] === "pet" && cls === "HUNTER" ? "wolf" : r[0] === "pet" ? "imp" : 0, s[0], s[1]);
+        return row(/^(i|art):/.test(p) ? p : r[0] === "mood" ? "mood" + r[1] : r[0] === "pet" && cls === "HUNTER" ? (r[3] === "Wolf" ? "wolf" : 0) : r[0] === "pet" ? "imp" : r[0] === "petstate" ? (cls === "HUNTER" ? "wolf" : "imp") : r[0] === "poison" ? "art:rogue-daggers" : 0, s[0], s[1]);
       }).join("") || none("Nothing yet", "T")); });
 
     part("Stats", ["stats"], function () {
@@ -237,7 +239,7 @@
   }
 
   // ---------------------------------------------------------------- Map
-  var ROLE = { vendor: ["vendor", "Vendor", "vendors"], repair: ["repair", "Repairs", "vendors"], banker: ["bank", "Bank", "services"], auctioneer: ["bank", "Auction house", "services"], stablemaster: ["stable", "Stable", "services"],
+  var ROLE = { vendor: ["vendor", "Vendor", "vendors"], repair: ["repair", "Repairs", "vendors"], banker: ["bank", "Bank", "services"], auctioneer: ["auction", "Auction house", "services"], stablemaster: ["stable", "Stable", "services"],
     innkeeper: ["inn", "Inn", "services"], trainer: ["trainer", "Trainer", "trainers"], weapon: ["trainer", "Weapon trainer", "trainers"], flightmaster: ["flight", "Flight", "flights"] };
   var LAYERS = [["guide", "guide", "Guide"], ["flights", "flight", "Flights"], ["vendors", "vendor", "Vendors"], ["trainers", "trainer", "Trainers"], ["services", "inn", "Services"]];
   var FOOT = [16.5, 97];                       // where the pole of the flag meets the ground, in its 104 px picture
@@ -417,7 +419,7 @@
       var a = guide.map === feed.map ? away(guide.x, guide.y).say : "";
       line = guide.map !== feed.map ? [guide.yards === null ? "" : number(guide.yards) + " yd", Z[6] ? "in " + Z[6] : ""].filter(Boolean).join(" ") : guide.yards !== null && guide.yards < 10 ? "Here" : a;
     }
-    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") : "Next step") + "</h2>" + (guide ? '<b class="cutoff">' + esc(Z[5] || "Marked on the map") + '</b><div class="dim">' + esc(line) + "</div>" : none("No guide running")));
+    put("guide", "<h2>" + (guide ? esc(Z[4] || "Next step") + '<small class="cutoff">' + esc(line) + "</small>" : "Next step") + "</h2>" + (guide ? "<b>" + esc(Z[5] || "Marked on the map") + "</b>" : none("No guide running")));
     var fits = tall ? 7 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q)) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
@@ -471,8 +473,10 @@
       var key = g.all[0].name + g.all[0].x;
       if (g.all.length > 1) g.all.forEach(function (o) { o.town = key; });
       var place = g.all.length > 1 && list.filter(function (m) { return m[0] === "town" && !m[4] && Math.hypot(m[2] - g.p[0], m[3] - g.p[1]) < 70; })[0];
-      if (place) { place[2] = g.p[0]; place[3] = g.p[1]; place[4] = key; return; }      // the town's own mark opens its list
-      list.push([g.all.length > 1 ? "town" : g.all[0].kind, "", g.p[0], g.p[1], g.all.length > 1 ? key : null]);
+      if (place) { place[2] = g.p[0]; place[3] = g.p[1]; place[4] = key; place[5] = g.all.length; return; }      // the town's own mark opens its list
+      // all of a kind keep their own mark, and only a mixed group is a house; either way the number says how many are there
+      var kind = g.all.every(function (o) { return o.kind === g.all[0].kind; }) ? g.all[0].kind : g.all.every(function (o) { return o.layer === "vendors"; }) ? "vendor" : "town";
+      list.push([kind, "", g.p[0], g.p[1], g.all.length > 1 ? key : null, g.all.length]);
     });
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
     var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - (tall ? 422 : 290), VIEW_H - (tall ? 290 : 200), VIEW_W, VIEW_H]];
@@ -493,7 +497,7 @@
         text = '<text x="' + 29 * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(m[1]) + "</text>";
         return true;
       });
-      s += '<g transform="translate(' + m[2].toFixed(0) + " " + m[3].toFixed(0) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0])) + text + "</g>";
+      s += '<g transform="translate(' + m[2].toFixed(0) + " " + m[3].toFixed(0) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
     });
     s += flag;
     // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
@@ -508,47 +512,89 @@
     return d >= 5 ? "\u25b2\u25b2 very hard" : d >= 3 ? "\u25b2 hard" : level <= feed.level - 5 - Math.floor(feed.level / 10) ? "\u25bd easy" : "";
   }
   function card(q) {
-    var done = q[2] === "1", level = hard(+q[1]);
-    return '<div class="q' + (done ? " done" : "") + (q[8] ? " tagged" : "") + '"><div class="t">' + (done ? icon("done") : "") + '<b class="cutoff">' + esc(q[4]) + "</b><small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + "</div>" +
-      (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o) { return "<small>" + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
+    var done = q[2] === "1", level = hard(+q[1]), last = (q[7] || "").split("|").pop().replace(/^[+-]/, "");
+    var goal = q[9] || (/\d+\s*\/\s*\d+/.test(last) ? "" : last);          // the zone to hand it in, or the errand in the game's own words
+    return '<div class="q' + (done ? " done" : "") + (q[8] ? " tagged" : "") + '">' + (done ? icon("done") : "") + '<div class="t">' + '<b class="cutoff">' + esc(q[4]) + "</b><small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + "</div>" +
+      (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done ? (goal ? '<small class="cutoff">\u2192 ' + esc(goal) + "</small>" : "") : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
   }
   function quests(b) {
     var all = table(b.Q).filter(function (q) { return q[4]; }), zone = (table(b.Z)[0] || [])[1], groups = {}, order = [], log = id("log");
     var ready = all.filter(function (q) { return q[2] === "1"; });
     all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
-    put("log", (ready.length ? "<h3>Ready to hand in</h3>" + ready.map(card).join("") : "") + order.map(function (z) { return "<h3>" + esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + "</h3>" + groups[z].map(card).join(""); }).join("") || none("Your quest log is empty", "Q"));
-    // On the tall layout the cards are as large as lets the whole log fit.
-    for (var q = tall ? 1.4 : 1; ; q -= .05) { log.style.setProperty("--q", q.toFixed(2)); if (q <= 1.01 || log.scrollWidth <= log.clientWidth + 4) break; }
-    var step = log.clientWidth + 28, count = Math.max(1, Math.ceil((log.scrollWidth - 4) / step));      // columns that do not fit run off to the right, a page at a time
+    var key = [b.Q, !!faults.Q, zone, feed.level, tall, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
+    if (ready.length) list.push(["Ready to hand in", ready]);
+    order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : ""), groups[z]]); });
+    if (log.key !== key && log.clientWidth) {
+      log.key = key; log.shown = "";
+      log.pages = list.length ? layOut(log, list) : null;
+      if (!log.pages) { id("log-box").style.width = ""; put("log", none("Your quest log is empty", "Q")); }
+    }
+    var count = log.pages ? log.pages.length : 1;
     questPage %= count;
+    if (log.pages) put("log", log.pages[questPage]);
     glow("quests", ready.length ? 1 : 0);           // the lantern is lit when a quest is ready to hand in
-    log.scrollLeft = questPage * step;
     id("more").style.display = count > 1 ? "block" : ""; id("more").textContent = questPage + 1 + " of " + count + " \u25b8";
   }
   id("more").addEventListener("pointerdown", function () { questPage++; draw(); });
+  // The log is laid out by hand, so every column starts level under a heading of its own. It takes the least room that holds
+  // every quest: more of the painting shows with few of them, and with a full log the page is all log and the cards draw in.
+  var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85];
+  function layOut(log, list) {
+    var tries = tall ? TALL.map(function (q) { return [0, 2, q]; }) : ROOM, best = null;
+    tries.some(function (t) {
+      id("log-box").style.width = t[0] ? t[0] + "px" : "";
+      log.style.setProperty("--q", t[2]); log.style.setProperty("--columns", t[1]); log.classList.toggle("dense", t[2] < .9);
+      log.innerHTML = "<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(card).join(""); }).join("") + "</div>";
+      var high = log.clientHeight, cells = [].slice.call(log.firstChild.children), n = 0, columns = [], used = 0;
+      function tallness(e) { var c = getComputedStyle(e); return e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); }
+      list.forEach(function (g) {
+        var head = tallness(cells[n]), html = cells[n++].outerHTML;
+        g[1].forEach(function (q, i) {
+          var need = tallness(cells[n]), fresh = !columns.length || used + need + (i ? 0 : head) > high + 6;      // the last card's gap may hang over
+          if (fresh) { columns.push(""); used = 0; }
+          if (fresh || !i) { columns[columns.length - 1] += html; used += head; }
+          columns[columns.length - 1] += cells[n++].outerHTML; used += need;
+        });
+      });
+      best = [];
+      for (var c = 0; c < columns.length; c += t[1]) best.push(columns.slice(c, c + t[1]).map(function (h) { return "<div>" + h + "</div>"; }).join(""));
+      return best.length === 1;
+    });
+    log.innerHTML = "";
+    return best;
+  }
 
   // ---------------------------------------------------------------- Bags
-  var picked = null, KEEP = { 0: 1, 5: 1, 6: 1, 12: 1 };        // food and potions, reagents, ammunition and quest things are never offered for sale
+  var picked = null, KINDS = { 0: "Food and potions", 1: "Bags", 2: "Weapons", 3: "Gems", 4: "Armour", 5: "Reagents", 6: "Ammunition", 7: "Materials", 8: "Enhancements", 9: "Recipes", 11: "Quivers", 12: "Quest items", 13: "Keys" };
   function bags(b) {
-    var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), room = 120, lines = tall ? 14 : 8;
+    var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), most = 160, tiles = [], kinds = {};
     glow("bags", feed.slots ? Math.min(1, feed.free / feed.slots * 2.5) : 1);      // the chest dims as the bags fill
     put("free", "<b>" + feed.free + "</b> free of " + feed.slots);
     var one = picked && items.filter(function (r) { return r[0] === picked; })[0];
     put("picked", one ? esc(one[0]) + (+one[3] ? ", " + money(+one[3]) + (+one[1] > 1 ? " for " + one[1] : "") : "") : "");
-    var show = items.slice(0, room), empty = Math.max(0, Math.min(feed.free, room - show.length));
+    // one square for each slot, full or empty, so the squares add up to the bags
+    items.forEach(function (r) {
+      var kind = r[2] === "0" ? "Junk" : KINDS[r[5]] || "Other", stacks = (r[6] || r[1]).split(",");
+      kinds[kind] = (kinds[kind] || 0) + stacks.length;
+      stacks.forEach(function (n) { tiles.push([r, n]); });
+    });
+    tiles = tiles.slice(0, most);
+    var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
     // the largest squares that let everything fit
     var wide = id("grid").clientWidth + 7, high = id("grid").clientHeight + 7, size = 118, across;
-    while (size > 40 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < show.length + empty) size--;
+    while (size > 34 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < tiles.length + empty) size--;
     id("grid").style.gridTemplateColumns = "repeat(" + across + "," + size + "px)"; id("grid").style.gridAutoRows = size + "px";
-    put("grid", show.map(function (r) {
-      return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+r[1] > 1 ? "<b>" + r[1] + "</b>" : "") + "</i>";
+    put("grid", tiles.map(function (t) {
+      var r = t[0];
+      return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+t[1] > 1 ? "<b>" + t[1] + "</b>" : "") + "</i>";
     }).join("") + new Array(empty + 1).join('<div class="e"></div>'));
-    var sell = items.filter(function (r) { return r[2] !== "0" && +r[3] > 0 && !KEEP[r[5]]; });
-    var top = [];
-    if (+h[2]) top.push(row(null, "Junk", money(+h[3])));
-    if (h[8]) top.push(row(null, "Repair bill", money(+h[8])));
-    put("worth", top.join("") + sell.slice(0, lines - top.length).map(function (r) { return row(r[4], r[0], money(+r[3]), "", +r[1]); }).join("") || none("Nothing a vendor would buy", "B"));
+    // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
+    var junk = items.filter(function (r) { return r[2] === "0"; }), room = tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
+    put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
+    put("worth", shown.map(function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }).join("") + (junk.length > shown.length ? row(null, "and " + (junk.length - shown.length) + " more", "") : "") +
+      (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
+    put("kinds", Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }).slice(0, tall ? 6 : 5).map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
   }
   id("grid").addEventListener("pointerdown", function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
 
@@ -561,7 +607,10 @@
     var unread = skills.filter(function (r) { return r[5] !== "1" && r[1]; }).map(function (r) { return r[1]; });
     glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
     id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(12, make.length) / 2)));
-    put("make", make.slice(0, 12).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") ||
+    var near = P.filter(function (r) { return r[0] === "near"; }), room = tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = tall ? 7 : 5;
+    near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
+    put("make", make.slice(0, 12).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
+      (near.length ? "<h3>Short of one thing</h3>" + near.map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b><small>needs " + esc(r[2]) + (r[4] === "1" ? " \u25b2" : "") + "</small></div></div>"; }).join("") : "") ||
       none(unread.length && unread.length === skills.length ? "Open each profession once" : "Nothing from what you carry", "P"));
   }
 
@@ -600,7 +649,7 @@
   }
   function session(b) {
     pour(!on("lightUp") || !+(table(b.I)[0] || [])[4] ? .5 : feed.xp / 100);
-    id("status").textContent = "Status " + (trouble().length ? "\u26a0" : "\u2713");
+    id("status").textContent = "Connection " + (trouble().length ? "\u26a0" : "\u2713");
     part("Session", ["totals"], function () {
       var N = (table(b.N)[0] || []).map(Number), need = +(table(b.I)[0] || [])[4] || 0, played = N[0] || 0, rate = played >= 300 ? N[1] / played : 0;     // a rate from under five minutes is noise
       var left = need * (1 - feed.xp / 100), list = [["Played", b.N ? span(played) : "\u2013"], ["Gold made", b.N ? money(N[2]) : "\u2013"]];
@@ -611,9 +660,10 @@
       var d = new Date(l[0] * 1000), k = DIARY[l[1]];
       return '<div class="r"><time>' + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "</time>" + icon(k[0]) + "<span>" + k[1] + esc(l[2]) + "</span>" + (l[3] ? "<small>" + l[3] + " min</small>" : "") + "</div>"; }).join("") || none("Nothing yet", "L")); });
     part("Reputation", ["reps"], function () {
-      var R = table(b.R).filter(function (r) { return r[0]; }), size = tall ? 14 : 8, count = Math.max(1, Math.ceil(R.length / size));
+      var R = table(b.R).filter(function (r) { return r[0]; }), size = tall ? 14 : 16, count = Math.max(1, Math.ceil(R.length / size));
       repPage %= count;
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
+      id("reps").style.setProperty("--columns", !tall && R.length > 8 ? 2 : 1);
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
         return '<div class="rep"><span class="cutoff">' + esc(r[0]) + '</span><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><b>' + (STANDING[+r[1]] || "") + "</b></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
@@ -644,7 +694,7 @@
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
-    put("setup", "<h2>" + (ready ? "Status" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : "") + "</h2>" + standing().map(function (p) {
+    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : "") + "</h2>" + standing().map(function (p) {
       return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span></div>"; }).join(""));
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
@@ -704,6 +754,8 @@
   }
 
   // ---------------------------------------------------------------- fitting the screen, and the clock
+  // iCUE gives a panel a little less height than the Edge has, so the room is a touch wider than the panel's own shape: the glass fills it.
+  var side = 0, above = 0;
   // At its own size nothing is scaled at all, which keeps the text sharp. Some Edges run one row short, at 2560 by 719: that counts as full size.
   function fit() {
     var w = window.innerWidth, h = window.innerHeight, shape = ALONE && w / h < 2.6;
@@ -713,7 +765,11 @@
     }
     var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
-    if (ALONE) { stage.left = Math.max(0, (w / s - 2560) / 2) + "px"; stage.top = Math.max(0, (h / s - H) / 2) + "px"; }      // in the middle of what is left over
+    var over = Math.max(0, (w / s - 2560) / 2), under = Math.max(0, (h / s - H) / 2);
+    side = Math.min(200, Math.ceil(over)); above = Math.min(200, Math.ceil(under));
+    stage.width = 2560 + 2 * side + "px"; stage.height = H + 2 * above + "px";
+    stage.setProperty("--side", side + "px"); stage.setProperty("--above", above + "px");
+    stage.left = over - side + "px"; stage.top = under - above + "px";      // in the middle of what is left over
   }
   window.addEventListener("resize", function () { fit(); draw(); });
   if (ALONE) document.title = "Glasswright";

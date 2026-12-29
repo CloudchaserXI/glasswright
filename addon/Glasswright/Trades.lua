@@ -106,23 +106,34 @@ function LL.ReadRecipes()
   if name ~= "" and list and #list > 0 then recipeStore()[name] = list end
 end
 
--- "P": "skill", name, rank, most, picture. Then "make", name, how many the bags allow, picture, 1 if it still teaches.
+-- "P": "skill", name, rank, most, picture. Then "make", name, how many the bags allow, picture, 1 if it still teaches; and
+-- "near", name, what is still needed, picture, 1 if it still teaches, for those short of a single ingredient.
 function LL.builders.P()
-  local out, known, make = {}, recipeStore(), {}
+  local ItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+  local out, known, make, near = {}, recipeStore(), {}, {}
   for _, s in ipairs(skills()) do
     out[#out + 1] = row("skill", s[1], s[2], s[3], s[4], known[s[1]] and 1 or 0)
     for _, r in ipairs(known[s[1]] or {}) do
-      local n
+      local n, short, lack, some = nil, 0, nil, false
       for i = 4, #r, 2 do
         local held = LL.bags.items[r[i]]
         local can = floor((held and held.n or 0) / r[i + 1])
         if not n or can < n then n = can end
+        if held then some = true end
+        if can < 1 then short, lack = short + 1, { r[i], r[i + 1] - (held and held.n or 0) } end
       end
-      if n and n > 0 then make[#make + 1] = { r[1], n, r[2], r[3] } end
+      if n and n > 0 then make[#make + 1] = { r[1], n, r[2], r[3] }
+      elseif short == 1 and some then near[#near + 1] = { r[1], lack[2], r[2], r[3], lack[1] } end
     end
   end
   table.sort(make, function(a, b) if a[4] ~= b[4] then return a[4] > b[4] end return a[1] < b[1] end)
   for i = 1, min(24, #make) do out[#out + 1] = row("make", unpack(make[i])) end
+  -- what is one ingredient away, the smallest gap first
+  table.sort(near, function(a, b) if a[4] ~= b[4] then return a[4] > b[4] end if a[2] ~= b[2] then return a[2] < b[2] end return a[1] < b[1] end)
+  for i = 1, min(14, #near) do
+    local item = Text((Ask(ItemInfo, near[i][5])))
+    if item ~= "" then out[#out + 1] = row("near", near[i][1], near[i][2] .. " " .. item, near[i][3], near[i][4]) end
+  end
   LL.SetBlock("P", out)
 end
 

@@ -46,15 +46,17 @@ local function readBags()
       local id = type(it) == "table" and Num(it.itemID)
       if id then
         local seen = bags.items[id]
+        local count = Num(it.stackCount) or 1
         if not seen then
           local info = { Ask(ItemInfo, id) }
           local kind = { Ask(ItemKind, id) }
-          seen = { n = 0, quality = Num(it.quality) or 1, name = Text(it.itemName or info[1]), sell = Num(info[11]) or 0, picture = Num(it.iconFileID),
+          seen = { n = 0, stacks = {}, quality = Num(it.quality) or 1, name = Text(it.itemName or info[1]), sell = Num(info[11]) or 0, picture = Num(it.iconFileID),
             class = Num(kind[6]), sub = Num(kind[7]), level = Num(info[4]) }
           if it.hasNoValue then seen.sell = 0 end
           bags.items[id] = seen
         end
-        seen.n = seen.n + (Num(it.stackCount) or 1)
+        seen.n = seen.n + count
+        seen.stacks[#seen.stacks + 1] = count
       end
     end
   end
@@ -88,14 +90,14 @@ end
 
 -- "B": head line = free, total, junk count, junk value, food and drink, worst slot, its condition, average condition,
 -- repair bill (only while a repairer is open). Then a row for each kind of thing carried, the dearest first: name, count,
--- quality, vendor value of them all, picture, item class.
+-- quality, vendor value of them all, picture, item class, and how many are in each slot.
 local function buildBags()
   readBags()
   local rows, junk, junkValue = {}, 0, 0
   for _, it in pairs(bags.items) do
     local value = it.sell * it.n
     if it.quality == 0 then junk, junkValue = junk + it.n, junkValue + value end
-    rows[#rows + 1] = { it.name, it.n, it.quality, value, it.picture or 0, it.class or 15 }
+    rows[#rows + 1] = { it.name, it.n, it.quality, value, it.picture or 0, it.class or 15, table.concat(it.stacks, ",") }
   end
   table.sort(rows, function(a, b) if a[4] ~= b[4] then return a[4] > b[4] end return a[1] < b[1] end)
   local worst, slot, average = wear()
@@ -202,17 +204,31 @@ end
 -- picture for a row it is the last cell, as "i:" and its number.
 local function picture(v) v = Num(v) return v and "i:" .. v or "" end
 local function spellPicture(id) return picture((Ask(C_Spell and C_Spell.GetSpellTexture or GetSpellTexture, id))) end
+-- A picture by its name in the game's own files. Not every version of the game has every one of them.
+local function named(name) return Num((Ask(GetFileIDFromPath, "Interface\\Icons\\" .. name))) end
+-- The kind of pet that is out, as the game draws it: from the stable's list if it is there, else by the name of its family.
+local FAMILY = { ["Carrion Bird"] = "Vulture", ["Bird of Prey"] = "Owl" }
+local function petPicture()
+  local name = Text((Ask(UnitName, "pet")))
+  for _, p in ipairs(Ask(C_StableInfo and C_StableInfo.GetActivePetList) or {}) do
+    if type(p) == "table" and name ~= "" and Text(p.name) == name and Num(p.icon) then return Num(p.icon) end
+  end
+  local own = Num((Ask(GetPetIcon)))
+  if own then return own end
+  local family = Text((Ask(UnitCreatureFamily, "pet")))
+  return family ~= "" and named("Ability_Hunter_Pet_" .. (FAMILY[family] or family):gsub(" ", "")) or nil
+end
 local function buildTile()
   local class = select(2, UnitClass("player"))
   local out = {}
   local function add(key, ...) out[#out + 1] = row(key, ...) end
   if HAS_PET[class] and True(Ask(UnitExists, "pet")) then
-    add("pet", Text(Ask(UnitName, "pet")), Num(Ask(UnitLevel, "pet")), Text(Ask(UnitCreatureFamily, "pet")))
+    add("pet", Text(Ask(UnitName, "pet")), Num(Ask(UnitLevel, "pet")), Text((Ask(UnitCreatureFamily, "pet"))), class == "HUNTER" and picture(petPicture()) or "")
     if class == "HUNTER" then
       local mood = Num((Ask(C_PetInfo and C_PetInfo.GetPetHappiness or GetPetHappiness)))
       if mood and mood > 0 then add("mood", mood) end
       local food, look = petFood()
-      if food then add("petfood", food, picture(look or select(2, countKind(0, 5)))) end
+      if food then add("petfood", food, picture(look or named("INV_Misc_Food_14"))) end
     end
   end
   if HAS_PET[class] then
@@ -257,7 +273,45 @@ end
 
 -- ------------------------------------------------------------------ quests
 -- "Q": number, level, done (1) or not (0), zone heading, title, map x, map y (0 to 1, blank if not on this map), then
--- the objectives, each led by + for done or - for open, and the game's own word for the kind of quest (Dungeon, Elite).
+-- the objectives, each led by + for done or - for open, the game's own word for the kind of quest (Dungeon, Elite), and
+-- for a finished one the zone it is handed in.
+-- Where a finished quest is handed in. The game marks the spot on that zone's own map and on no list, so the maps of the world are
+-- looked through, two at a time, whenever a finished quest has no zone yet.
+local goals, zones, nextZone, looking, lookedAt = {}, nil, 1, false, 0
+local function worldZones()
+  local list = {}
+  for _, m in ipairs(Ask(C_Map and C_Map.GetMapChildrenInfo, 946, 3, true) or {}) do
+    if type(m) == "table" and Num(m.mapID) and Text(m.name) ~= "" then
+      local across, down = LL.Yards(m.mapID)
+      list[#list + 1] = { m.mapID, Text(m.name), (across or 1e5) * (down or 1e5) }
+    end
+  end
+  table.sort(list, function(a, b) return a[3] < b[3] end)          -- a city before the land around it, whose map shows the same spot
+  return list
+end
+local function look()
+  if LL.InCombat() then return C_Timer.After(2, look) end
+  local found = false
+  for _ = 1, 2 do
+    local z = zones[nextZone]
+    if not z then looking = false return end
+    nextZone = nextZone + 1
+    for _, q in ipairs(Ask(C_QuestLog and C_QuestLog.GetQuestsOnMap, z[1]) or {}) do
+      local id, x, y = Num(q.questID), Num(q.x), Num(q.y)
+      if id and goals[id] == false and x and y and x > 0 and x < 1 and y > 0 and y < 1 then goals[id] = z[2] found = true end
+    end
+  end
+  if found then LL.Want("Q", 1) end
+  C_Timer.After(0.1, look)
+end
+local function goalOf(id)
+  if goals[id] == nil then goals[id] = false end
+  if not goals[id] and not looking and C_Timer and C_Timer.After and GetTime() - lookedAt > 60 then
+    zones = zones or worldZones()
+    if #zones > 0 then looking, nextZone, lookedAt = true, 1, GetTime() C_Timer.After(0.1, look) end
+  end
+  return goals[id] or ""
+end
 local function buildQuests()
   local log = C_QuestLog
   LL.Need(log and log.GetNumQuestLogEntries and log.GetInfo, "quest calls")
@@ -278,9 +332,11 @@ local function buildQuests()
           objectives[#objectives + 1] = (True(o.finished) and "+" or "-") .. (Text(o.text):gsub("|", "/"))
         end
         local p, tag = places[q.questID], Ask(log.GetQuestTagInfo, q.questID)
-        out[#out + 1] = row(q.questID, Num(q.level), True(Ask(log.IsComplete, q.questID)) and 1 or 0, heading, Text(q.title),
+        local done = True(Ask(log.IsComplete, q.questID))
+        if not done then goals[q.questID] = nil end
+        out[#out + 1] = row(q.questID, Num(q.level), done and 1 or 0, heading, Text(q.title),
           p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
-          Text(type(tag) == "table" and tag.tagName or ""))
+          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "")
       end
     end
   end
@@ -319,6 +375,7 @@ local function yards(map)
   local c, d = pointXY(q)
   if a and b and c and d then return math.abs(d - b), math.abs(c - a) end      -- the world counts north first, then west
 end
+LL.Yards = yards
 
 -- "Z": map number, zone, place, yes/no for a guide, its name, what it points at, the guide's zone, our version, the map's
 -- width and height in yards, and where the guide points on the continent.

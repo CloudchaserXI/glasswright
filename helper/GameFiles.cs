@@ -10,7 +10,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime;
 using System.Text;
+using System.Threading;
 
 public sealed class GameFiles
 {
@@ -20,11 +22,13 @@ public sealed class GameFiles
     readonly string data, indexPath, buildKey, language;
     readonly Dictionary<int, byte[]> buckets = new Dictionary<int, byte[]>();
     readonly object gate = new object();
+    readonly Timer rest;
     byte[] index;
 
     // gameFolder is the folder with the game's program in it; cache is where our own files may be kept.
     public GameFiles(string gameFolder, string cache)
     {
+        rest = new Timer(delegate { Rest(); });
         string top = gameFolder;
         while (top != null && !File.Exists(Path.Combine(top, ".build.info"))) top = Path.GetDirectoryName(top);
         if (top == null) throw new FileNotFoundException("No .build.info above " + gameFolder);
@@ -72,9 +76,10 @@ public sealed class GameFiles
     {
         lock (gate)
         {
+            rest.Change(20000, Timeout.Infinite);
             if (index == null)
             {
-                if (!File.Exists(indexPath)) MakeIndex();
+                if (!File.Exists(indexPath)) { MakeIndex(); Tidy(); }
                 index = File.ReadAllBytes(indexPath);
             }
             int low = 0, high = index.Length / Row - 1;
@@ -87,6 +92,10 @@ public sealed class GameFiles
             return null;
         }
     }
+
+    // Pictures are asked for in bursts, a new map at a time. In between, nothing needs to stay in memory, and it is handed back to Windows.
+    public void Rest() { lock (gate) { index = null; buckets.Clear(); } Tidy(); }
+    static void Tidy() { GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); }
 
     // ---------------------------------------------------------------- the two big tables
     void MakeIndex()

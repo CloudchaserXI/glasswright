@@ -1,8 +1,8 @@
 # Troubleshooting
 
-Open **Session**, then **Status**. It names the piece that needs attention.
+Open **Session**, then **Connection**. It names the piece that needs attention.
 
-| Status says | Do this |
+| Connection says | Do this |
 |---|---|
 | **Helper: Not running** | Open `Glasswright helper.exe`. Look for its icon by the clock, or behind the small arrow there. |
 | **Game: Not running**, but it is | Exit the helper from its icon and open it again. If that does not help, report the game's program name from Task Manager. |
