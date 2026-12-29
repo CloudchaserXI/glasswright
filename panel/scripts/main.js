@@ -426,7 +426,14 @@
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
     spots.forEach(function (s) { s.away = away(s.x, s.y); });
     if (here.length) list = here;
-    else list = spots.filter(function (s) { return !best[s.role] || s.away.far < best[s.role].away.far ? (best[s.role] = s, true) : false; }).filter(function (s) { return best[s.role] === s; });
+    else {
+      spots.forEach(function (s) {
+        (s.role === "Repairs" ? ["Repairs", "Vendor"] : [s.role]).forEach(function (role) {        // whoever repairs also buys and sells
+          if (!best[role] || s.away.far < best[role].away.far) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
+        });
+      });
+      list = Object.keys(best).map(function (role) { return best[role]; });
+    }
     var shown = list.slice(0, 7);
     if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
     put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {

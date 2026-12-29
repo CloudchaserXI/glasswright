@@ -129,6 +129,6 @@ SlashCmdList.GLASSWRIGHT = function(message)
   else
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
-    say("/glasswright on, off, corner tl|tr|bl|br, cell 2-6, height 1-6, dim 10-100")
+    say("/glasswright on, off, corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end

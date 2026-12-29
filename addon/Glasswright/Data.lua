@@ -50,7 +50,7 @@ local function readBags()
           local info = { Ask(ItemInfo, id) }
           local kind = { Ask(ItemKind, id) }
           seen = { n = 0, quality = Num(it.quality) or 1, name = Text(it.itemName or info[1]), sell = Num(info[11]) or 0, picture = Num(it.iconFileID),
-            class = Num(kind[6]), sub = Num(kind[7]) }
+            class = Num(kind[6]), sub = Num(kind[7]), level = Num(info[4]) }
           if it.hasNoValue then seen.sell = 0 end
           bags.items[id] = seen
         end
@@ -156,18 +156,26 @@ LL.REAGENTS = {
 }
 local HAS_PET = { HUNTER = true, WARLOCK = true }
 
+-- Food a pet eats is either ready to eat, or raw meat and fish, which the game files under trade goods (7, 8).
+-- The game knows what kind a pet eats, but not that it refuses food 30 or more levels below its own.
 local function petFood()
   local can = C_PetInfo and C_PetInfo.CanPetEatItem
   if not can then return nil end
-  local n, answered = 0, false
+  local level = Num(Ask(UnitLevel, "pet")) or 0
+  local n, most, picture, asked, answered = 0, 0, nil, false, false
   for id, it in pairs(bags.items) do
-    if it.class == 0 and it.sub == 5 then
+    if it.class == 0 and it.sub == 5 or it.class == 7 and it.sub == 8 then
       local yes = Ask(can, id)
+      asked = true
       if yes ~= nil then answered = true end
-      if True(yes) then n = n + it.n end
+      if True(yes) and not (it.level and it.level > 0 and it.level <= level - 30) then
+        n = n + it.n
+        if it.n > most then most, picture = it.n, it.picture end
+      end
     end
   end
-  return answered and n or (next(bags.items) and countKind(0, 5) == 0 and 0) or nil
+  if asked and not answered then return nil end
+  return n, picture
 end
 
 -- Lasting spells a class window shows, by the part it lights. Compared by name, so every rank counts in any language.
@@ -203,8 +211,8 @@ local function buildTile()
     if class == "HUNTER" then
       local mood = Num((Ask(C_PetInfo and C_PetInfo.GetPetHappiness or GetPetHappiness)))
       if mood and mood > 0 then add("mood", mood) end
-      local food = petFood()
-      if food then add("petfood", food, picture(select(2, countKind(0, 5)))) end
+      local food, look = petFood()
+      if food then add("petfood", food, picture(look or select(2, countKind(0, 5)))) end
     end
   end
   if HAS_PET[class] then
@@ -337,7 +345,8 @@ local function buildMarks()
   local side = UnitFactionGroup("player") == "Alliance" and 2 or 1      -- the game's numbers: 0 both, 1 Horde, 2 Alliance
   for _, n in ipairs(Ask(C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap, map) or {}) do
     local f = Num(n.faction)
-    if not f or f == 0 or f == side then add("flight", n.name, n.position) end
+    local left = Text(n.name):sub(1, 2) == "zz"                 -- how the game marks places it no longer uses
+    if (not f or f == 0 or f == side) and not left then add("flight", n.name, n.position) end
   end
   for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
     local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)

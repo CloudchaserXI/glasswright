@@ -27,7 +27,7 @@ local function target()
   return { name = "Polestar", map = map, x = x, y = y, label = t.label }
 end
 
-local ROLES = { "repair", "innkeeper", "banker", "auctioneer", "flightmaster", "stablemaster", "trainer", "weapon", "vendor" }
+local ROLES = { "repair", "innkeeper", "banker", "auctioneer", "flightmaster", "stablemaster", "weapon", "trainer", "vendor" }
 local function places(map)
   local codex = polestar("Codex")
   if not (codex and codex.WithRole and codex.Npc) then return nil end
@@ -41,7 +41,7 @@ local function places(map)
       if f and (f == "" or f == "AH" or f == side) and (npc.instance or "") == "" then
         for _, s in ipairs(npc.spawns or {}) do
           local x, y = share(s.x or s[2], s.y or s[3])
-          if (s.map or s[1]) == map and x and #list < 120 then
+          if (s.map or s[1]) == map and x and #list < 250 then
             seen[id] = true
             list[#list + 1] = { role, npc.name, npc.subName, x, y }
             break
