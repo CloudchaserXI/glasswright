@@ -9,7 +9,7 @@ function LL.Want(kind, delay)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
 local Want = LL.Want
-local ORDER = { "H", "Z", "B", "I", "T", "Q", "M", "A", "N", "G", "S", "P", "R", "W", "L", "recipes" }       -- bags first: others count from them
+local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "recipes" }       -- bags first: others count from them
 local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
 
 -- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
@@ -129,7 +129,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
     LL.SetSetting(word, v) apply() say(word .. " is now " .. v .. ".")
   else
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
-      .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
+      .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and (", its answers take up to " .. LL.pace .. " ms") or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
     say("/glasswright on, off, corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end

@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.0.1", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
+  var VERSION = "1.0.2", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -115,7 +115,7 @@
 
   // ---------------------------------------------------------------- touch buttons
   // Optional, and off until switched on in the helper. The numbers are the add-on's (Touch.lua). A button shows only if it works for this player.
-  var BAGS = [[1, "Open bags"], [2, "Tidy bags"]], WAYS = [[3, "Repairs", "repair", "Repairs"], [4, "Vendor", "vendor", "Vendor"], [5, "Auctioneer", "auction", "Auction house"], [6, "Innkeeper", "inn", "Inn"], [7, "Class trainer", "trainer", "mine"], [8, "Stable", "stable", "Stable"], [9, "Mailbox", "mail", ""], [10, "Bank", "bank", "Bank"]];
+  var BAGS = [[1, "Open bags"], [2, "Tidy bags"]], WAYS = [[3, "Repairs", "repair", "Repairs", "repair"], [4, "Vendor", "vendor", "Vendor", "vendor"], [5, "Auctioneer", "auction", "Auction house", "auctioneer"], [6, "Innkeeper", "inn", "Inn", "innkeeper"], [7, "Class trainer", "trainer", "mine", "class trainer"], [8, "Stable", "stable", "Stable", "stable master"], [9, "Mailbox", "mail", "", "mailbox"], [10, "Bank", "bank", "Bank", "bank"]];
   var answer = {}, asking = 0;
   function touchable(n) {
     if (!feed || !feed.touch || !feed.touchAddon || !feed.live) return false;
@@ -360,21 +360,38 @@
       done(c, !jobs.some(function (j) { return !j.i; }));
     });
   }
-  var land = { key: "", ready: false, again: 0 };
-  function realMap(text, wanted) {
-    var A = table(text), head = A[0] || [], fits = wanted && +head[0] === feed.map && A[1] && A[1][0] === "base";
-    if (!fits) { land.key = ""; land.ready = false; }
-    else if (land.key !== text || (land.ready !== true && Date.now() > land.again)) {
-      var fresh = land.key.split("\t")[0] !== head[0];
-      land.key = text; land.again = Date.now() + 20000;
-      if (fresh) land.ready = false;
-      paint(text, A);
+  // A map that was drawn once is remembered: what it is made of for good, and the last few pictures for as long as the panel runs.
+  // Coming to a new one, the last map stays up under the new zone's name until the new one is whole. The glass is for when no picture comes.
+  var HOLD = 12000, land = { key: "", ready: false, again: 0 }, atlas = store("glasswright:atlas") || {}, shelf = [];
+  function remember(text, name) {
+    var was = atlas[feed.map];
+    if (was && was.a === text && (was.n === name || !name)) return;
+    delete atlas[feed.map]; atlas[feed.map] = { a: text, n: name || was && was.n || "" };
+    var all = Object.keys(atlas); if (all.length > 80) delete atlas[all[0]];
+    store("glasswright:atlas", atlas);
+  }
+  function realMap(text, wanted, name) {
+    var A = table(text), head = A[0] || [], here = +head[0] === feed.map, ours = here && A[1] && A[1][0] === "base", now = Date.now(), kept;
+    if (ours) remember(text, name);
+    if (!wanted) { land.key = ""; land.ready = land.held = false; land.map = null; }
+    else {
+      if (land.map !== feed.map) {
+        kept = shelf.filter(function (s) { return s.map === feed.map; })[0];
+        land.map = feed.map; land.since = now; land.none = false; land.key = kept ? kept.text : ""; land.ready = !!kept; land.drawn = ""; land.again = 0; land.told = false;
+        if (kept) land.picture = kept.picture;
+      }
+      var use = ours ? text : (atlas[feed.map] || {}).a;
+      if (use && (land.key !== use || (land.ready !== true && (now > land.again || (ours && !land.told))))) { land.key = use; land.again = now + 20000; land.told = !!ours; paint(use, ours ? A : table(use)); }
+      land.held = !land.ready && !land.none && !(here && !ours) && now - land.since < HOLD;
     }
     id("land").classList.toggle("realmap", !!land.ready);
   }
   function paint(text, A) {
+    var map = land.map;
     assemble(A, function (picture, whole) {
-      if (land.key !== text || !picture) return;
+      if (picture && whole) shelf = [{ map: map, text: text, picture: picture }].concat(shelf.filter(function (s) { return s.map !== map; })).slice(0, 4);
+      if (land.key !== text) return;
+      if (!picture) { land.none = land.told; return draw(); }      // an older helper gives a map only once the game has named it
       land.picture = picture; land.drawn = "";
       land.ready = whole || "part";
       draw();
@@ -383,6 +400,7 @@
   // Only what is in view is drawn, straight from the game's picture at the screen's own size: enlarging a finished picture would blur it.
   function showLand(left, top, z) {
     var c = id("real"), k = (+id("stage").style.zoom || 1) * (window.devicePixelRatio || 1), w = Math.round(VIEW_W * k), h = Math.round(VIEW_H * k), key = [left, top, z, w, h].join();
+    if (land.held) return;
     c.style.display = land.ready ? "block" : "none";
     if (!land.ready || land.drawn === key) return;
     land.drawn = key;
@@ -400,11 +418,43 @@
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
     look.y = h * 2 > MAP_H ? MAP_H / 2 : Math.max(middle / z, Math.min(MAP_H - (VIEW_H - middle) / z, look.y));
-    var left = Math.round(VIEW_W / 2 - look.x * z), top = Math.round(middle - look.y * z), glass = id("glass").firstChild;
+    var left = look.left = +(VIEW_W / 2 - look.x * z).toFixed(2), top = look.top = +(middle - look.y * z).toFixed(2), glass = id("glass").firstChild;
     id("land").style.transform = "translate(" + left + "px," + top + "px)";
-    glass.setAttribute("width", MAP_W * z); glass.setAttribute("height", MAP_H * z);
+    if (glass.wide !== z) { glass.wide = z; glass.setAttribute("width", MAP_W * z); glass.setAttribute("height", MAP_H * z); }
     showLand(left, top, z);
     id("follow").className = look.follow ? "on" : "";
+  }
+  // The game says where you are about four times a second. Between two of those the map glides, so nothing jumps.
+  var seen = null, gliding = false, lastFrame = 0;
+  function sight() {
+    var now = performance.now(), s = seen;
+    if (!feed || !feed.hasPosition) { seen = null; return; }
+    if (!s || s.map !== feed.map || Math.hypot(feed.x - s.x, feed.y - s.y) > .04) { seen = { map: feed.map, x: feed.x, y: feed.y, f: feed.facing, to: [feed.x, feed.y, feed.facing], pace: 300, at: now }; return; }
+    if (s.to[0] === feed.x && s.to[1] === feed.y && s.to[2] === feed.facing) return;
+    if (now - s.at < 900) s.pace = s.pace * .75 + Math.max(150, now - s.at) * .25;
+    s.at = now; s.from = [s.x, s.y, s.f]; s.to = [feed.x, feed.y, feed.facing];
+    if (!gliding && page === "map") { gliding = true; requestAnimationFrame(glide); }
+  }
+  function glide(now) {
+    var s = seen, k, turn;
+    if (!s || !s.from || page !== "map") { gliding = false; if (s) { s.x = s.to[0]; s.y = s.to[1]; s.f = s.to[2]; } return; }
+    if (now - lastFrame >= 30) {
+      lastFrame = now; k = Math.max(0, Math.min(1, (now - s.at) / (s.pace * 1.35)));
+      turn = ((s.to[2] - s.from[2]) % 360 + 540) % 360 - 180;
+      s.x = s.from[0] + (s.to[0] - s.from[0]) * k; s.y = s.from[1] + (s.to[1] - s.from[1]) * k; s.f = s.from[2] + turn * Math.min(1, k * 1.35);
+      if (!land.held && s.map === glassMap && id("marks").base) shift();
+      if (k >= 1) { gliding = false; return; }
+    }
+    requestAnimationFrame(glide);
+  }
+  function shift() {                         // between two full drawings only what moves is moved: the ground, the marks as one, the lines to you, and you
+    var box = id("marks"), svg = box.firstChild, me, dx, dy;
+    fitView(seen.x * MAP_W, seen.y * MAP_H);
+    if (!svg) return;
+    me = at(seen.x, seen.y); dx = look.left - box.base[0]; dy = look.top - box.base[1];
+    svg.querySelector(".ground").setAttribute("transform", "translate(" + dx.toFixed(2) + " " + dy.toFixed(2) + ")");
+    [].forEach.call(svg.querySelectorAll("[data-end]"), function (p) { p.setAttribute("d", p.dataset.end + "L" + (me[0] - dx).toFixed(2) + " " + (me[1] - dy).toFixed(2)); });
+    svg.lastChild.setAttribute("transform", "translate(" + me[0].toFixed(2) + " " + me[1].toFixed(2) + ") rotate(" + (-seen.f).toFixed(1) + ")");
   }
   function at(px, py) { return [VIEW_W / 2 + (px * MAP_W - look.x) * look.zoom, middle + (py * MAP_H - look.y) * look.zoom]; }
   id("zoom").addEventListener("pointerdown", function (e) {
@@ -454,17 +504,49 @@
       assemble(W, function (picture) { if (worldKey !== b.W) return; if (!picture) { setTimeout(function () { worldKey = ""; }, 20000); return; } var c = box.firstChild; c.width = picture.width; c.height = picture.height; c.getContext("2d").drawImage(picture, 0, 0); box.style.display = "block"; });
     }
     dot.style.display = feed.worldX || feed.worldY ? "" : "none";
-    dot.style.left = feed.worldX * 100 + "%"; dot.style.top = feed.worldY * 100 + "%";
+    // Small, it shows the land and leaves out most of the sea to either side. Large, it is whole. The two lands lie alike on their maps.
+    var x = feed.worldX, y = feed.worldY, land = /^141[45]$/.test(W[0][0]) && !box.classList.contains("big");
+    box.classList.toggle("crop", land);
+    if (land) { x = (x - .3) / .44; y = (y - .033) / .934; }
+    dot.style.left = x * 100 + "%"; dot.style.top = y * 100 + "%";
+  }
+
+  // Who and what is marked in a zone is remembered for each character, so a zone seen before has its marks at once. A list
+  // that ends in "more" is only the nearest few, sent ahead of the rest.
+  var folk = {}, folkOf = "";
+  function known(kind, text, who, b) {
+    var key = "glasswright:folk:" + who, live = parseInt(text, 10) === feed.map, short = /\nmore$/.test(text || ""), mine, all;
+    if (!who || !feed.map) return live ? text : "";
+    if (folkOf !== key) { folkOf = key; folk = store(key) || {}; }
+    if (kind === "S" && !/(^|\n)link\t/.test(b.H || "")) return live ? text : "";
+    mine = folk[feed.map] || {};
+    if (!live) return mine[kind] || "";
+    if (short) return mine[kind] || text;
+    if (mine[kind] !== text) {
+      mine[kind] = text; delete folk[feed.map]; folk[feed.map] = mine;
+      all = Object.keys(folk); if (all.length > 40) delete folk[all[0]];
+      store(key, folk);
+    }
+    return text;
+  }
+  // What a button says under its name: how far Polestar's own choice is, or that it would have you use the Hearthstone. An
+  // add-on from before this block gives nothing to go by but the people of this zone.
+  function way(b, word) {
+    var D = table(b.D), head = D[0] || [], w = D.slice(1).filter(function (r) { return r[0] === word; })[0], bound = (table(b.I)[0] || [])[6];
+    if (!w) return "";
+    if (w[3] === "1") return "Hearth to " + esc(bound || w[4]);
+    if (w[1] === "" || !(feed.worldX || feed.worldY)) return esc(w[4]);
+    return number(Math.hypot((w[1] - feed.worldX) * head[1], (w[2] - feed.worldY) * head[2])) + " yd";
   }
 
   function map(b) {
-    var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", known = feed.hasPosition && !!feed.map;
-    var fresh = +Z[0] === feed.map, S = table(b.S), M = table(b.M), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
+    var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", placed = feed.hasPosition && !!feed.map;
+    var fresh = +Z[0] === feed.map, S = table(known("S", b.S, who, b)), M = table(known("M", b.M, who, b)), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
     if (townZone !== feed.map) { townZone = feed.map; town = aim = null; look.follow = true; }
     var across = +Z[8] || 0, down = +Z[9] || 0;
     function away(x, y) {                    // "340 yards east"
       var dx = x - feed.x, dy = y - feed.y, far = Math.hypot(dx * across, dy * down);
-      if (!known || !across) return { far: Math.hypot(dx * 1.5, dy), say: known ? direction(dx * 1.5, dy) : "" };
+      if (!placed || !across) return { far: Math.hypot(dx * 1.5, dy), say: placed ? direction(dx * 1.5, dy) : "" };
       return { far: far, say: far < 10 ? "Here" : number(far) + " yd " + direction(dx * across, dy * down) };
     }
     // everyone and everything worth a mark: kind, name, small print, x, y, layer
@@ -484,20 +566,27 @@
       var off = Math.hypot(next.east, next.south), yd = next.yards || 5000;
       afar = { zone: next.zone, x: feed.x + next.east / off * yd / (across || 1500), y: feed.y + next.south / off * yd / (down || 1000) };
     }
-    id("land").style.display = known ? "" : "none";
-    if (!known) id("real").style.display = "none";
-    put("where", known ? esc(fresh ? Z[1] : "\u2026") + (fresh && Z[2] && Z[2] !== Z[1] ? "<small>" + esc(Z[2]) + "</small>" : "") : feed.instance ? "Inside" + (fresh ? " " + esc(Z[1]) : "") : "No map here");
-    id("spot").style.display = known ? "" : "none";
-    if (known) put("spot", (feed.x * 100).toFixed(1) + ", " + (feed.y * 100).toFixed(1));
-    var all = table(b.Q).filter(function (q) { return q[4]; }), near = !fresh ? [] : all.filter(function (q) { return q[5] !== "" || q[3] === Z[1] || endsIn(q, Z[1]); });
+    id("land").style.display = placed ? "" : "none";
+    id("world").small = /^141[45]\t/.test(b.W || "") ? (tall ? [276, 374] : [190, 254]) : tall ? [422, 290] : [290, 200];
+    if (!placed) id("real").style.display = "none";
+    put("where", placed ? esc(fresh ? Z[1] : (atlas[feed.map] || {}).n || "\u2026") + (fresh && Z[2] && Z[2] !== Z[1] ? "<small>" + esc(Z[2]) + "</small>" : "") : feed.instance ? "Inside" + (fresh ? " " + esc(Z[1]) : "") : "No map here");
+    id("spot").style.display = placed ? "" : "none";
+    if (placed) put("spot", (feed.x * 100).toFixed(1) + ", " + (feed.y * 100).toFixed(1));
+    var all = table(b.Q).filter(function (q) { return q[4]; }).map(function (q) {      // each place carries the number of its map, and is left out on any other
+      if (q[5] === "" || !q[10] || +q[10] === feed.map) return q;
+      q = q.slice(); q[5] = q[6] = ""; return q; }), near = !fresh ? [] : all.filter(function (q) { return q[5] !== "" || q[3] === Z[1] || endsIn(q, Z[1]); });
     near.sort(function (p, q) { return (q[2] - p[2]) || ((q[5] !== "") - (p[5] !== "")) || (p[1] - q[1]); });
-    if (known) {
+    if (placed) {
       zoneGlass(feed.map, who);
       light(feed.x * MAP_W, feed.y * MAP_H);
-      realMap(b.A, setting("mapStyle", "real") === "real");
-      fitView(feed.x * MAP_W, feed.y * MAP_H);
-      put("marks", marks(spots, guide, near, afar));
-    } else put("marks", "");
+      var place = fresh && Z[1] || (atlas[feed.map] || {}).n || "";
+      realMap(b.A, setting("mapStyle", "real") === "real", fresh ? Z[1] : "");
+      if (!seen) sight();
+      fitView(seen.x * MAP_W, seen.y * MAP_H);
+      put("marks", marks(spots, guide, near, afar)); id("marks").base = [look.left, look.top];
+      put("arrive", land.held ? esc(place) : "");
+    } else { put("marks", ""); id("marks").base = null; land.held = false; }
+    id("view").classList.toggle("held", !!land.held);
     put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
       return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
     worldMap(b, Z, guide);
@@ -505,7 +594,7 @@
     put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
     var fits = tall ? 7 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
-      return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small>" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
+      return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
@@ -523,10 +612,10 @@
     if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
     // with Touch buttons on, the list becomes buttons that point Polestar's own arrow
     spots.forEach(function (s) { if (s.kind === "trainer" && s.note.toLowerCase().indexOf(cls.toLowerCase()) >= 0 && (!best.mine || s.away.far < best.mine.away.far)) best.mine = s; });
-    var ways = here.length || !polestar ? [] : WAYS.filter(function (w) { return touchable(w[0]); });
+    var older = b.D === undefined, ways = here.length || !polestar ? [] : WAYS.filter(function (w) { return touchable(w[0]); });
 
     if (ways.length) put("town", "<h2>Guide me to</h2><div class=\"ways\">" + ways.map(function (w) {
-      return button(w[0], w[1], icon(w[2]), best[w[3]] ? number(best[w[3]].away.far) + " yd" : ""); }).join("") + "</div>" + button(11, "Back to the guide"));
+      return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + button(11, "Back to the guide"));
     else put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
       return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
     }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>");
@@ -545,10 +634,10 @@
       [[dx, x, VIEW_W], [dy, y, VIEW_H]].forEach(function (a) { if (a[0]) k = Math.min(k, ((a[0] > 0 ? a[2] - inside : inside) - a[1]) / a[0]); });
       k = Math.max(0, k); return [x + dx * k, y + dy * k];
     }
-    var list = [], s = "", flag = "", goal = null, me = at(feed.x, feed.y), x = me[0], y = me[1];
+    var list = [], s = "", flag = "", goal = null, me = at(seen.x, seen.y), x = me[0], y = me[1];
     function way(to, dash) {
-      var d = "M" + x.toFixed(0) + " " + y.toFixed(0) + "L" + to[0].toFixed(0) + " " + to[1].toFixed(0);
-      s += '<path d="' + d + '" stroke="#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/><path d="' + d + '" stroke="#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
+      var end = "M" + to[0].toFixed(1) + " " + to[1].toFixed(1), d = '<path data-end="' + end + '" d="' + end + "L" + x.toFixed(1) + " " + y.toFixed(1) + '" stroke=';
+      s += d + '"#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/>' + d + '"#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
     }
     var g = guide && guide.map === feed.map && layers.guide && at(guide.x, guide.y), beyond = null;
     if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }
@@ -585,7 +674,7 @@
       list.push([kind, "", g.p[0], g.p[1], g.all.length > 1 ? key : null, g.all.length]);
     });
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
-    var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - (tall ? 422 : 290), VIEW_H - (tall ? 290 : 200), VIEW_W, VIEW_H]];
+    var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - id("world").small[0], VIEW_H - id("world").small[1], VIEW_W, VIEW_H]];
     function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
     // One that lies right on the edge is drawn just inside it, whole.
     list = list.filter(function (m) {
@@ -637,12 +726,12 @@
         text = '<text x="' + 29 * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(m[1]) + "</text>";
         return true;
       });
-      s += '<g transform="translate(' + m[2].toFixed(0) + " " + m[3].toFixed(0) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
+      s += '<g transform="translate(' + m[2].toFixed(1) + " " + m[3].toFixed(1) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
       if (isQuest(m)) { top += s; s = under; } else s = under + s;
     });
     s += top + flag;
     // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
-    s += '<g transform="translate(' + x.toFixed(0) + " " + y.toFixed(0) + ") rotate(" + (-feed.facing).toFixed(0) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
+    s = '<g class="ground">' + s + '</g><g class="you" transform="translate(' + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + (-seen.f).toFixed(1) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
       (feed.hasFacing ? '<path d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g>";
     return '<svg width="' + VIEW_W + '" height="' + VIEW_H + '" fill="none">' + s + "</svg>";
   }
@@ -738,7 +827,14 @@
     put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
     put("worth", shown.map(function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }).join("") + (junk.length > shown.length ? row(null, "and " + (junk.length - shown.length) + " more", "") : "") +
       (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
-    put("kinds", Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }).slice(0, tall ? 6 : 5).map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
+    // More kinds than lines: the smallest join "Other", so the lines always add up to what is carried.
+    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = tall ? 6 : 5;
+    if (order.length > lines) {
+      order = order.filter(function (k) { return k !== "Other"; });
+      order.splice(lines - 1).forEach(function (k) { kinds.Other = (kinds.Other || 0) + kinds[k]; });
+      order.push("Other");
+    }
+    put("kinds", order.map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
   }
   id("grid").addEventListener("pointerdown", function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
 
@@ -750,10 +846,11 @@
     bars(id("skills"));
     var unread = skills.filter(function (r) { return r[5] !== "1" && r[1]; }).map(function (r) { return r[1]; });
     glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
-    id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(12, make.length) / 2)));
+    id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(tall ? 14 : 10, make.length) / 2)));
     var near = P.filter(function (r) { return r[0] === "near"; }), room = tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = tall ? 7 : 5;
     near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
-    put("make", make.slice(0, 12).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
+    put("make", make.slice(0, make.length > room ? room - 1 : room).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
+      (make.length > room ? '<div class="r" style="max-height:none"><span>and ' + (make.length < 24 ? make.length - room + 1 + " more" : "more") + "</span></div>" : "") +
       (near.length ? "<h3>Short of one thing</h3>" + near.map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b><small>needs " + esc(r[2]) + (r[4] === "1" ? " \u25b2" : "") + "</small></div></div>"; }).join("") : "") ||
       none(unread.length && unread.length === skills.length ? "Open each profession once" : "Nothing from what you carry", "P"));
   }
@@ -938,7 +1035,7 @@
   function ask() {
     var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 2000);
     fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { return r.json(); })
-      .then(function (d) { feed = d; failures = 0; }, function () { failures++; })
+      .then(function (d) { feed = d; failures = 0; sight(); }, function () { failures++; })
       .then(function () {
         clearTimeout(late);
         try { draw(); } catch (e) { console.error(e); }

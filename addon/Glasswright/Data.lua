@@ -321,6 +321,8 @@ local function buildQuests()
     local id, x, y = Num(q.questID), Num(q.x), Num(q.y)
     if id and x and y then places[id] = { x, y } end
   end
+  local zone = map and Ask(C_Map.GetMapInfo, map)
+  zone = type(zone) == "table" and Num(zone.mapType) == 3 and Text(zone.name) or ""
   local out, heading = {}, ""
   for i = 1, Num((Ask(log.GetNumQuestLogEntries))) or 0 do
     local q = Ask(log.GetInfo, i)
@@ -333,10 +335,12 @@ local function buildQuests()
         end
         local p, tag = places[q.questID], Ask(log.GetQuestTagInfo, q.questID)
         local done = True(Ask(log.IsComplete, q.questID))
-        if not done then goals[q.questID] = nil end
+        -- The game may only tell this in the zone itself, so it is remembered. Right at the edge the spot can belong next door.
+        if not done then goals[q.questID] = nil
+        elseif p and zone ~= "" and not goals[q.questID] and min(p[1], p[2], 1 - p[1], 1 - p[2]) > 0.03 then goals[q.questID] = zone end
         out[#out + 1] = row(q.questID, Num(q.level), done and 1 or 0, heading, Text(q.title),
           p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
-          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "")
+          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "", p and map)
       end
     end
   end
@@ -445,14 +449,48 @@ end
 -- "S": who offers what in this zone, if another add-on told us: map, then role, name, title, x, y.
 local function buildPlaces()
   local places = LL.places
-  local out = { tostring(places and places.map or 0) }
-  for _, p in ipairs(places and places.list or {}) do
-    if Num(p[4]) and Num(p[5]) and #out <= 120 then out[#out + 1] = row(Text(p[1]), Text(p[2]), Text(p[3]), round(p[4], 4), round(p[5], 4)) end
+  local out, list, early = { tostring(places and places.map or 0) }, {}, LL.nearFirst
+  for _, p in ipairs(places and places.list or {}) do if Num(p[4]) and Num(p[5]) then list[#list + 1] = p end end
+  if early then                            -- just arrived: the nearest few at once, and everyone a little later
+    LL.nearFirst = nil
+    local x, y = pointXY(places and Ask(C_Map.GetPlayerMapPosition, places.map, "player"))
+    local far = {}
+    for i, p in ipairs(list) do far[p] = { x and ((p[4] - x) * 1.5) ^ 2 + (p[5] - y) ^ 2 or 0, i } end
+    table.sort(list, function(a, b) if far[a][1] ~= far[b][1] then return far[a][1] < far[b][1] end return far[a][2] < far[b][2] end)
+    early = #list > 24
+  elseif LL.few then                       -- the first few have to be on their way before everyone follows
+    if LL.Waiting("S") then return LL.Want("S", 0.5) end
+    LL.few = nil
   end
-  LL.SetBlock("S", out)
+  for i, p in ipairs(list) do
+    if i > (early and 24 or 120) then break end
+    out[#out + 1] = row(Text(p[1]), Text(p[2]), Text(p[3]), round(p[4], 4), round(p[5], 4))
+  end
+  if early then out[#out + 1] = "more" LL.few = true LL.Want("S", 1) end
+  LL.SetBlock("S", out, early)
 end
 
-LL.builders = { W = buildWorld, S = buildPlaces, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
+-- "D": where the guide's buttons would lead. The continent, its width and height in yards; then for each: the button's word,
+-- x and y on the continent (none if it is on another), 1 if it starts with the Hearthstone, and the zone.
+local function buildWays()
+  if not LL.ways then return LL.SetBlock("D", {}) end
+  local big = continent()
+  local across, down = yards(big)
+  local at = C_Map and C_Map.GetWorldPosFromMapPos
+  local land, corner = nil, nil
+  if across then land, corner = Ask(at, big, CreateVector2D(0, 0)) end
+  local north, west = pointXY(corner)
+  local out = { row(big or 0, round(across), round(down)) }
+  for _, w in ipairs(LL.ways) do
+    local x, y
+    if north and west and Num(w[4]) and Num(w[5]) and Num(w[3]) == Num(land) then x, y = (west - w[5]) / across, (north - w[4]) / down end
+    local info = Ask(C_Map and C_Map.GetMapInfo, w[2])
+    out[#out + 1] = row(Text(w[1]), round(x, 5), round(y, 5), w[6] and 1 or 0, type(info) == "table" and Text(info.name) or "")
+  end
+  LL.SetBlock("D", out)
+end
+
+LL.builders = { W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
 
 -- ------------------------------------------------------------------ the fast part: 46 bytes of numbers in every frame
 local function guideDistance(g)          -- in yards; nil where the game gives no position or on another continent
@@ -479,6 +517,7 @@ function LL.FillFrame(withText)
     local facing = Num(Ask(GetPlayerFacing))
     local x, y
     local map = here()
+    if map and map ~= LL.onMap then LL.onMap = map LL.Want("Z", 0) LL.Want("A", 0) LL.Want("M", 0.3) LL.Want("Q", 0.3) end      -- a new map: its picture goes first
     if map then x, y = pointXY(Ask(C_Map.GetPlayerMapPosition, map, "player")) end
     if x == 0 and y == 0 then x, y = nil, nil end
     flags(3, { LL.InCombat(), True(Ask(UnitIsDeadOrGhost, "player")), True(Ask(IsMounted)), True(Ask(UnitOnTaxi, "player")),

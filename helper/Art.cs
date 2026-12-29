@@ -19,6 +19,9 @@ public sealed class Art
 
     public Art(string folder) { this.folder = folder; }
 
+    // Shown before, so already made. The panel remembers its maps and may ask for these at once.
+    public bool Kept(int file) { return File.Exists(Path.Combine(folder, file + ".png")); }
+
     public byte[] Png(int file, string game)
     {
         if (game == null) return null;

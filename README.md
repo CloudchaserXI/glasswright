@@ -66,7 +66,7 @@ Cracks spread as your gear wears. The quest lantern lights for a hand-in, the ch
 
 Optional, and off until you turn them on. They need the `glasswright-touch-addon` download, unzipped beside the other addon folders.
 
-- **Map:** *Guide me to* points Polestar's arrow at the nearest repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank, and *Back to the guide* returns it to your step. These need Polestar.
+- **Map:** *Guide me to* points Polestar's arrow at whichever repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank it reckons is quickest to reach, and *Back to the guide* returns it to your step. These need Polestar.
 - **Bags:** *Open bags* and *Tidy bags*.
 
 To turn them on, right-click the helper's icon by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.

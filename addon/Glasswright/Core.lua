@@ -7,7 +7,7 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.0.1"
+LL.VERSION = "1.0.2"
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 
@@ -142,36 +142,62 @@ end
 -- Anything longer than a few numbers travels as text, 49 bytes a frame. A block that changed goes first; the rest
 -- go round in turn, so a helper that starts late still fills in.
 LL.CHUNK = 49
-local ORDER = { "H", "Z", "I", "T", "Q", "B", "M", "A", "N", "G", "S", "P", "R", "W", "L" }
-local blocks, changed = {}, {}
+local ORDER = { "H", "Z", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L" }
+local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
+local TWICE = { "A", "Z", "D", "M", "S", "Q" }
+local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
 local turn = 0
 
-function LL.SetBlock(kind, lines)
+function LL.SetBlock(kind, lines, early)       -- early: it goes before the others that are waiting
   local text = kind .. "\n" .. table.concat(lines, "\n")
   if #text > 60000 then text = text:sub(1, 60000) end
-  if blocks[kind] ~= text then blocks[kind] = text changed[kind] = true end
+  if blocks[kind] ~= text then blocks[kind] = text changed[kind] = true ahead[kind] = early or nil again[kind] = true end
 end
 
 function LL.TextWaiting()
-  return (sending.urgent and sending.at < #sending.text) or next(changed) ~= nil
+  return (sending.urgent and sending.at < #sending.text) or (sending.spare and not sending.second) or next(changed) ~= nil or next(again) ~= nil
 end
 
+function LL.Waiting(kind) return changed[kind] ~= nil or (sending.kind == kind and sending.urgent and sending.at < #sending.text) end
+local function take(kind, from) from[kind] = nil ahead[kind] = nil return blocks[kind], true, kind, from == again end
+
 local function nextBlock()
-  for _, kind in ipairs(ORDER) do
-    if changed[kind] then changed[kind] = nil return blocks[kind], true end
-  end
+  for _, kind in ipairs(FIRST) do if changed[kind] then return take(kind, changed) end end      -- a new map does not wait behind the quest log
+  for _, kind in ipairs(ORDER) do if changed[kind] and ahead[kind] then return take(kind, changed) end end
+  for _, kind in ipairs(ORDER) do if changed[kind] then return take(kind, changed) end end
+  -- What the map needs goes out again once nothing else waits: the helper may miss a frame, and a turn comes round slowly.
+  for _, kind in ipairs(TWICE) do if again[kind] then return take(kind, again) end end
+  again = {}
   for _ = 1, #ORDER do
     turn = turn % #ORDER + 1
     if blocks[ORDER[turn]] then return blocks[ORDER[turn]], false end
   end
 end
 
+-- Whether what is being sent steps aside. The map's picture always goes in front; the other two only if much is left, and
+-- not for a block that has stepped aside twice already, so that everything gets through in the end.
+local function stepAside()
+  local kind, left = sending.kind, #sending.text - sending.at
+  if left <= 0 and not sending.spare then return false end
+  if sending.spare then return next(changed) ~= nil and not (sending.second and left <= 0) end      -- a repeat gives way to anything new
+  if kind == "A" then return false end
+  if changed.A then return true end
+  return (changed.Z or changed.D) and kind ~= "Z" and kind ~= "D" and left > 600 and (cut[kind] or 0) < 2
+end
+
 function LL.NextPiece()
-  if sending.at >= #sending.text then
-    local text, urgent = nextBlock()
+  local aside = stepAside()
+  if sending.spare and not aside and not sending.second and sending.at >= #sending.text then
+    sending.at, sending.second = 0, true       -- twice under one number: what the first round missed, the second fills in
+  end
+  if aside or sending.at >= #sending.text then
+    local was = sending.kind
+    if aside and sending.spare then again[was] = again[was] or not changed[was] or nil
+    elseif aside and sending.urgent then changed[was] = true cut[was] = (cut[was] or 0) + 1 elseif was then cut[was] = nil end      -- it starts again afterwards
+    local text, urgent, kind, spare = nextBlock()
     if not text then return 0, 0, 0, "" end
-    sending.text, sending.at, sending.urgent = text, 0, urgent
+    sending.text, sending.at, sending.urgent, sending.kind, sending.spare, sending.second = text, 0, urgent, kind, spare, nil
     sending.id = sending.id % 255 + 1
   end
   local at = sending.at
@@ -205,8 +231,19 @@ function Glasswright.SetTouch(version, list)
   if LL.Want then LL.Want("H", 0) end
 end
 
+function Glasswright.HasTouch() return LL.touch ~= nil end
+function Glasswright.SetPace(ms) LL.pace = LL.Num(ms) and floor(ms + 0.5) or nil end      -- shown by /glasswright
+
 -- Who offers what on one map: Glasswright.SetPlaces(map, { { role, name, title, x, y }, ... }), or nil for nobody.
 function Glasswright.SetPlaces(map, list)
   LL.places = LL.Num(map) and type(list) == "table" and { map = map, list = list } or nil
-  if LL.Want then LL.Want("S", 0.2) end
+  LL.nearFirst = true
+  if LL.Want then LL.Want("S", 0) end
+end
+
+-- Where another add-on's buttons would lead: Glasswright.SetWays({ { word, map, land, north, west, hearth }, ... }), land,
+-- north and west as the game's UnitPosition gives them, hearth true if the way there starts with the Hearthstone. The panel shows how far each one is.
+function Glasswright.SetWays(list)
+  LL.ways = type(list) == "table" and list or nil
+  if LL.Want then LL.Want("D", 0) end
 end
