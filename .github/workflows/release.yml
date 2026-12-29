@@ -36,6 +36,11 @@ jobs:
         run: |
           if grep -aiE '[a-z]:\\(users|a)\\|\.pdb' "helper/Glasswright helper.exe"; then exit 1; fi
           if tr -d '\000' < "helper/Glasswright helper.exe" | grep -aqiE '[a-z]:\\users'; then exit 1; fi
+      - name: Open it over the older versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version
+          tools/test-upgrade.ps1 (Resolve-Path out) $version
       - uses: actions/upload-artifact@v4
         with:
           name: downloads

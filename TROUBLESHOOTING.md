@@ -7,9 +7,11 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 | **Helper: Not running** | Open `Glasswright helper.exe`. Look for its icon by the clock, or behind the small arrow there. |
 | **Game: Not running**, but it is | Exit the helper from its icon and open it again. If that does not help, report the game's program name from Task Manager. |
 | **Game: newer than tested** | The game has been patched since this version. Most pages should still work. Look for an update. |
+| **Game: Minimised** | Bring the game back up. The helper reads the screen, so it cannot see a minimised game. |
 | **Add-on: Not seen** | See the next section. |
-| **Add-on: newer or older than this panel** | Update all the pieces to the same version. |
-| **Touch buttons: On, but the Touch add-on is not loaded** | Install `glasswright-touch-addon`, tick it in the AddOns list and restart the game. |
+| **Add-on: newer or older than this panel**, or a piece is **older than the rest** | Update all the pieces to the [same version](README.md#update-it). |
+| **Update** | A new version is out. *Download page* opens it on your PC. |
+| **Touch buttons: On, but the Touch add-on is missing** | Install `glasswright-touch-addon`, tick it in the AddOns list and restart the game. |
 | **Pictures: Some not downloaded yet** | The game has not fetched them. Visit the area, or let the game finish downloading. |
 | **Pictures: Cannot read the game's files** | Use the stained-glass map in the settings, and report the message. |
 | **Panel: Not available** | One part has failed and the rest carries on. Please report which. |

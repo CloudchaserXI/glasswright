@@ -11,9 +11,12 @@ public static class Server
 {
     public const int Port = 47841;
 
-    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press)
+    static TcpListener listener;
+    public static void Stop() { if (listener != null) try { listener.Stop(); } catch (SocketException) { } }
+
+    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update)
     {
-        var listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
+        listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
         listener.Start();
         var t = new Thread(() =>
         {
@@ -21,7 +24,8 @@ public static class Server
             {
                 TcpClient client;
                 try { client = listener.AcceptTcpClient(); } catch (SocketException) { Thread.Sleep(200); continue; }     // a caller that hung up
-                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art, press); } catch { } });
+                catch (InvalidOperationException) { return; }                // stopped
+                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art, press, update); } catch { } });
             }
         });
         t.IsBackground = true;
@@ -60,7 +64,7 @@ public static class Server
         return File.ReadAllBytes(file);
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press)
+    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update)
     {
         client.ReceiveTimeout = client.SendTimeout = 3000;
         var stream = client.GetStream();
@@ -107,6 +111,7 @@ public static class Server
             int button;
             if (int.TryParse(request[1].Substring("/glasswright/press/".Length), out button)) { status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"" + press(button) + "\"}"); }
         }
+        else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/update") { update(); status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"ok\"}"); }
         var head = "HTTP/1.1 " + status + "\r\nContent-Type: " + kind + "\r\nContent-Length: " + body.Length
             + "\r\nCache-Control: " + keep + "\r\nConnection: close\r\n";
         if (allowed) head += "Access-Control-Allow-Origin: " + (origin ?? "*") + "\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Headers: X-Glasswright\r\nVary: Origin\r\n";

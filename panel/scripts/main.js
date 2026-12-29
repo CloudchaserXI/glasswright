@@ -163,7 +163,7 @@
     var short = page === "character", pause = stopped();
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer ? '<div class="tag" data-update>\u2b06 ' + esc(feed.newer) + " IS OUT</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
@@ -411,7 +411,7 @@
   }
   // ---------------------------------------------------------------- where the map is looked at from
   var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
-  var aim = null, town = null, townZone = null, moving = null, middle = 0;
+  var aim = null, town = null, townNear = false, townTouched = 0, pressed = null, mapSince = 0, mapDrawn = 0, townZone = null, moving = null, middle = 0;
   function fitView(x, y) {
     var z = look.zoom = Math.max(look.zoom, tall ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
     if (look.follow) { look.x = x; look.y = y; }
@@ -470,19 +470,27 @@
   id("world").addEventListener("pointerdown", function () { this.classList.toggle("big"); draw(); });
   id("view").addEventListener("pointerdown", function (e) {
     if (e.target.closest("button,#world") || e.isPrimary === false) return;
+    // A town opens on a finger put down and lifted in one place, never on the first touch alone: that may be the start of a drag, or of a swipe between iCUE's pages.
     var t = e.target.closest("[data-town]");
-    if (t) { town = town === t.dataset.town ? null : t.dataset.town; return draw(); }
+    pressed = t && Date.now() - mapSince > 1500 ? { town: t.dataset.town, id: e.pointerId, x: e.clientX, y: e.clientY, at: Date.now() } : null;
+    try { this.setPointerCapture(e.pointerId); } catch (_) { }       // the marks are redrawn under the finger, so the map itself follows it
     moving = { x: e.clientX, y: e.clientY, k: id("view").getBoundingClientRect().width / VIEW_W || 1 };
   });
   id("view").addEventListener("pointermove", function (e) {
     if (!moving || e.isPrimary === false) return;
     var dx = e.clientX - moving.x, dy = e.clientY - moving.y;
+    if (pressed && Math.abs(e.clientX - pressed.x) + Math.abs(e.clientY - pressed.y) > 14) pressed = null;
     if (Math.abs(dx) + Math.abs(dy) > 260) { moving.x = e.clientX; moving.y = e.clientY; return; }      // a stray reading from the touch layer
     if (!moving.going && Math.abs(dx) + Math.abs(dy) < 8) return;
     moving.going = true; moving.x = e.clientX; moving.y = e.clientY; look.follow = false;
     look.x -= dx / moving.k / look.zoom; look.y -= dy / moving.k / look.zoom; draw();
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { id("view").addEventListener(t, function () { moving = null; }); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { id("view").addEventListener(t, function (e) {
+    var p = pressed; moving = pressed = null;
+    if (t !== "pointerup" || !p || p.id !== e.pointerId || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 14 || Date.now() - p.at > 1000) return;
+    town = town === p.town ? null : p.town; townNear = false; townTouched = Date.now(); if (!town) aim = null;
+    draw();
+  }); });
 
   function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
   function endsIn(q, zone) {                 // the log files a quest under where it began; the game's map or its own words say where it ends
@@ -542,7 +550,9 @@
   function map(b) {
     var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", placed = feed.hasPosition && !!feed.map;
     var fresh = +Z[0] === feed.map, S = table(known("S", b.S, who, b)), M = table(known("M", b.M, who, b)), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
-    if (townZone !== feed.map) { townZone = feed.map; town = aim = null; look.follow = true; }
+    if (townZone !== feed.map) { townZone = feed.map; town = aim = pressed = null; mapSince = Date.now(); look.follow = true; }
+    if (Date.now() - mapDrawn > 3000) mapSince = Date.now();
+    mapDrawn = Date.now();
     var across = +Z[8] || 0, down = +Z[9] || 0;
     function away(x, y) {                    // "340 yards east"
       var dx = x - feed.x, dy = y - feed.y, far = Math.hypot(dx * across, dy * down);
@@ -592,13 +602,19 @@
     worldMap(b, Z, guide);
 
     put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
-    var fits = tall ? 7 : 4;
+    var fits = tall ? 6 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
     spots.forEach(function (s) { s.away = away(s.x, s.y); });
+    // the list closes by itself once you have left that town, or a minute after the last touch unless it is showing you the way
+    if (here.length) {
+      var gap = Math.min.apply(null, here.map(function (s) { return s.away.far; }));
+      if (gap < 100) townNear = true;
+      if (townNear && gap > 200 || !aim && Date.now() - townTouched > 60000) { town = aim = null; here = []; }
+    }
     if (here.length) list = here;
     else {
       spots.forEach(function (s) {
@@ -618,9 +634,11 @@
       return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + button(11, "Back to the guide"));
     else put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
       return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
-    }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>");
+    }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : ""));
   }
   id("town").addEventListener("pointerdown", function (e) {
+    townTouched = Date.now();
+    if (e.target.closest("[data-back]")) { town = aim = null; return draw(); }
     var r = e.target.closest("[data-aim]");
     if (!r) return;
     var a = r.dataset.aim.split("|"), next = { x: +a[0], y: +a[1], name: a.slice(2).join("|") };
@@ -911,33 +929,50 @@
   }
   id("status").addEventListener("pointerdown", function (e) { e.stopPropagation(); statusOpen = true; draw(); });
   id("moreRep").addEventListener("pointerdown", function () { repPage++; draw(); });
+  // The helper opens the download page on this PC. The note in the header has then done its work; Connection keeps saying it.
+  id("stage").addEventListener("pointerdown", function (e) {
+    if (!e.target.closest("[data-update]") || !feed) return;
+    e.stopPropagation(); store("glasswright:told", feed.newer); draw();
+    fetch(FEED + "/update", { method: "POST", headers: { "X-Glasswright": "1" } }).catch(function () { });
+  }, true);
 
   // ---------------------------------------------------------------- how each piece is doing
   // The same page waits for the first reading and, later, opens from the header when something needs a look.
   var statusOpen = false;
   var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
+  function higher(a, b) {                               // is version a the higher one?
+    a = String(a).split("."); b = String(b).split(".");
+    for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];
+    return false;
+  }
   // One row for each piece: its name, "ok", "note" or "bad", and a few words.
   function standing() {
     var b = feed && feed.blocks || {}, H = {}, broken = Object.keys(slips), list = [], seen = !!feed && !!feed.protocol, same = seen && feed.protocol === PROTOCOL;
     table(b.H).forEach(function (h) { if (h[0] !== "fault") H[h[0]] = h; });
     Object.keys(faults).forEach(function (f) { var n = PARTS[f] || f; if (broken.indexOf(n) < 0) broken.push(n); });
     var helper = !!feed && failures < 3, game = H.game, link = H.link;
-    list.push(["Helper", helper ? "ok" : "bad", helper ? feed.helper : "Not running"]);
-    list.push(["Game", !helper ? "note" : /not running/.test(feed.status) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
-      !helper ? "Unknown" : /not running/.test(feed.status) ? "Not running" : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
-    list.push(["Add-on", !seen ? "bad" : !same ? "bad" : helper && feed.live ? "ok" : "note", !seen ? "Not seen: log in, and keep the game's corner uncovered" : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel" : "Older than this panel") : (H.addon ? H.addon[1] : "") + (helper && feed.live ? "" : ", last seen earlier")]);
-    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Not linked" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
-    if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is not loaded" : "On, at your own risk"]);
+    // The pieces are updated one by one, so say which has been left behind.
+    var addon = H.addon && H.addon[1], best = [helper && feed.helper, addon, VERSION].filter(Boolean).sort(function (x, y) { return higher(x, y) ? 1 : -1; }).pop();
+    function behind(v) { return higher(best, v) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
+    list.push(["Helper"].concat(helper ? behind(feed.helper) : ["bad", "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
+    var state = helper ? feed.status || "" : "";
+    list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
+      !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
+    var playing = helper && !/not running/.test(state);
+    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : ", last seen earlier")]);
+    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional, not linked" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);
-    list.push(["Panel", broken.length ? "bad" : "ok", broken.length ? "Not available: " + broken.join(", ") : VERSION]);
+    list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
+    if (helper && feed.newer) list.push(["Update", "note", feed.newer + " is out. Automatic updates are coming soon", "Download page"]);
     return list;
   }
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
-    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : "") + "</h2>" + standing().map(function (p) {
-      return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span></div>"; }).join(""));
+    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and import the Edge Panel in iCUE"]]).map(function (p) {
+      return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-update>' + p[3] + "</button>" : "") + "</div>"; }).join(""));
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
 
@@ -1005,7 +1040,7 @@
       st.fontSize = size * Math.max(.78, fits * .985) + "px";
       if (fits > .79 || e.closest("h2")) return;
       st.whiteSpace = "normal"; st.lineHeight = "1"; st.display = "-webkit-box"; st.webkitLineClamp = 2; st.webkitBoxOrient = "vertical";
-      var roomy = Math.min(size * .92, e.parentNode.clientHeight / 2.15);       // larger again where the row is tall enough for two lines of it
+      var row = e.closest("#near .r"), roomy = Math.min(size * .92, row ? (row.clientHeight - e.previousSibling.offsetHeight - 5) / 2 : e.parentNode.clientHeight / 2.15);       // larger again where the row is tall enough for two lines of it
       if (roomy > size * .78) { st.fontSize = roomy + "px"; if (e.scrollHeight > e.clientHeight + 2) st.fontSize = size * .78 + "px"; }
     });
   }

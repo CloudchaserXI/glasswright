@@ -129,7 +129,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
     LL.SetSetting(word, v) apply() say(word .. " is now " .. v .. ".")
   else
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
-      .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and (", its answers take up to " .. LL.pace .. " ms") or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
+      .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
     say("/glasswright on, off, corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end

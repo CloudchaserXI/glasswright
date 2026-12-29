@@ -16,6 +16,7 @@ static class Touch
     static DateTime last = DateTime.MinValue;
     static volatile bool on = File.Exists(Note);
     public static bool On { get { return on; } }
+    public static void Read() { on = File.Exists(Note); }            // again, once an older helper has handed on its switches
 
     // ---------------------------------------------------------------- the switch, and the warning that comes with it
     public const string Heading = "Touch buttons: use at your own risk";

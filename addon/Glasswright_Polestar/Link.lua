@@ -4,7 +4,7 @@
 -- to Glasswright. It changes nothing in Polestar, unless you use the optional Touch buttons to point its arrow. Nav, Codex
 -- and GoTo are Polestar's own internals and may change with an update; if they do, Glasswright shows no guide or no
 -- townsfolk and its Connection page says so.
-local last, placesFor, tries, told = nil, nil, 0, nil
+local last, placesFor, tries, again, told = nil, nil, 0, 0, nil
 
 local function polestar(part) return type(Polestar) == "table" and Polestar[part] or nil end
 local function ask(fn, ...)
@@ -51,27 +51,83 @@ local function othersOnly(title)                               -- a class traine
   for _, class in ipairs(CLASSES) do if title:find("^" .. class) then return class ~= mine end end
   return false
 end
-local function places(map)
-  local codex = polestar("Codex")
-  if not (codex and codex.WithRole and codex.Npc) then return nil end
-  if codex.IsLoaded and not ask(codex.IsLoaded) then ask(codex.Load) end
-  local side, list, seen = UnitFactionGroup("player") == "Alliance" and "A" or "H", {}, {}
-  for _, role in ipairs(ROLES) do
-    for _, id in ipairs(ask(codex.WithRole, role) or {}) do
-      local npc = not seen[id] and ask(codex.Npc, id)          -- one row a person, under the handiest thing they do
-      local f = type(npc) == "table" and (npc.faction or "")
-      -- neutral townsfolk have no side written down, and serve both
-      if f and (f == "" or f == "AH" or f == side) and (npc.instance or "") == "" and not (role == "trainer" and othersOnly(npc.subName)) then
-        for _, s in ipairs(npc.spawns or {}) do
-          local x, y
-          if (s.map or s[1]) == map then x, y = spot(map, s) end
-          if x and #list < 250 then
-            seen[id] = true
-            list[#list + 1] = { role, npc.name, npc.subName, x, y }
-            break
-          end
+-- Work that takes a while is done a little each frame: whoever does it calls pause() as they go.
+local SLICE = 2                                                -- milliseconds a frame
+local began, spent, steps = 0, 0, 0
+local function pause()
+  if not coroutine.running() then return end
+  local clock = debugprofilestop
+  steps = steps + 1
+  if clock then
+    local used = clock() - began
+    if used < SLICE then return end
+    spent = spent + used
+  elseif steps % 40 ~= 0 then return end
+  coroutine.yield()
+end
+local function work()                                          -- the same for Polestar's route planner, which wants to know the time it has used
+  pause()
+  return spent + (debugprofilestop and debugprofilestop() - began or 0)
+end
+
+-- Who does what, everywhere: Polestar is asked once for each trade, and what it says is kept. When it draws up a list anew
+-- (some people only trade once you have done a quest for them), so do we.
+local books = {}
+local function world(s)
+  local maps = polestar("Compat")
+  if type(maps) ~= "table" or type(maps.MapToWorld) ~= "function" then return nil end
+  return maps.MapToWorld(s.map or s[1], s.x or s[2], s.y or s[3], s.f)
+end
+local function book(role)
+  local codex, kept = polestar("Codex"), books[role]
+  if role == "mailbox" then
+    if kept and #kept > 0 or type(codex.Each) ~= "function" or type(codex.Object) ~= "function" then return kept or {} end
+    local side, list = UnitFactionGroup("player") == "Alliance" and "A" or "H", {}
+    local ids = {}
+    codex.Each("object", function(id) ids[#ids + 1] = id end)
+    for _, id in ipairs(ids) do
+      pause()
+      local o = codex.Object(id)
+      if o and o.mailbox and o.faction and o.faction:find(side, 1, true) then
+        for _, s in ipairs(o.spawns or {}) do
+          local c, wx, wy = world(s)
+          local new = c ~= nil
+          for _, e in ipairs(list) do if new and e.c == c and (e.wx - wx) ^ 2 + (e.wy - wy) ^ 2 <= 2500 then new = false end end      -- two in one spot count once
+          if new then list[#list + 1] = { id = #list + 1, map = s.map, z = s.z, c = c, wx = wx, wy = wy, name = "" } end
         end
       end
+    end
+    books[role] = list
+    return list
+  end
+  local ids = codex.WithRole(role)
+  if kept and kept.ids == ids then return kept end
+  local side, list = UnitFactionGroup("player") == "Alliance" and "A" or "H", { ids = ids }
+  pause()
+  for _, id in ipairs(ids or {}) do
+    local npc = codex.Npc(id)
+    local f = type(npc) == "table" and (npc.faction or "")
+    -- neutral townsfolk have no side written down, and serve both
+    if f and (f == "" or f:find(side, 1, true)) and (npc.instance or "") == "" then
+      for _, s in ipairs(npc.spawns or {}) do
+        local c, wx, wy = world(s)
+        list[#list + 1] = { id = id, name = npc.name or "", sub = npc.subName, map = s.map or s[1], x = s.x or s[2], y = s.y or s[3], f = s.f, z = s.z, c = c, wx = wx, wy = wy }
+      end
+    end
+    pause()
+  end
+  books[role] = list
+  return list
+end
+local function places(map)
+  local list, seen = {}, {}
+  for _, role in ipairs(ROLES) do
+    for i, s in ipairs(book(role)) do
+      if s.map == map and not seen[s.id] and #list < 250 and not (role == "trainer" and othersOnly(s.sub)) then      -- one row a person, under the handiest thing they do
+        local x, y = spot(map, s)
+        if x then seen[s.id] = true list[#list + 1] = { role, s.name, s.sub, x, y } end
+        pause()
+      elseif i % 64 == 0 then pause() end
     end
   end
   return list
@@ -95,14 +151,15 @@ local function guiding(what)
   return function() local found = ask(go.Search, what) if type(found) == "table" and found[1] then ask(go.Go, found[1]) end return found end
 end
 
--- What each of those buttons would lead to, by asking Polestar the very question the button asks. It weighs walking, flying
--- and the Hearthstone, so this is its choice and not simply whoever stands nearest. One question at a time, a little each
--- frame, never in a fight, and again only after a new zone, some distance, or a change to the Hearthstone.
+-- What each of those buttons would lead to. Polestar goes by the quickest trip and not by whoever stands nearest: of the 18
+-- nearest it times each one, walking, flying and the Hearthstone all counted. Its own search does that in one go and holds up the
+-- game while it does, so the same is done here with its route planner, one button at a time and a little each frame. Never
+-- in a fight or on a flight, and again only after a new zone, some distance, or a change to the Hearthstone.
 local WAYS = { "repair", "vendor", "auctioneer", "innkeeper", "class trainer", "stable master", "mailbox", "bank" }
-local MOVED, JUMPED, AGAIN, SLICE = 60, 500, 30, 2             -- yards, yards, seconds, milliseconds a frame
-local found, asked, shown, slowest, waitFor, job, stone = {}, {}, "", 0, 0, nil, nil
-local function keep(what, answer)
-  local r = type(answer) == "table" and answer[1]
+local TRADE = { ["stable master"] = "stablemaster", bank = "banker" }
+local MOVED, JUMPED, AGAIN, TIMED, STEP = 60, 500, 30, 18, 7     -- yards, yards, seconds, places, yards a second on foot
+local found, asked, shown, waitFor, job, stone = {}, {}, "", 0, nil, nil
+local function keep(what, r)
   if type(r) ~= "table" then r = {} end
   -- the place in the world itself: its spot on the map may be written for an older drawing of that map
   found[what] = tonumber(r.map) and tonumber(r.c) and tonumber(r.wx) and tonumber(r.wy) and { what, tonumber(r.map), tonumber(r.c), tonumber(r.wx), tonumber(r.wy), r.via == "hearth" } or nil
@@ -124,42 +181,117 @@ local function stoneNow()                                      -- where the Hear
   end
   return tostring(ask(GetBindLocation)) .. (lasts > 60 and start + lasts > GetTime() and " later" or " ready")
 end
-local function question(what)
-  local go, nav, clock = polestar("GoTo"), polestar("Nav"), debugprofilestop
-  if type(go) ~= "table" or type(go.Search) ~= "function" then return nil end
-  local options, spent, from = { limit = 1 }, 0, 0
-  if clock and type(nav) == "table" and type(nav.EstimateTravelCooperative) == "function" then
-    local function work()                                      -- Polestar calls this as it goes, and is told the time used so far
-      local now = clock()
-      if now - from >= SLICE then spent = spent + now - from coroutine.yield() from = clock() now = from end
-      return spent + now - from
+local function near(list, spots, c, a, b, skip)                -- the ones worth timing: on this side of the sea first, then by distance
+  local nav, transit = polestar("Nav"), polestar("Transit")
+  local ends, best, nearest, order, apart = {}, {}, {}, {}, false
+  ends[1] = type(nav.BoundInn) == "function" and nav.BoundInn() or nil
+  for _, l in ipairs(type(transit) == "table" and type(transit.Landings) == "function" and transit.Landings() or {}) do ends[#ends + 1] = l end
+  for i, e in ipairs(list) do
+    if e.c and not skip[e.id] then
+      local away, group, key = (e.wx - a) ^ 2 + (e.wy - b) ^ 2, e.c == c and 1 or 2, "npc:" .. e.id
+      local had = nearest[key]
+      local twice = had and had.e.map ~= e.map and had.e.c == e.c and (e.wx - had.e.wx) ^ 2 + (e.wy - had.e.wy) ^ 2 <= 2500      -- one person drawn on two maps
+      if not had or not twice and (group < had.group or group == had.group and away < had.away) then
+        nearest[key] = { e = e, group = group, away = away }
+        if spots then order[#order + 1] = nearest[key] end
+      end
     end
-    options.estimate = function(place) return nav.EstimateTravelCooperative(nil, place, work) end
+    if i % 64 == 0 then pause() end
   end
-  return coroutine.create(function() from = clock and clock() or 0 return go.Search(what, options) end)
+  if not spots then for _, had in pairs(nearest) do order[#order + 1] = had end end
+  for i, had in ipairs(order) do
+    for _, l in ipairs(ends) do
+      if l.c == had.e.c and l.wx and (l.wx - had.e.wx) ^ 2 + (l.wy - had.e.wy) ^ 2 <= 62500 then had.quick = true apart = apart or had.group == 2 end
+    end
+    if i % 64 == 0 then pause() end
+  end
+  -- Someone by your inn, or where a teleport lands, over the sea: Polestar then puts those before the ones here, by a rule that can
+  -- go round in circles, so only the same sort over the same list ends where it does.
+  if apart then
+    table.sort(order, function(p, q)
+      if p.group ~= q.group then
+        if p.quick ~= q.quick then return p.quick == true end
+        return p.group < q.group
+      end
+      if p.away ~= q.away then return p.away < q.away end
+      return p.e.name < q.e.name
+    end)
+    for i = 1, math.min(TIMED, #order) do best[i] = order[i] end
+    pause()
+    return best, ends[1]
+  end
+  for i, had in ipairs(order) do
+    local at = #best + 1
+    while at > 1 and (had.group < best[at - 1].group or had.group == best[at - 1].group and had.away < best[at - 1].away) do at = at - 1 end
+    if at <= TIMED then table.insert(best, at, had) best[TIMED + 1] = nil end
+    if i % 64 == 0 then pause() end
+  end
+  return best, ends[1]
 end
-local function ways(elapsed)
-  waitFor = waitFor - elapsed
-  if not told or InCombatLockdown() then if job then asked[job.what] = nil job = nil end return end
-  if job then
-    local clock = debugprofilestop
-    local from = clock and clock() or 0
-    local ok, answer = coroutine.resume(job.run)
-    local took = clock and clock() - from or 0
-    if took > slowest then slowest = took if Glasswright.SetPace then Glasswright.SetPace(took) end end
-    job.took = math.max(job.took, took)
-    if coroutine.status(job.run) ~= "dead" then return end
-    keep(job.what, ok and answer or nil)
-    -- a pause between questions, longer if one of them held up a frame
-    waitFor = job.first and math.max(0.1, math.min(0.5, job.took * 0.02)) or math.max(0.5, math.min(4, job.took * 0.15))
-    if job.tell then tell() end
-    job = nil
-    return
+local function choose(what)
+  local nav, maps = polestar("Nav"), polestar("Compat")
+  local c, a, b = maps.GetPlayerWorldPosition()
+  if not (c and a and b) then return nil end
+  local skip = {}
+  if what == "vendor" then                                     -- a trainer who also sells, or someone who only sells mounts, is not a shop
+    for _, id in ipairs(polestar("Codex").WithRole("trainer")) do skip[id] = true end
+    for id in pairs(type(nav.nearby) == "table" and nav.nearby.MOUNT_VENDORS or {}) do skip[id] = true end
   end
-  if waitFor > 0 then return end
-  waitFor = 0.25
-  if not (Glasswright.HasTouch and Glasswright.HasTouch()) then return end       -- only the buttons need it
+  local role = what == "class trainer" and "class:" .. (select(2, UnitClass("player")) or "") or TRADE[what] or what
+  local best, inn = near(book(role), role == "mailbox", c, a, b, skip)
+  local pick, quickest
+  for _, had in ipairs(best) do
+    pause()
+    local e = had.e
+    local s = nav.EstimateTravelCooperative(nil, e, work) or had.group == 1 and had.away ^ 0.5 / STEP or nil
+    if s and (not quickest or s < quickest or s == quickest and e.name < pick.e.name) then pick, quickest = had, s end
+  end
+  if not pick then return best[1] and best[1].e end
+  local e, via = pick.e, nil
+  if inn and not (pick.group == 1 and pick.away ^ 0.5 <= (quickest + 15) * STEP) then
+    pause()
+    local without = nav.EstimateTravel(nil, e, false, true, work)
+    if not without or quickest + 5 < without then via = "hearth" end
+  end
+  return { map = e.map, c = e.c, wx = e.wx, wy = e.wy, via = via }
+end
+local function able()
+  local nav, maps, codex = polestar("Nav"), polestar("Compat"), polestar("Codex")
+  return type(maps) == "table" and type(maps.MapToWorld) == "function" and type(maps.GetPlayerWorldPosition) == "function"
+    and type(nav.EstimateTravelCooperative) == "function" and type(nav.EstimateTravel) == "function"
+end
+
+-- How long any one frame was held up, for /glasswright: at first, and since.
+local pace = { first = 0, since = 0, rest = 0, questions = 0 }
+local function timed(kind, fn, ...)
+  local clock = debugprofilestop
+  local from = clock and clock() or 0
+  local ok, a = pcall(fn, ...)
+  if clock then
+    local took = clock() - from
+    if took > (pace[kind] or 0) then pace[kind] = took Glasswright.SetPace(pace) end
+  end
+  return ok, a
+end
+local function start(j, fn, ...)
+  local args, n = { ... }, select("#", ...)
+  j.run, spent, steps, job = coroutine.create(function() return fn(unpack(args, 1, n)) end), 0, 0, j
+end
+local function onward()                                        -- one more slice of whatever is being worked out
+  began = debugprofilestop and debugprofilestop() or 0
+  local ok, answer = coroutine.resume(job.run)
+  if coroutine.status(job.run) ~= "dead" then return end
+  local was = job
+  job = nil
+  was.done(ok and answer or nil)
+end
+local function here()
   local map = C_Map and ask(C_Map.GetBestMapForUnit, "player")
+  return map
+end
+local function ways()                                          -- the next question, if there is one
+  if not (Glasswright.HasTouch and Glasswright.HasTouch()) or not able() then return end      -- only the buttons need it
+  local map = here()
   local a, b = UnitPosition("player")
   a, b = tonumber(a), tonumber(b)
   if not (map and a and b) then return end                     -- inside a dungeon the game gives no position
@@ -174,16 +306,45 @@ local function ways(elapsed)
     elseif not first and (far > MOVED or (not found[what] and now - was.at > AGAIN)) and (not pick or was.at < asked[pick].at) then pick = what end
   end
   if gone then tell() end
-  if not pick then return end
+  if not pick or UnitOnTaxi and ask(UnitOnTaxi, "player") then return end        -- in the air there is nothing to choose; it asks again once you land
   asked[pick] = { map = map, a = a, b = b, at = now }
-  local run = question(pick)
-  if run then job = { what = pick, run = run, first = first, took = 0, tell = not first or left == 1 or left == 5 } end      -- in a new zone they are told in two lots, not eight
+  local shout = not first or left == 1 or left == 5            -- in a new zone they are told in two lots, not eight
+  start({ what = pick, done = function(answer)
+    keep(pick, answer)
+    pace.questions = pace.questions + 1
+    waitFor = first and 0.1 or 0.5
+    if shout then tell() end
+  end }, choose, pick)
+end
+local function turn(elapsed)
+  waitFor = waitFor - elapsed
+  if not told or InCombatLockdown() then
+    if job and job.what then asked[job.what] = nil job = nil end                 -- who is where can wait; a question asked before the fight cannot
+    return
+  end
+  local map = here()
+  if job and job.map and job.map ~= map then job = nil end      -- already in the next zone
+  if map and map ~= placesFor and not (job and job.map) then
+    if job and job.what then asked[job.what] = nil end
+    if GetTime() < tries then return end
+    start({ map = map, done = function(list)
+      if list and #list > 0 then again = 0 else again = again + 1 books = {} tries = GetTime() + 1 end      -- Polestar may still be opening its books
+      if again == 0 or again >= 4 then
+        placesFor, again = map, 0
+        Glasswright.SetPlaces(map, list or {})
+      end
+    end }, places, map)
+  end
+  if job then timed(pace.questions < #WAYS and "first" or "since", onward) return end
+  if waitFor > 0 then return end
+  waitFor = 0.25
+  timed("rest", ways)
 end
 function Glasswright.CanGuide(what) return type(guiding(what)) == "function" end
 function Glasswright.GuideTo(what) 
   local go = guiding(what)
   local answer = go and ask(go)
-  if what ~= "back" and answer then keep(what, answer) tell() end
+  if what ~= "back" and answer then keep(what, answer[1]) tell() end
 end
 
 local function check()
@@ -192,21 +353,21 @@ local function check()
   local t = target()
   local now = t and table.concat({ t.map, t.x, t.y, tostring(t.label) }, "|") or ""
   if now ~= last then last = now Glasswright.SetGuide(t) end
-  local map = C_Map and ask(C_Map.GetBestMapForUnit, "player")
-  if map and map ~= placesFor and not InCombatLockdown() then
-    local list = places(map)
-    tries = tries + 1
-    if (list and #list > 0) or tries >= 4 then placesFor, tries = map, 0 end      -- Polestar may still be opening its books
-    if placesFor == map then Glasswright.SetPlaces(map, list) end
-  end
 end
 
 local since = 0
 local clock = CreateFrame("Frame")
 clock:SetScript("OnUpdate", function(_, elapsed)
   since = since + elapsed
-  pcall(ways, elapsed)
+  pcall(turn, elapsed)
   if since < 1 then return end
   since = 0
-  if not pcall(check) and told ~= false then told = false Glasswright.SetLink("Polestar", version(), false) end
+  if not timed("rest", check) and told ~= false then told = false Glasswright.SetLink("Polestar", version(), false) end
+end)
+-- Polestar's lists of people come in a file of their own, which takes a moment to open: done here, the loading screen covers it.
+clock:RegisterEvent("PLAYER_ENTERING_WORLD")
+clock:SetScript("OnEvent", function(self)
+  self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+  local codex = polestar("Codex")
+  if type(codex) == "table" and not InCombatLockdown() and codex.IsLoaded and not ask(codex.IsLoaded) then timed("loading", ask, codex.Load) end
 end)

@@ -232,7 +232,7 @@ function Glasswright.SetTouch(version, list)
 end
 
 function Glasswright.HasTouch() return LL.touch ~= nil end
-function Glasswright.SetPace(ms) LL.pace = LL.Num(ms) and floor(ms + 0.5) or nil end      -- shown by /glasswright
+function Glasswright.SetPace(pace) LL.pace = type(pace) == "table" and pace or nil end      -- shown by /glasswright
 
 -- Who offers what on one map: Glasswright.SetPlaces(map, { { role, name, title, x, y }, ... }), or nil for nobody.
 function Glasswright.SetPlaces(map, list)

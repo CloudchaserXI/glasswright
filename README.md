@@ -15,15 +15,17 @@ A stained-glass panel for World of Warcraft: Forever, made for the Corsair Xeneo
 
 Optional: `glasswright-touch-addon`, for [Touch buttons](#touch-buttons).
 
-They are all on the [latest release](../../releases/latest). The addon will be on CurseForge too, once it is approved there.
+They are all on [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/), with the steps, and on the [latest release](../../releases/latest). The addon will be on CurseForge too, once it is approved there.
 
 Windows only. The Edge Panel needs iCUE 5.47 or newer.
 
 ## Set it up
 
+The same steps, with pictures and download buttons, are at [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/).
+
 **1. Addon.** Install it from CurseForge. Or unzip `glasswright-addon` into `World of Warcraft\_forever_\Interface\AddOns`, so that you have a `Glasswright` folder there. Restart the game if it was open.
 
-**2. Helper.** Unzip `glasswright-helper` into a folder of your own, such as `Documents\Glasswright`. Avoid Program Files, because the helper keeps its map pictures beside itself. Open `Glasswright helper.exe`. Its icon appears by the clock.
+**2. Helper.** Right-click `glasswright-helper`, choose **Extract All** and pick a folder of your own, such as `Documents\Glasswright`. Avoid Program Files, because the helper keeps its map pictures beside itself. Open `Glasswright helper.exe`. Its diamond appears by the clock, and the first time a window opens that says what is still missing.
 
 Windows will probably say **Windows protected your PC**, because the helper is not signed. Choose **More info**, then **Run anyway**. [Why it is not signed, and how to check it](#is-it-safe).
 
@@ -31,7 +33,7 @@ Windows will probably say **Windows protected your PC**, because the helper is n
 
 **4. Open it.**
 - **Xeneon Edge:** in iCUE, add a page to the Edge, open the widget list, press the round **+** and import `glasswright-edge-panel`. It fills a whole page.
-- **Second monitor:** double-click the helper's icon by the clock. Drag the window across and press the full screen button at its top right.
+- **Second monitor:** double-click the helper's diamond by the clock. Drag the window across and press the full screen button at its top right.
 
 Open each of your profession windows once in game, so that the Crafting page can learn your recipes.
 
@@ -95,11 +97,20 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 ## Is it safe?
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off, and in a download of their own.
-- **The helper** reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game, change its files or connect to the internet. Only your own PC can open the Companion.
+- **The helper** reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game or change its files. Only your own PC can open the Companion.
+- **Once a day it asks GitHub** whether there is a newer version. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. It downloads nothing by itself. To switch it off, right-click the helper's icon and untick **Look for new versions**.
 - **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Glasswright helper.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
 - If Windows **Smart App Control** is on, it may refuse the helper with no way to allow it. Please do not turn it off for this.
 
 You can also build it yourself: run `helper\build.cmd`, which uses the compiler that comes with Windows.
+
+## Update it
+
+The helper and the panel say when a new version is out. Automatic updates are coming soon. Until then:
+
+1. **Addon:** update it where you got it, or unpack the new one over the old folders. Then type `/reload`.
+2. **Helper:** unpack the new one and open it. It closes the old one and keeps your settings and **Start with Windows**. Delete the old folder. If you want to unpack over the old folder, choose **Exit** from the icon first.
+3. **Edge Panel:** import the new file in iCUE.
 
 ## Remove it
 

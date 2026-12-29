@@ -53,6 +53,7 @@ public sealed class Strip
     int pieceId = -1, pieceTotal;
 
     public bool Live(DateTime now) { return frame != null && (now - changedAt).TotalSeconds < 3; }
+    public bool Fighting(DateTime now) { return Live(now) && (frame[2] & 1) != 0; }
 
     // Why a touch may not press a key just now, or null if it may. The add-on says which buttons work, and when it is a bad moment.
     public string Refusal(int button, DateTime now)
@@ -144,9 +145,9 @@ public sealed class Strip
         return sb.Append('"').ToString();
     }
 
-    public string Json(string status, string pictures, bool touch, DateTime now)
+    public string Json(string status, string pictures, bool touch, string newer, DateTime now)
     {
-        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"live\":").Append(Bool(Live(now)));
+        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"newer\":").Append(Quote(newer ?? "")).Append(",\"live\":").Append(Bool(Live(now)));
         if (frame != null)
         {
             var f = frame;
