@@ -1,4 +1,4 @@
-# Builds the three downloads on GitHub's own Windows machine.
+# Builds the four downloads on GitHub's own Windows machine.
 # A change to the code only checks that everything still builds. A tag such as v1.0.0 also puts the downloads on its release.
 # If the tag has no release yet, that release stays a draft until it is published by hand.
 name: Build

@@ -15,7 +15,7 @@ A stained-glass panel for World of Warcraft: Forever, made for the Corsair Xeneo
 
 Optional: `glasswright-touch-addon`, for [Touch buttons](#touch-buttons).
 
-They are all on the [latest release](../../releases/latest). The addon is also on CurseForge.
+They are all on the [latest release](../../releases/latest). The addon will be on CurseForge too, once it is approved there.
 
 Windows only. The Edge Panel needs iCUE 5.47 or newer.
 

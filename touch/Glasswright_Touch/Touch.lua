@@ -3,7 +3,7 @@
 -- Gives eleven key combinations one fixed meaning each. When Touch buttons are switched on in the Glasswright helper,
 -- one touch on the panel presses one of them, once. This add-on presses nothing itself, and nothing here casts, moves,
 -- targets, buys, sells or loots. In a fight every one of the keys does nothing. A key you already use is left alone.
-local VERSION = "1.0.0"
+local VERSION = "1.0.1"
 
 -- The numbers are shared with the helper (Touch.cs) and the panel. F4 is left out on purpose: with Alt or Ctrl it closes things.
 local KEYS = { "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }

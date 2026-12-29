@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.0.0", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
+  var VERSION = "1.0.1", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -256,7 +256,7 @@
       }
       if (cls === "SHAMAN") T.unshift(["line", "Totems", TOTEMS.filter(function (t, i) { return last.totems >> i & 1; }).map(function (t) { return t[1]; }).join(", ").replace("Fire, Earth, Water, Air", "All four") || "None", "art:shaman-earth"]);
       var shape = { DRUID: ["Form", "None"], WARRIOR: ["Stance", "None"], PALADIN: ["Aura", "None"], ROGUE: ["Stealth", "Off"], PRIEST: ["Form", "None"] }[cls], aura = T.filter(function (r) { return r[0] === "aura"; })[0];
-      if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : FORMS[last.form] ? "art:" + cls.toLowerCase() + "-" + FORMS[last.form][1] : ""]);
+      if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : FORMS[last.form] ? "art:" + cls.toLowerCase() + "-" + FORMS[last.form][1].replace("leaves", "leaf") : ""]);
       T = T.filter(function (r) { return say[r[0]] && !(r[0] === "petstate" && r[1] === "here"); });
       if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, "art:tab-bags"]);
       if (T.length < 6 && bag[5]) T.push(["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair"]);
