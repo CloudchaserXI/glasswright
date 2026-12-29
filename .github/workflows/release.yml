@@ -1,6 +1,6 @@
 # Builds the three downloads on GitHub's own Windows machine.
-# A change to the code only checks that everything still builds. A tag such as v1.0.0 also puts the downloads on a draft release,
-# and nothing is public until that draft is published by hand.
+# A change to the code only checks that everything still builds. A tag such as v1.0.0 also puts the downloads on its release.
+# If the tag has no release yet, that release stays a draft until it is published by hand.
 name: Build
 on:
   push:
@@ -49,9 +49,15 @@ jobs:
             helper/Glasswright helper.exe
             out/*.zip
             out/*.icuewidget
-      - name: Draft the release
+      - name: Put the downloads on the release
         if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget --draft --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget
+            gh release edit "$GITHUB_REF_NAME" --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget --draft --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          fi
