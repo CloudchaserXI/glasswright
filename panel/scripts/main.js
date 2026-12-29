@@ -556,7 +556,13 @@
       // Close by and below you, the flag would stand on the line and hide it, so it stands beside the end instead.
       var near = Math.hypot(g[0] - x, g[1] - y) < 150 && g[1] > y, aside = near ? 26 : 0;
       flag = "<g transform=\"translate(" + (g[0] + aside).toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>" + (near ? '<circle cx="' + g[0].toFixed(0) + '" cy="' + g[1].toFixed(0) + '" r="8" fill="#fff6da" stroke="#0b0c0e" stroke-width="4"/>' : ""); }
-    else if (afar && layers.guide) beyond = at(afar.x, afar.y);
+    else if (afar && layers.guide) {
+      beyond = at(afar.x, afar.y);
+      if (beyond[0] > 26 && beyond[1] > 40 && beyond[0] < VIEW_W - 26 && beyond[1] < VIEW_H - 26) {      // next door, and close enough to be on this map: a flag stands there
+        goal = beyond; beyond = null; way(goal, "20 12");
+        flag = "<g transform=\"translate(" + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ")\">" + mark("guide") + "</g>";
+      }
+    }
     if (aim) { var t = at(aim.x, aim.y); way(t, "1 14"); }
     quests.forEach(function (q) { if (q[5] !== "") { var p = at(+q[5], +q[6]); list.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1]]); } });
     // people who would sit on top of each other share one house, which opens their list
@@ -706,7 +712,6 @@
   function bags(b) {
     var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), most = 160, tiles = [], kinds = {};
     glow("bags", feed.slots ? Math.min(1, feed.free / feed.slots * 2.5) : 1);      // the chest dims as the bags fill
-    put("free", "<b>" + feed.free + "</b> free of " + feed.slots);
     var one = picked && items.filter(function (r) { return r[0] === picked; })[0];
     put("picked", one ? esc(one[0]) + (+one[3] ? ", " + money(+one[3]) + (+one[1] > 1 ? " for " + one[1] : "") : "") : "");
     // one square for each slot, full or empty, so the squares add up to the bags
@@ -715,6 +720,9 @@
       kinds[kind] = (kinds[kind] || 0) + stacks.length;
       stacks.forEach(function (n) { tiles.push([r, n]); });
     });
+    // The free and total figures are for the ordinary bags. The add-on lists a reagent bag's things too, so whatever is over is in there.
+    var over = tiles.length - (feed.slots - feed.free);
+    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + " more in your reagent bag</small>" : ""));
     tiles = tiles.slice(0, most);
     var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
     // the largest squares that let everything fit
@@ -900,6 +908,8 @@
       st.fontSize = size * Math.max(.78, fits * .985) + "px";
       if (fits > .79 || e.closest("h2")) return;
       st.whiteSpace = "normal"; st.lineHeight = "1"; st.display = "-webkit-box"; st.webkitLineClamp = 2; st.webkitBoxOrient = "vertical";
+      var roomy = Math.min(size * .92, e.parentNode.clientHeight / 2.15);       // larger again where the row is tall enough for two lines of it
+      if (roomy > size * .78) { st.fontSize = roomy + "px"; if (e.scrollHeight > e.clientHeight + 2) st.fontSize = size * .78 + "px"; }
     });
   }
 
