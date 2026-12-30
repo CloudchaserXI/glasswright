@@ -1,4 +1,4 @@
-// Glasswright helper: turns one row of screen pixels back into the add-on's bytes and text blocks.
+// Cloudchaser Addons: turns one row of screen pixels back into the add-on's bytes and text blocks.
 // Nothing here touches Windows, so it can be tested on its own. The layout is described in the add-on's Core.lua.
 using System;
 using System.Collections.Generic;
@@ -6,7 +6,7 @@ using System.Text;
 
 public sealed class Strip
 {
-    public const string Version = "1.0.3";
+    public const string Version = "1.1.0";
     public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6;
     static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
 
@@ -53,7 +53,36 @@ public sealed class Strip
     int pieceId = -1, pieceTotal;
 
     public bool Live(DateTime now) { return frame != null && (now - changedAt).TotalSeconds < 3; }
-    public bool Fighting(DateTime now) { return Live(now) && (frame[2] & 1) != 0; }
+    public bool Fighting(DateTime now) { return Live(now) && (frame[2] & 1) != 0 || Following(now) && fight; }
+
+    // The guide's facts come over Glasswright's strip, or over one of their own that has nothing else in it (its first byte is 200).
+    int alone = -1;
+    bool fight;
+    DateTime aloneAt = DateTime.MinValue;
+    bool Following(DateTime now) { return (now - aloneAt).TotalSeconds < 3; }
+    public bool GuideLive(DateTime now) { return Following(now) || Live(now) && blocks.ContainsKey('C'); }
+
+    // The line that the Quill & Compass guide reads, or null. Both halves carry the number of the same login, or they do not belong together.
+    public string Guide()
+    {
+        string brief, quests;
+        if (!blocks.TryGetValue('C', out brief) || !blocks.TryGetValue('K', out quests)) return null;
+        var a = brief.Split('\n');
+        var b = quests.Split('\n');
+        if (a.Length != 2 || b.Length != 2 || a[0] != b[0]) return null;
+        var cells = a[1].Split(';');
+        if (cells.Length != 10 || cells[0] != "FFGA1") return null;
+        foreach (var s in new[] { a[1], b[1] }) foreach (char c in s) if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || ";:,.!".IndexOf(c) >= 0)) return null;
+        cells[7] = b[1];
+        string line = string.Join(";", cells), sum = "";
+        for (int n = line.Length; n > 0; n /= 36) sum = "0123456789abcdefghijklmnopqrstuvwxyz"[n % 36] + sum;
+        return line + ";" + sum;
+    }
+    public string GuideJson(bool on, string status, DateTime now)
+    {
+        string line = on ? Guide() : null;
+        return "{\"app\":\"cloudchaser-addons\",\"helper\":" + Quote(Version) + ",\"on\":" + Bool(on) + ",\"status\":" + Quote(on ? status : "") + ",\"live\":" + Bool(on && GuideLive(now)) + ",\"code\":" + (line == null ? "null" : Quote(line)) + "}";
+    }
 
     // Why a touch may not press a key just now, or null if it may. The add-on says which buttons work, and when it is a bad moment.
     public string Refusal(int button, DateTime now)
@@ -74,6 +103,13 @@ public sealed class Strip
     // A frame whose number has stopped changing means the game is frozen or loading, so only a new number counts.
     public void Take(byte[] f, DateTime now)
     {
+        if (f[0] == 200)
+        {
+            if (f[1] == alone) return;
+            alone = f[1]; aloneAt = now; fight = (f[2] & 1) != 0;
+            AddPiece(f);
+            return;
+        }
         if (frame != null && f[1] == frame[1]) return;
         frame = f; changedAt = now;
         AddPiece(f);
@@ -145,9 +181,10 @@ public sealed class Strip
         return sb.Append('"').ToString();
     }
 
-    public string Json(string status, string pictures, bool touch, string newer, DateTime now)
+    public string Json(string status, string pictures, bool touch, string newer, DateTime now, string waiting = null, bool edge = false, bool off = false)
     {
-        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"newer\":").Append(Quote(newer ?? "")).Append(",\"live\":").Append(Bool(Live(now)));
+        var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"newer\":").Append(Quote(newer ?? "")).Append(",\"waiting\":").Append(Quote(waiting ?? "")).Append(",\"edge\":").Append(Bool(edge)).Append(",\"live\":").Append(Bool(Live(now) && !off));
+        if (off) return sb.Append(",\"blocks\":{}}").ToString();
         if (frame != null)
         {
             var f = frame;
@@ -170,7 +207,7 @@ public sealed class Strip
         }
         sb.Append(",\"blocks\":{");
         string comma = "";
-        foreach (var b in blocks) { sb.Append(comma).Append('"').Append(b.Key).Append("\":").Append(Quote(b.Value)); comma = ","; }
+        foreach (var b in blocks) { if (b.Key == 'C' || b.Key == 'K') continue; sb.Append(comma).Append('"').Append(b.Key).Append("\":").Append(Quote(b.Value)); comma = ","; }
         return sb.Append("}}").ToString();
     }
 }

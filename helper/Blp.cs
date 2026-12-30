@@ -1,4 +1,4 @@
-// Glasswright helper: turns one of the game's pictures (BLP2) into plain pixels, 0xAARRGGBB, row by row.
+// Cloudchaser Addons: turns one of the game's pictures (BLP2) into plain pixels, 0xAARRGGBB, row by row.
 using System;
 using System.IO;
 
