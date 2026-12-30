@@ -76,8 +76,9 @@ static class Program
 #if STORE
             Application.EnableVisualStyles();
             if (Store.Another(PlaceOf) || !Home.Ready && !Store.First(Said("/quiet"))) return;
-#endif
+#else
             if (!Home.Here) { Application.EnableVisualStyles(); Setup.Run(Said("/quiet"), Setup.Came(Said("/quill")), PlaceOf, StartupPlace(), StartWithWindows); return; }
+#endif
         }
         // Opened from inside the zip, Windows unpacks this one file and leaves the rest behind.
         if (!Server.HasPanel && System.Text.RegularExpressions.Regex.IsMatch(Application.StartupPath, @"\.zip([\\. ]|$)|\\(7z|Rar\$)[^\\]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
