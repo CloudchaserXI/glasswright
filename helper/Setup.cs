@@ -102,14 +102,16 @@ static class Setup
     // ---------------------------------------------------------------- the window
     public sealed class Question : Form
     {
-        readonly CheckBox addons, update, start;
+        readonly CheckBox addons, update, start, glass, quillToo;
+        public bool Glass { get { return glass != null && glass.Checked; } }
+        public bool Quill { get { return quillToo != null && quillToo.Checked; } }
         string game;
         public string Game { get { return addons.Checked ? game : null; } }
         public new bool Update { get { return update.Checked; } }
         public bool Start { get { return start.Checked; } }
 
         // For the one you came for, or, from the menu, for whatever is switched on (name is null).
-        public Question(string name, string found, bool look, bool updates, bool starts, string go)
+        public Question(string name, string found, bool look, bool updates, bool starts, string go, bool which = false)
         {
             game = found;
             Text = "Cloudchaser Addons " + Strip.Version; Font = new Font("Segoe UI", 10.5f); AutoScaleMode = AutoScaleMode.Dpi; TopMost = true;
@@ -119,20 +121,26 @@ static class Setup
             var top = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 14) };
             var picture = name == null ? null : Parts.Picture(quill ? "quill" : "glasswright");
             if (picture != null) top.Controls.Add(new PictureBox { Image = picture, Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 12, 0) });
-            top.Controls.Add(new Label { Text = name == null ? "Add-ons and updates" : "Set up " + name, UseMnemonic = false, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
+            top.Controls.Add(new Label { Text = which ? "What would you like to use?" : name == null ? "Add-ons and updates" : "Set up " + name, UseMnemonic = false, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
             all.Controls.Add(top);
+            if (which)
+            {
+                glass = Box(Products.Glass, false); quillToo = Box(Products.Quill, false);
+                all.Controls.AddRange(new Control[] { glass, Words("Your character, maps, bags and professions on a second screen while you play."), quillToo, Words("The levelling guide on cloudchaserxi.com follows your character by itself.") });
+            }
             addons = Box(quill ? "Put its add-on in the game" : "Put the add-ons in the game", look);
             var place = Words("");
             var choose = new Button { Text = "Choose the game's folder", AutoSize = true, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(22, 0, 0, 14) };
-            update = Box("Keep " + (name == null ? "everything" : quill ? name : "Glasswright and its add-ons") + " up to date", updates);
+            update = Box("Keep " + (Home.ByStore ? "the add-ons" : name == null ? "everything" : quill ? name : "Glasswright and its add-ons") + " up to date", updates);
             start = Box("Start with Windows", starts);
             var yes = new Button { Text = go, DialogResult = DialogResult.OK, Size = new Size(130, 36) };
             var no = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Size = new Size(130, 36) };
             Action show = delegate
             {
                 place.Text = game ?? "World of Warcraft: Forever was not found. Choose its folder, named _forever_, or untick this.";
-                yes.Enabled = !addons.Checked || game != null;
+                yes.Enabled = (!addons.Checked || game != null) && (!which || Glass || Quill);
             };
+            if (which) { glass.CheckedChanged += delegate { show(); }; quillToo.CheckedChanged += delegate { show(); }; }
             addons.CheckedChanged += delegate { show(); };
             choose.Click += delegate
             {
@@ -146,8 +154,8 @@ static class Setup
             };
             var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
             buttons.Controls.Add(yes); buttons.Controls.Add(no);
-            all.Controls.AddRange(new Control[] { addons, place, choose, update, Words("New versions come from GitHub and go in once the game is closed."),
-                start, Words("It runs as Cloudchaser Addons, the plane by the clock.\nTo remove it all, uninstall it in Windows' Installed apps."), buttons });
+            all.Controls.AddRange(new Control[] { addons, place, choose, update, Words(Home.ByStore ? "They go in once the game is closed. The app itself is updated by the Microsoft Store." : "New versions come from GitHub and go in once the game is closed."),
+                start, Words("It runs as Cloudchaser Addons, the plane by the clock.\n" + (Home.ByStore ? "To remove it all, choose Remove Cloudchaser Addons in its menu." : "To remove it all, uninstall it in Windows' Installed apps.")), buttons });
             Controls.Add(all);
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; AcceptButton = yes; CancelButton = no;
             show();

@@ -4,6 +4,25 @@
 // helper from that release, and from nowhere else, checks it against the checksum published there, and keeps it until the game is
 // closed (see Home.cs). It sends nothing about you, your PC or your character; as with any page you open, GitHub sees your
 // internet address. The tray icon's menu switches all of it off.
+#if STORE
+// This copy fetches nothing: the Microsoft Store brings its new versions. The switch here is for the add-ons in the game, which it carries with it.
+using System;
+using System.IO;
+
+static class Update
+{
+    static readonly string Off = Path.Combine(Home.Folder, "update checks are off.txt");
+    static volatile bool on = !File.Exists(Off);
+    public static bool On { get { return on; } }
+    public static string Newer { get { return null; } }
+    public static string Waiting { get { return null; } }
+    public static string Told { get { return null; } }
+    public static void Read() { on = !File.Exists(Off); }
+    public static void Start() { }
+    public static void Switch() { on = !on; try { Setup.Off(!on); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
+    public static void Open() { Store.Open(Products.On(Products.Glass) ? "https://cloudchaserxi.com/glasswright/" : Products.GuidePage); }
+}
+#else
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -162,3 +181,4 @@ static class Update
         try { Process.Start(Products.On(Products.Glass) ? "https://cloudchaserxi.com/glasswright/" : Products.GuidePage); } catch (System.ComponentModel.Win32Exception) { }
     }
 }
+#endif

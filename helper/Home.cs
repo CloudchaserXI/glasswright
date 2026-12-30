@@ -12,12 +12,23 @@ using System.Threading;
 static class Home
 {
     public const string Exe = "Cloudchaser Addons.exe";
+#if STORE
+    public static readonly string Folder = Store.Folder(), Data = Folder, Program = System.Windows.Forms.Application.ExecutablePath;
+    public static readonly bool ByStore = true;
+#else
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cloudchaser Addons");
-    public static readonly string Program = Path.Combine(Folder, Exe), Shelf = Path.Combine(Folder, "update"), Fresh = Path.Combine(Shelf, "new.exe"), Before = Path.Combine(Shelf, "before.exe");
+    public static readonly string Data = System.Windows.Forms.Application.StartupPath, Program = Path.Combine(Folder, Exe);       // Data: the switches and pictures, beside whichever copy is running
+    public static readonly bool ByStore = false;
+#endif
+    public static readonly string Shelf = Path.Combine(Folder, "update"), Fresh = Path.Combine(Shelf, "new.exe"), Before = Path.Combine(Shelf, "before.exe");
     static readonly string SetUp = Path.Combine(Folder, "set up.txt"), Game = Path.Combine(Folder, "game folder.txt"), Refused = Path.Combine(Folder, "would not start.txt");
     public static readonly string Menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Cloudchaser Addons.lnk");
 
+#if STORE
+    public static bool Here { get { return true; } }
+#else
     public static bool Here { get { return string.Equals(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'), Folder, StringComparison.OrdinalIgnoreCase); } }
+#endif
     public static bool Ready { get { return File.Exists(SetUp) && File.Exists(Program); } }
 
     // Your Downloads folder, wherever you keep it: where a file dialog looks first.
@@ -39,7 +50,7 @@ static class Home
 
     // The game's folder, if you asked for the add-ons to be looked after. Null if you did not.
     public static string GameFolder { get { return Note(Game); } }
-    public static void Chosen(string game) { Directory.CreateDirectory(Folder); Note(Game, game); Note(SetUp, "Cloudchaser Addons was set up here. To take it off this PC, uninstall it in Windows' Installed apps, or right-click the plane by the clock and choose Remove Cloudchaser Addons."); }
+    public static void Chosen(string game) { Directory.CreateDirectory(Folder); Note(Game, game); Note(SetUp, "Cloudchaser Addons was set up here. To take it off this PC, right-click the plane by the clock and choose Remove Cloudchaser Addons."); }
 
     public static string WouldNotStart { get { return Note(Refused); } }
 
@@ -107,7 +118,9 @@ static class Home
     {
         foreach (var file in Directory.GetFiles(Folder)) if (!string.Equals(Path.GetFileName(file), Exe, StringComparison.OrdinalIgnoreCase)) File.Delete(file);
         foreach (var name in new[] { "update", "game pictures", "add-ons before" }) { string at = Path.Combine(Folder, name); if (Directory.Exists(at)) Directory.Delete(at, true); }
+#if !STORE
         if (File.Exists(Menu)) File.Delete(Menu);
         Uninstall.Unlist();
+#endif
     }
 }

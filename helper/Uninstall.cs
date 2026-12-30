@@ -20,6 +20,7 @@ static class Uninstall
     // Its line in Windows' list. Written each time the program starts, so the version and the game's folder in it are the right ones.
     public static void List()
     {
+#if !STORE
         if (!Home.Here || !Home.Ready) return;
         try
         {
@@ -36,6 +37,7 @@ static class Uninstall
             }
         }
         catch (Exception e) { if (!AddOns.Usual(e)) throw; }
+#endif
     }
     public static void Unlist() { try { Registry.CurrentUser.DeleteSubKeyTree(Key, false); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
 
@@ -61,16 +63,26 @@ static class Uninstall
         using (var setup = new Mutex(false, "GlasswrightSetup"))                      // a set-up that is still at work finishes first
         {
             bool mine; try { mine = setup.WaitOne(10000); } catch (AbandonedMutexException) { mine = true; }
-            try { Takeover.Close(placeOf, Home.Program); if (Done(quiet, forget)) Vanish(); }
+            try { Takeover.Close(placeOf, Home.Program); if (Done(quiet, forget)) Last(quiet); }
             finally { if (mine) setup.ReleaseMutex(); }
         }
     }
+
+#if STORE
+    // Windows runs nothing of ours when it takes a Store app off, so the clearing comes first and Windows' own Uninstall after it.
+    static void Last(bool quiet) { if (!quiet) Store.Open("ms-settings:appsfeatures"); }
+#else
+    static void Last(bool quiet) { Vanish(); }
+#endif
 
     // True if there is nothing in the way, and the person says yes.
     static bool Agreed(bool quiet)
     {
         if (AddOns.Playing()) { if (!quiet) Say("Close World of Warcraft first, then choose this again.", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
-        return quiet || Say("Take Cloudchaser Addons off this PC?\n\nThis removes the program, its settings" + (Home.GameFolder == null ? "" : ", its add-ons in the game") + " and its Start with Windows entry."
+        return quiet || Say("Take Cloudchaser Addons off this PC?\n\nThis removes " + (Home.ByStore ? "" : "the program, ") + "its settings" + (Home.GameFolder == null ? "" : ", its add-ons in the game") + " and its Start with Windows entry."
+#if STORE
+            + "\n\nThen Windows' Installed apps opens: choose Uninstall there beside Cloudchaser Addons."
+#endif
             + (Products.On(Products.Glass) ? "\n\nOne thing is left to you: if you added the panel to a Xeneon Edge, remove it in iCUE." : "") + (Products.On(Products.Quill) ? "\n\nThe guide keeps your ticks: they are saved in your browser." : ""),
             MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
     }
@@ -88,7 +100,9 @@ static class Uninstall
                     if (Path.GetFileName(panel).StartsWith("glasswright-edge-panel-") && panel.EndsWith(".icuewidget") && File.Exists(panel)) File.Delete(panel);
             }
             forget();
+#if !STORE
             using (var k = Registry.CurrentUser.OpenSubKey(Allowed, true)) if (k != null) k.DeleteValue(Name, false);       // Windows' note of whether you had switched that entry off
+#endif
             Home.Clear();
             break;
         }
@@ -99,7 +113,7 @@ static class Uninstall
             if (!quiet) Say("Some of it is still here:\n" + e.Message + "\n\nTry once more from Windows' Installed apps.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
-        if (!quiet) Say("Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!quiet) Say(Home.ByStore ? "All of it is cleared. The last step is Uninstall, in the window that opens next." : "Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return true;
     }
 

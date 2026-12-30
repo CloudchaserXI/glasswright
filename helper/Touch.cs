@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 static class Touch
 {
-    static readonly string Note = Path.Combine(Application.StartupPath, "touch buttons are on.txt");
+    static readonly string Note = Path.Combine(Home.Data, "touch buttons are on.txt");
     static readonly object One = new object();
     static DateTime last = DateTime.MinValue;
     static volatile bool on = File.Exists(Note);

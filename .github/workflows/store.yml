@@ -1,0 +1,43 @@
+# Builds the Microsoft Store's package and tries it on GitHub's own Windows machine. It publishes nothing.
+name: Store package
+on:
+  push:
+    branches: ["claude/project-thread-imxq51"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gather what goes inside
+        shell: bash
+        run: python tools/pack.py "$(python -c "import json; print(json.load(open('panel/manifest.json', encoding='utf-8'))['version'])")" parts
+      - name: The website's copy still builds
+        shell: cmd
+        run: |
+          call helper\build.cmd < nul
+          if not exist "helper\Cloudchaser Addons.exe" exit /b 1
+          exit /b 0
+      - name: Build the package
+        shell: pwsh
+        run: store/build.ps1 out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-package
+          path: out/
+          retention-days: 7
+      - name: Try it
+        shell: pwsh
+        run: store/test.ps1 out
+      - name: Microsoft's own check
+        if: always()
+        shell: pwsh
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (!(Test-Path $kit)) { Write-Host "not on this machine"; exit 0 }
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath (Get-ChildItem out/*.msix).FullName -reportoutputpath "$PWD\wack.xml"
+          if (Test-Path wack.xml) { [xml]$r = Get-Content wack.xml; $r.REPORT.OVERALL_RESULT; $r.SelectNodes("//TEST") | ForEach-Object { "$($_.RESULT.InnerText)  $($_.NAME)"; $_.MESSAGES.MESSAGE | ForEach-Object { "      $($_.TEXT)" } } }
+          exit 0
