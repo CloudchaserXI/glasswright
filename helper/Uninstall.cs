@@ -15,7 +15,10 @@ static class Uninstall
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cloudchaser Addons", Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Allowed = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Name = "Cloudchaser Addons";
     static readonly string[] Kept = { AddOns.Main, AddOns.Live };                    // the add-ons for which the game keeps a file of settings
-    static readonly string PanelNote = Path.Combine(Home.Folder, "panel file.txt"), Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+    static readonly string PanelNote = Path.Combine(Home.Folder, "panel file.txt");
+#if !STORE
+    static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+#endif
 
     // Its line in Windows' list. Written each time the program starts, so the version and the game's folder in it are the right ones.
     public static void List()
@@ -41,6 +44,7 @@ static class Uninstall
     }
     public static void Unlist() { try { Registry.CurrentUser.DeleteSubKeyTree(Key, false); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
 
+#if !STORE
     // Opens the uninstaller. Only if the program is gone does Windows' own command line clear what was left behind, so that nobody is stuck with it.
     static string Words(string game)
     {
@@ -55,7 +59,7 @@ static class Uninstall
         }
         return s.Append("reg delete \"HKCU\\" + Key + "\" /f)").ToString();
     }
-
+#endif
     // From Windows' list: another copy of this program may still be running.
     public static void Asked(bool quiet, Func<int, string> placeOf, Action forget)
     {
@@ -130,6 +134,7 @@ static class Uninstall
     // The panel file, if it was not in Downloads already: that one is taken away again as well.
     public static void Panel(string at, bool ours) { if (ours && Home.Here) try { File.AppendAllText(PanelNote, at + "\r\n"); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
 
+#if !STORE
     // A program cannot delete itself while it runs, so Windows' own command line takes this one file and its empty folder a moment later.
     static void Vanish()
     {
@@ -138,7 +143,7 @@ static class Uninstall
         last.EnvironmentVariables["GONE"] = Home.Folder;
         using (Process.Start(last)) { }
     }
-
+#endif
     static DialogResult Say(string words, MessageBoxButtons buttons, MessageBoxIcon icon)
     {
         using (var above = new Form { TopMost = true, ShowInTaskbar = false }) return MessageBox.Show(above, words, Name, buttons, icon);

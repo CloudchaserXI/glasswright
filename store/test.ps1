@@ -21,7 +21,7 @@ if ((Test-Path $wow) -or (Test-Path $web)) { throw "the game or the helper is on
 # A signature of our own, only so that this Windows takes the package. The Store puts its own on.
 $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
 $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
-Export-Certificate $cert "$env:TEMP\t.cer" | Out-Null; Import-Certificate "$env:TEMP\t.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $cert -FilePath "$env:TEMP\t.cer" | Out-Null; Import-Certificate -FilePath "$env:TEMP\t.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $msix = "$env:TEMP\test.msix"; Copy-Item (Join-Path $out "Cloudchaser-Addons-$version.msix") $msix -Force; & $kit sign /fd SHA256 /sha1 $cert.Thumbprint $msix; if ($LASTEXITCODE) { throw "sign" }
 $ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
 function Install { & $ps -NoProfile -Command "Add-AppxPackage '$msix'"; $script:pkg = & $ps -NoProfile -Command "Get-AppxPackage '$($id.name)' | ForEach-Object { `$_.PackageFamilyName + '|' + `$_.InstallLocation }"; $script:pfn, $script:place = "$pkg".Trim().Split("|") }

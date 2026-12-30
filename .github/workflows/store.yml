@@ -29,10 +29,20 @@ jobs:
           path: out/
           retention-days: 7
       - name: Try it
+        timeout-minutes: 5
         shell: pwsh
         run: store/test.ps1 out
+  check:
+    needs: []
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the package
+        shell: pwsh
+        run: |
+          python tools/pack.py (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version parts
+          store/build.ps1 out
       - name: Microsoft's own check
-        if: always()
         shell: pwsh
         run: |
           $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
