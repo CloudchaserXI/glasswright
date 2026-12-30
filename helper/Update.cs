@@ -1,33 +1,37 @@
-// Glasswright helper: is there a newer version? The one thing it asks the internet.
+// Cloudchaser Addons: is there a newer version, and fetching it. The one thing it uses the internet for.
 //
-// Once after it starts and once a day it asks GitHub which release of Glasswright is the latest. It sends nothing about you, your
-// PC or your character; as with any page you open, GitHub sees your internet address. It downloads and installs nothing: if there
-// is a newer version it says so, and a click opens the download page. The tray icon's menu switches it off.
+// Once after it starts and once a day it asks GitHub which release is the latest. If there is a newer one it downloads the
+// helper from that release, and from nowhere else, checks it against the checksum published there, and keeps it until the game is
+// closed (see Home.cs). It sends nothing about you, your PC or your character; as with any page you open, GitHub sees your
+// internet address. The tray icon's menu switches all of it off.
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 
 static class Update
 {
-    const string Downloads = "https://cloudchaserxi.com/glasswright/";
     public const string Page = "https://github.com/CloudchaserXI/glasswright/releases/latest";
+    const string Files = "https://github.com/CloudchaserXI/glasswright/releases/download/v";
     static readonly Regex Release = new Regex(@"^https://github\.com/CloudchaserXI/glasswright/releases/tag/v(\d{1,4}\.\d{1,4}\.\d{1,4})$", RegexOptions.IgnoreCase);
     static readonly string Folder = AppDomain.CurrentDomain.BaseDirectory, Off = Path.Combine(Folder, "update checks are off.txt");
     static volatile bool on = !File.Exists(Off);
-    static volatile string newer;
+    static volatile string newer, waiting;
     static readonly AutoResetEvent Now = new AutoResetEvent(false);
 
     public static bool On { get { return on; } }
     public static void Read() { on = !File.Exists(Off); }
     public static string Newer { get { return on ? newer : null; } }       // the version that is out, or null
+    public static string Waiting { get { return on ? waiting : null; } }   // the same, once it is here and only waits for the game to close
 
     public static void Switch()
     {
         on = !on;
-        try { if (on) File.Delete(Off); else File.WriteAllText(Off, "The helper does not look for new versions. Switch it back on from the helper's icon, or delete this file while the helper is closed."); }
+        try { if (on) File.Delete(Off); else File.WriteAllText(Off, "The helper does not look for new versions, so it does not update itself. Switch it back on from the helper's icon, or delete this file while the helper is closed."); }
         catch (Exception e) { if (!(e is IOException || e is UnauthorizedAccessException)) throw; }        // it holds until the helper closes
         if (on) Now.Set();
     }
@@ -40,12 +44,76 @@ static class Update
             while (true)
             {
                 bool heard = false;
-                if (on) heard = Look(Page);
+                if (on) heard = Look(Page) && Bring();
                 Now.WaitOne(heard || !on ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
             }
         });
         t.IsBackground = true;
         t.Start();
+    }
+
+    // The newer version worth telling about: not one that is still on its way here.
+    public static string Told { get { string v = Newer; return v == null || Waiting != null || !Home.Here || !Fetching || v == Home.WouldNotStart ? v : null; } }
+
+    // Until it has gone wrong for six hours there is nothing to bother you with.
+    static volatile bool failed;
+    static readonly DateTime since = DateTime.UtcNow;
+    public static bool Fetching { get { return Parts.Here && !failed; } }
+
+    // Fetches the newer version if there is one. False means: try again in an hour, for the files of a new release take a few minutes to appear.
+    static bool Bring()
+    {
+        string version = newer;
+        failed = false;
+        if (version == null || version == waiting || !Home.Here || !Parts.Here || version == Home.WouldNotStart) return true;
+        try
+        {
+            waiting = null;
+            Directory.CreateDirectory(Home.Shelf);
+            Fetch(version, Files, Home.Fresh);
+            waiting = version;
+            return true;
+        }
+        catch (Exception e) { if (!(e is WebException || e is InvalidDataException || AddOns.Usual(e))) throw; failed = DateTime.UtcNow - since > TimeSpan.FromHours(6); return false; }
+    }
+
+    // Downloads the helper of that version and leaves it at "to", or throws and leaves nothing.
+    public static void Fetch(string version, string files, string to)
+    {
+        string name = "glasswright-helper-" + version + ".zip", from = files + version + "/";
+        var sum = Regex.Match(System.Text.Encoding.UTF8.GetString(Get(from + "checksums.txt", 1 << 16)), @"(?m)^([0-9a-f]{64})  " + Regex.Escape(name) + @"\r?$");
+        if (!sum.Success) throw new InvalidDataException("no checksum");
+        var zip = Get(from + name, 100 << 20);
+        using (var sha = SHA256.Create())
+            if (BitConverter.ToString(sha.ComputeHash(zip)).Replace("-", "").ToLowerInvariant() != sum.Groups[1].Value) throw new InvalidDataException("not the published file");
+        if (File.Exists(to)) File.Delete(to);
+        using (var z = new ZipArchive(new MemoryStream(zip)))
+        {
+            ZipArchiveEntry program = null;                                // named after what it sets up, and the only program in there
+            foreach (var e in z.Entries) if (e.FullName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { if (program != null) throw new InvalidDataException("two programs in it"); program = e; }
+            if (program == null) throw new InvalidDataException("no helper in it");
+            using (var s = program.Open()) using (var f = File.Create(to)) s.CopyTo(f);
+        }
+        Version said;
+        if (Takeover.Ours(to, out said) && said.ToString(3) == version) return;
+        File.Delete(to);
+        throw new InvalidDataException("not that version");
+    }
+
+    static byte[] Get(string address, int most)
+    {
+        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+        var ask = (HttpWebRequest)WebRequest.Create(address);
+        ask.UserAgent = "CloudchaserAddons"; ask.Timeout = 30000; ask.ReadWriteTimeout = 60000;
+        using (var answer = (HttpWebResponse)ask.GetResponse())
+        using (var s = answer.GetResponseStream())
+        using (var m = new MemoryStream())
+        {
+            if (answer.ResponseUri.Scheme != ask.RequestUri.Scheme) throw new InvalidDataException("sent somewhere unsafe");       // GitHub keeps the files on another address of its own, but always https
+            var part = new byte[65536];
+            for (int n; (n = s.Read(part, 0, part.Length)) > 0;) { m.Write(part, 0, n); if (m.Length > most) throw new InvalidDataException("too big"); }
+            return m.ToArray();
+        }
     }
 
     // GitHub answers that page by pointing at the latest release, so its address is all there is to read.
@@ -55,12 +123,13 @@ static class Update
         {
             ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;                                // TLS 1.2, which this compiler has no name for
             var ask = (HttpWebRequest)WebRequest.Create(page);
-            ask.Method = "HEAD"; ask.AllowAutoRedirect = false; ask.UserAgent = "Glasswright"; ask.Timeout = 15000;
+            ask.Method = "HEAD"; ask.AllowAutoRedirect = false; ask.UserAgent = "CloudchaserAddons"; ask.Timeout = 15000;
             using (var answer = (HttpWebResponse)ask.GetResponse())
             {
                 string found = Read(answer.Headers["Location"], Mine());
                 if (found == null) return false;
                 newer = found == "" ? null : found;
+                if (newer != waiting) waiting = null;
                 return true;
             }
         }
@@ -90,6 +159,6 @@ static class Update
     // Always our own page, never an address that came from anywhere else.
     public static void Open()
     {
-        try { Process.Start(Downloads); } catch (System.ComponentModel.Win32Exception) { }
+        try { Process.Start(Products.On(Products.Glass) ? "https://cloudchaserxi.com/glasswright/" : Products.GuidePage); } catch (System.ComponentModel.Win32Exception) { }
     }
 }

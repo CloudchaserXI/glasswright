@@ -2,7 +2,7 @@
 ## Title: Glasswright
 ## Notes: Shows your character, map, quests, bags, crafting and session on a Corsair Xeneon Edge or any second screen. Display only.
 ## Author: CloudchaserXI
-## Version: 1.0.3
+## Version: 1.1.0
 ## SavedVariables: GlasswrightDB
 
 Core.lua

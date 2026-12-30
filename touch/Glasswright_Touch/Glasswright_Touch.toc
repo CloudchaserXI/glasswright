@@ -2,7 +2,7 @@
 ## Title: Glasswright: Touch buttons
 ## Notes: Optional. Lets buttons on the Glasswright panel open your bags, tidy them and point Polestar. Off until you switch it on in the helper. Use at your own risk.
 ## Author: CloudchaserXI
-## Version: 1.0.3
+## Version: 1.1.0
 ## Dependencies: Glasswright
 ## OptionalDeps: Glasswright_Polestar, Polestar
 

@@ -248,15 +248,22 @@ window.Glass = (function () {
   }
 
   /* The wall behind everything: the painted glass, in the class's colours and brightest where the light comes from. */
-  function wall(canvas, w, h, cls, picture, lamp, painting, side, above) {
+  function wall(canvas, w, h, cls, picture, lamp, painting, side, above, plain) {
     var g = sheet(canvas, w, h), p = palette(cls), f, pw = w - 2 * side, ph = h - 2 * above;
     // The picture keeps its shape. Room left over around it is filled with its own edges, turned over, so no join shows.
-    [-1, 0, 1].forEach(function (i) {
-      [-1, 0, 1].forEach(function (j) {
-        if (i && !side || j && !above) return;
-        g.save(); g.translate(side + (i ? i > 0 ? 2 * pw : 0 : 0), above + (j ? j > 0 ? 2 * ph : 0 : 0)); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(picture, 0, 0, pw, ph); g.restore();
+    function spread(g, picture) {
+      for (var i = -Math.ceil(side / pw); i <= Math.ceil(side / pw); i++) for (var j = -Math.ceil(above / ph); j <= Math.ceil(above / ph); j++) {
+        g.save(); g.translate(side + (i % 2 ? i + 1 : i) * pw, above + (j % 2 ? j + 1 : j) * ph); g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); g.drawImage(picture, 0, 0, pw, ph); g.restore();
+      }
+    }
+    if (painting && plain && (side > 200 || above > 200)) {      // a painting goes over into the plain glass, for a chest standing on its head would look odd
+      var over = document.createElement("canvas"), o; over.width = w; over.height = h; o = over.getContext("2d"); spread(o, picture); o.globalCompositeOperation = "destination-in";
+      [[w, side, 1, 0], [h, above, 0, 1]].forEach(function (e) {
+        if (e[1] <= 200) return;
+        var m = o.createLinearGradient(0, 0, e[2] * w, e[3] * h); [[e[1] - 120, 0], [e[1] + 60, 1], [e[0] - e[1] - 60, 1], [e[0] - e[1] + 120, 0]].forEach(function (s) { m.addColorStop(s[0] / e[0], "rgba(0,0,0," + s[1] + ")"); }); o.fillStyle = m; o.fillRect(0, 0, w, h);
       });
-    });
+      spread(g, plain); g.fillStyle = "rgba(6,8,14,.45)"; g.fillRect(0, 0, w, h); g.drawImage(over, 0, 0);
+    } else spread(g, picture);
     g.globalCompositeOperation = "color"; g.fillStyle = mix(p.mid, p.deep, .3);
     if (painting) {                          // a painting brings its own light: the class only touches the quiet glass on its left
       f = g.createLinearGradient(w * .4, 0, w * .66, 0); f.addColorStop(0, g.fillStyle); f.addColorStop(1, g.fillStyle + "00"); g.fillStyle = f;

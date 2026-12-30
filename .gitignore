@@ -1,4 +1,5 @@
 *.exe
 out/
+helper/parts/
 game pictures/
 __pycache__/

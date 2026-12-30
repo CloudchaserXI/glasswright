@@ -1,4 +1,4 @@
-// Glasswright helper: hands the latest reading to the panel, and the panel itself to a second screen, on this PC only.
+// Cloudchaser Addons: hands the latest reading to the panel, and the panel itself to a second screen, on this PC only.
 using System;
 using System.IO;
 using System.Net;
@@ -10,11 +10,12 @@ using System.Threading;
 public static class Server
 {
     public const int Port = 47841;
+    const string GuideHome = "https://cloudchaserxi.com";
 
     static TcpListener listener;
     public static void Stop() { if (listener != null) try { listener.Stop(); } catch (SocketException) { } }
 
-    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update)
+    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
     {
         listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
         listener.Start();
@@ -25,7 +26,7 @@ public static class Server
                 TcpClient client;
                 try { client = listener.AcceptTcpClient(); } catch (SocketException) { Thread.Sleep(200); continue; }     // a caller that hung up
                 catch (InvalidOperationException) { return; }                // stopped
-                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art, press, update); } catch { } });
+                ThreadPool.QueueUserWorkItem(_ => { try { using (client) Answer(client, json, art, press, update, edge, guide); } catch { } });
             }
         });
         t.IsBackground = true;
@@ -33,8 +34,10 @@ public static class Server
     }
 
     // Websites open in a browser on this PC are turned away. A panel in iCUE has no web address of its own.
-    static bool Welcome(string origin)
+    // One page may ask for one thing: the Quill & Compass guide, for the line that fills it in ("/quill").
+    static bool Welcome(string origin, string path)
     {
+        if (path == "/quill" && origin == GuideHome) return true;
         Uri u;
         if (origin == null || !Uri.TryCreate(origin, UriKind.Absolute, out u)) return true;
         return !u.Scheme.StartsWith("http") || Local(u.Host);
@@ -43,28 +46,31 @@ public static class Server
 
     // The second-screen edition: the files in the "panel" folder beside this program, and nothing outside it.
     static readonly string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "panel");
-    static readonly Regex Name = new Regex(@"^(/[a-z0-9_-]+)*/[a-z0-9_-]+\.(html|css|js|jpg|png|webp|woff2)$", RegexOptions.IgnoreCase);
-    public static bool HasPanel { get { return File.Exists(Path.Combine(Folder, "index.html")); } }
+    static readonly Regex Name = new Regex(@"^(/[a-z0-9_-]+)*/[a-z0-9_-]+\.(html|css|js|jpg|png|svg|webp|woff2)$", RegexOptions.IgnoreCase);
+    public static Func<string, byte[]> Inside;                      // where the same files come from when they travel inside the program
+    public static bool HasPanel { get { return Inside != null || File.Exists(Path.Combine(Folder, "index.html")); } }
     static byte[] Page(string path, out string type)
     {
         type = null;
         if (path == "/") path = "/index.html";
         if (!Name.IsMatch(path)) return null;                         // so no "..", drive or odd character gets this far
         string file = Path.Combine(Folder, path.Substring(1).Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(file)) return null;
+        byte[] page = Inside != null ? Inside(path.Substring(1)) : File.Exists(file) ? File.ReadAllBytes(file) : null;
+        if (page == null) return null;
         switch (Path.GetExtension(file).ToLowerInvariant())
         {
             case ".html": type = "text/html; charset=utf-8"; break;
             case ".css": type = "text/css; charset=utf-8"; break;
             case ".js": type = "text/javascript; charset=utf-8"; break;
+            case ".svg": type = "image/svg+xml"; break;
             case ".jpg": type = "image/jpeg"; break;
             case ".woff2": type = "font/woff2"; break;
             default: type = "image/" + Path.GetExtension(file).Substring(1).ToLowerInvariant(); break;
         }
-        return File.ReadAllBytes(file);
+        return page;
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update)
+    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
     {
         client.ReceiveTimeout = client.SendTimeout = 3000;
         var stream = client.GetStream();
@@ -89,7 +95,7 @@ public static class Server
         }
         string status = "404 Not Found", kind = "application/json; charset=utf-8", keep = "no-store";
         var body = new byte[0];
-        bool allowed = Welcome(origin) && Local(host);
+        bool allowed = Welcome(origin, request.Length > 1 ? request[1] : "") && Local(host);
         if (!allowed) status = "403 Forbidden";
         else if (request[0] == "OPTIONS") status = "204 No Content";
         else if (request[0] == "GET" && request.Length > 1)
@@ -100,6 +106,7 @@ public static class Server
             byte[] page = Page(path, out type);
             if (page != null) { status = "200 OK"; body = page; kind = type; keep = "no-cache"; }
             else if (path == "/glasswright") { status = "200 OK"; body = Encoding.UTF8.GetBytes(json()); }
+            else if (path == "/quill" && guide != null) { status = "200 OK"; body = Encoding.UTF8.GetBytes(guide()); }
             else if (path.StartsWith("/glasswright/art/") && int.TryParse(path.Substring("/glasswright/art/".Length), out file))
             {
                 var picture = art(file);
@@ -112,6 +119,7 @@ public static class Server
             if (int.TryParse(request[1].Substring("/glasswright/press/".Length), out button)) { status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"" + press(button) + "\"}"); }
         }
         else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/update") { update(); status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"ok\"}"); }
+        else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/edge" && edge != null) { edge(); status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"ok\"}"); }
         var head = "HTTP/1.1 " + status + "\r\nContent-Type: " + kind + "\r\nContent-Length: " + body.Length
             + "\r\nCache-Control: " + keep + "\r\nConnection: close\r\n";
         if (allowed) head += "Access-Control-Allow-Origin: " + (origin ?? "*") + "\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Headers: X-Glasswright\r\nVary: Origin\r\n";
