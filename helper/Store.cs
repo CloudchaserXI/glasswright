@@ -73,6 +73,20 @@ static class Store
         return true;
     }
 
+    // Asks Windows to take this app off, which closes it. If that does not work, Windows' own list is opened instead.
+    public static void Leave(bool quiet)
+    {
+        try
+        {
+            var work = new Windows.Management.Deployment.PackageManager().RemovePackageAsync(Package.Current.Id.FullName);
+            for (int i = 0; work.Status == AsyncStatus.Started && i < 300; i++) Thread.Sleep(100);
+        }
+        catch (Exception) { }
+        if (quiet) return;
+        MessageBox.Show("Windows did not take the program off. Its list of installed apps opens next: choose Uninstall beside Cloudchaser Addons.", "Cloudchaser Addons", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        Open("ms-settings:appsfeatures");
+    }
+
     // ---------------------------------------------------------------- the first time. True if it is set up now.
     public static bool First(bool quiet)
     {

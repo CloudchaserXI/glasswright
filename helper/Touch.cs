@@ -14,9 +14,14 @@ static class Touch
     static readonly string Note = Path.Combine(Home.Data, "touch buttons are on.txt");
     static readonly object One = new object();
     static DateTime last = DateTime.MinValue;
-    static volatile bool on = File.Exists(Note);
+#if STORE
+    public static readonly bool Offered = false;                       // the Store's copy comes without them: nothing in it can press a key
+#else
+    public static readonly bool Offered = true;
+#endif
+    static volatile bool on = Offered && File.Exists(Note);
     public static bool On { get { return on; } }
-    public static void Read() { on = File.Exists(Note); }            // again, once an older helper has handed on its switches
+    public static void Read() { on = Offered && File.Exists(Note); }            // again, once an older helper has handed on its switches
 
     // ---------------------------------------------------------------- the switch, and the warning that comes with it
     public const string Heading = "Touch buttons: use at your own risk";
@@ -74,6 +79,7 @@ static class Touch
     // "refusal" is asked last thing before the key goes down, so a fight that starts meanwhile still stops it.
     public static string Press(int n, IntPtr game, Func<string> refusal)
     {
+        if (!Offered) return "Not in this copy";
         if (n < 1 || n > Keys.Length) return "No such button";
         lock (One)
         {

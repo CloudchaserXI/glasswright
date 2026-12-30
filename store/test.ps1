@@ -7,7 +7,7 @@ $i = $text.IndexOf("Add-Type -Namespace Glass"); $j = $text.IndexOf('"@', $i) + 
 $i = $text.IndexOf("function Picture("); $j = $text.IndexOf("`n# Someone new", $i); Invoke-Expression $text.Substring($i, $j - $i)
 $version = (Get-Content (Join-Path $PSScriptRoot "..\panel\manifest.json") -Raw | ConvertFrom-Json).version; $id = Get-Content (Join-Path $PSScriptRoot "identity.json") -Raw | ConvertFrom-Json
 $name = "CloudchaserAddons"; $wow = "C:\World of Warcraft"; $game = "$wow\_forever_"; $addons = "$game\Interface\AddOns"; $wtf = "$game\WTF\Account\1#1\SavedVariables"; $web = "$env:LOCALAPPDATA\Cloudchaser Addons"
-$all = "Glasswright", "Glasswright_Polestar", "Glasswright_Touch", "QuillCompass_Live"
+$all = "Glasswright", "Glasswright_Polestar", "QuillCompass_Live"
 function Ask { try { Invoke-RestMethod "http://127.0.0.1:47841/glasswright" -TimeoutSec 3 } catch { $null } }
 function Quill { try { Invoke-RestMethod "http://127.0.0.1:47841/quill" -TimeoutSec 3 } catch { $null } }
 function Mine { @(Get-Process $name -ErrorAction SilentlyContinue) }
@@ -28,7 +28,7 @@ function Install { & $ps -NoProfile -Command "Add-AppxPackage '$msix'"; $script:
 function Uninstall { & $ps -NoProfile -Command "Get-AppxPackage '$($id.name)' | Remove-AppxPackage" }
 function Open { Start-Process explorer.exe "shell:AppsFolder\$pfn!App" }
 New-Item $addons, $wtf, "$addons\Someone Else" -ItemType Directory -Force | Out-Null; foreach ($f in "Glasswright.lua", "QuillCompass_Live.lua", "Other.lua") { Set-Content "$wtf\$f" "x" }
-Install; Is "it installs" ([bool]$pfn); $data = "$env:LOCALAPPDATA\Packages\$pfn\LocalState"
+Install; Is "it installs, under the name the Store gave it" ($pfn -eq "CloudchaserXI.CloudchaserAddons_kk18ams8k92xm"); $data = "$env:LOCALAPPDATA\Packages\$pfn\LocalState"
 
 # The first time.
 Open; Until "opened from Start, the set-up window finds the game" { (Words).Contains($game) }; Start-Sleep 1; Picture (Mine)[0].Id "store-setup"
@@ -36,6 +36,7 @@ Is "nothing is chosen and nothing is written yet" (!(In "Glasswright") -and !(Te
 [Glass.Tray]::Click((Mine)[0].Id, "Set up") | Out-Null; Start-Sleep 1; Is "with nothing chosen, Set up does nothing" (!(Test-Path "$data\set up.txt"))
 Press "Glasswright"; Press "Quill & Compass"; Press "Start with Windows"; Start-Sleep 1; Picture (Mine)[0].Id "store-setup-chosen"; Press "Set up"
 Until "it runs" { (Ask).helper -eq $version }; Is "from the package" ((Mine)[0].Path -like "$place\*"); Until "both are on, with their add-ons in the game" { (Quill).on -eq $true -and !($all | Where-Object { !(In $_) }) }
+Is "no key can be pressed: the Touch add-on is not there, and a touch is refused" (!(Test-Path "$addons\Glasswright_Touch") -and (Invoke-RestMethod "http://127.0.0.1:47841/glasswright/press/1" -Method Post -Headers @{ "X-Glasswright" = "1" }).said -eq "Not in this copy")
 Until "its icon is by the clock" { (Mine).Count -eq 1 -and [Glass.Tray]::Icon((Mine)[0].Id) }; Until "a window opens" { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match "--app=http://127.0.0.1:47841" }).Count -gt 0 }
 Is "its page is served" ((Invoke-WebRequest "http://127.0.0.1:47841/" -UseBasicParsing).Content -match "Glasswright")
 Is "its files are where Windows removes them with the app" ((Test-Path "$data\set up.txt") -and !(Test-Path $web))
@@ -48,10 +49,9 @@ Mine | Stop-Process -Force; Start-Sleep 2; Open; Until "an old add-on is brought
 
 # Taken off by its own menu, then by Windows.
 $t = (Mine)[0].Id; & $ps -NoProfile -Command "Invoke-CommandInDesktopPackage -PackageFamilyName '$pfn' -AppId App -Command '$place\$name.exe' -Args '/uninstall'"
-Until "Remove asks first" { (Words) -match "off this PC" }; Picture ((Mine) | Where-Object Id -ne $t)[0].Id "store-remove"; Is "and nothing has gone yet" (In "Glasswright"); Press "OK"; Until "it says what is left to do" { (Words) -match "The last step" }; Press "OK"
+Until "Remove asks first" { (Words) -match "off this PC" }; Picture ((Mine) | Where-Object Id -ne $t)[0].Id "store-remove"; Is "and nothing has gone yet" (In "Glasswright"); Press "OK"; Until "it says what is left to do" { (Words) -match "the program goes too" }; Press "OK"
 Until "nothing of ours is left in the game" { !($all | Where-Object { Test-Path "$addons\$_" }) -and !(Test-Path "$wtf\Glasswright.lua") -and !(Test-Path "$wtf\QuillCompass_Live.lua") }
-Is "what is not ours is untouched" ((Test-Path "$addons\Someone Else") -and (Test-Path "$wtf\Other.lua")); Until "it is closed" { (Mine).Count -eq 0 }; Is "and will not start with Windows" ((& $state) -ne 2)
-Uninstall; Start-Sleep 2; Is "Windows takes the rest" (!(Test-Path "$env:LOCALAPPDATA\Packages\$pfn") -and !(Test-Path $place))
+Is "what is not ours is untouched" ((Test-Path "$addons\Someone Else") -and (Test-Path "$wtf\Other.lua")); Until "it is closed" { (Mine).Count -eq 0 }; Until "and Windows has taken the program and all its files, with no second step" { !(Test-Path "$env:LOCALAPPDATA\Packages\$pfn") -and !(Test-Path $place) -and !(& $state) }
 
 # Taken off by Windows alone: what stays.
 Install; Open; Until "set up again" { (Words).Contains($game) }; Press "Glasswright"; Start-Sleep 1; Press "Set up"; Until "it runs" { (Ask).helper -eq $version }; Is "the guide's add-on is not put there unasked" (!(In "QuillCompass_Live")); Start-Sleep 3; Uninstall; Start-Sleep 3

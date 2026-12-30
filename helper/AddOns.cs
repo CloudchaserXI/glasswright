@@ -17,7 +17,7 @@ static class AddOns
     // carry the guide's facts as well, which only matters to those who use both.
     public const string Changed = "1.0.3", ChangedForQuill = "1.1.0";
     public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live";
-    static readonly string[] Glass = { Main, "Glasswright_Polestar", Touch }, Quill = { Live };
+    static readonly string[] Glass = global::Touch.Offered ? new[] { Main, "Glasswright_Polestar", Touch } : new[] { Main, "Glasswright_Polestar" }, Quill = { Live };
     public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live };
     static string[] Of(string product) { return product == Products.Quill ? Quill : Glass; }
     static List<string> Ours

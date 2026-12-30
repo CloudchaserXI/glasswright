@@ -73,8 +73,8 @@ static class Uninstall
     }
 
 #if STORE
-    // Windows runs nothing of ours when it takes a Store app off, so the clearing comes first and Windows' own Uninstall after it.
-    static void Last(bool quiet) { if (!quiet) Store.Open("ms-settings:appsfeatures"); }
+    // Windows runs nothing of ours when it takes a Store app off, so the clearing comes first, and then it is asked to take the program too.
+    static void Last(bool quiet) { Store.Leave(quiet); }
 #else
     static void Last(bool quiet) { Vanish(); }
 #endif
@@ -83,10 +83,7 @@ static class Uninstall
     static bool Agreed(bool quiet)
     {
         if (AddOns.Playing()) { if (!quiet) Say("Close World of Warcraft first, then choose this again.", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
-        return quiet || Say("Take Cloudchaser Addons off this PC?\n\nThis removes " + (Home.ByStore ? "" : "the program, ") + "its settings" + (Home.GameFolder == null ? "" : ", its add-ons in the game") + " and its Start with Windows entry."
-#if STORE
-            + "\n\nThen Windows' Installed apps opens: choose Uninstall there beside Cloudchaser Addons."
-#endif
+        return quiet || Say("Take Cloudchaser Addons off this PC?\n\nThis removes the program, its settings" + (Home.GameFolder == null ? "" : ", its add-ons in the game") + " and its Start with Windows entry."
             + (Products.On(Products.Glass) ? "\n\nOne thing is left to you: if you added the panel to a Xeneon Edge, remove it in iCUE." : "") + (Products.On(Products.Quill) ? "\n\nThe guide keeps your ticks: they are saved in your browser." : ""),
             MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
     }
@@ -117,7 +114,7 @@ static class Uninstall
             if (!quiet) Say("Some of it is still here:\n" + e.Message + "\n\nTry once more from Windows' Installed apps.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
-        if (!quiet) Say(Home.ByStore ? "All of it is cleared. The last step is Uninstall, in the window that opens next." : "Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!quiet) Say(Home.ByStore ? "Its add-ons and settings are gone. Press OK and the program goes too." : "Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return true;
     }
 
