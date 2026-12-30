@@ -1,0 +1,14 @@
+Quill & Compass
+
+This makes the guide follow your character while you play. The guide itself is at cloudchaserxi.com/quill-and-compass
+
+1. Open "Set up Quill and Compass". If Windows says it protected your PC, choose More info, then Run anyway.
+2. Press Set up. It finds the game by itself. If the game was open, close it and open it again.
+3. The guide opens. Press FOLLOW MY GAME, then Allow when the browser asks.
+4. Log in to the game.
+
+It runs as Cloudchaser Addons, the plane by the clock: double-click it to open the guide again. From then on it keeps itself and its add-on up to date, while the game is closed.
+
+To remove it all: uninstall Cloudchaser Addons in Windows' Installed apps, or right-click the plane and choose Remove Cloudchaser Addons. Your ticks stay in your browser.
+
+Free for noncommercial use. Made by CloudchaserXI. Not made or endorsed by Blizzard Entertainment.

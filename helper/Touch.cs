@@ -1,4 +1,4 @@
-// Glasswright helper: Touch buttons. Optional, off until switched on from the tray icon, and no use without the Touch add-on.
+// Cloudchaser Addons: Touch buttons. Optional, off until switched on from the tray icon, and no use without the Touch add-on.
 //
 // One touch on the panel presses one key combination, once. There is no list of keys to run through, no repeat, no timer
 // and nothing that presses by itself. The add-on decides what each key does; none of them casts, moves, targets, buys, sells or loots.
@@ -40,7 +40,7 @@ static class Touch
     {
         public Question()
         {
-            Text = "Glasswright helper"; Font = new Font("Segoe UI", 10.5f); AutoScaleMode = AutoScaleMode.Dpi; TopMost = true;
+            Text = "Glasswright"; Font = new Font("Segoe UI", 10.5f); AutoScaleMode = AutoScaleMode.Dpi; TopMost = true;
             FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; BackColor = Color.White;
             var all = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Padding = new Padding(24, 20, 24, 20) };
             all.Controls.Add(new Label { Text = "\u26a0  " + Heading, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 10) });

@@ -1,4 +1,4 @@
-// Glasswright helper: reads single pictures out of the player's own World of Warcraft install, by file number.
+// Cloudchaser Addons: reads single pictures out of the player's own World of Warcraft install, by file number.
 // It opens files for reading only. The game's storage is called CASC; the layout follows the public notes at
 // wowdev.wiki and in CascLib. In short, a file number leads through three tables to a place in Data\data\data.NNN:
 //   root      file number -> content key

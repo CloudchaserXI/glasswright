@@ -1,19 +1,17 @@
-Glasswright helper, with the Companion inside
+Glasswright
+
+Everything is in this one program: the add-ons for the game, the Companion for a second monitor, and the Xeneon Edge panel.
+
+1. Open "Set up Glasswright". If Windows says it protected your PC, choose More info, then Run anyway.
+2. Say where you will see it, and press Set up. It finds the game by itself. If the game was open, close it and open it again.
+3. Log in to the game.
+4. Second monitor: drag the window across, or double-click the plane by the clock to open it again.
+   Corsair Xeneon Edge: choose it in the set-up window, then drag the file you are shown into the iCUE window. The plane's menu shows it again.
+
+It runs as Cloudchaser Addons, the plane by the clock. From then on it keeps itself and its add-ons up to date, while the game is closed.
+
+To remove it all: uninstall Cloudchaser Addons in Windows' Installed apps, or right-click the plane and choose Remove Cloudchaser Addons.
 
 The steps with pictures: cloudchaserxi.com/glasswright
-
-1. Put the Glasswright addon in your game first. It is a separate download, on that page.
-2. Extract this whole zip into a folder of your own, not Program Files.
-3. Open "Glasswright helper". If Windows says it protected your PC, choose More info, then Run anyway.
-   A diamond appears by the clock, perhaps behind the small arrow there.
-4. Log in to the game.
-5. Second monitor: double-click the diamond and drag the window across.
-   Corsair Xeneon Edge: import the Edge Panel in iCUE. It is a separate download too.
-
-Next time you play, the helper has to be open. To have it open by itself, right-click the diamond and tick Start with Windows.
-
-To update it: extract the new version anywhere and open it. It closes this one and keeps your settings. Then delete this folder.
-
-To remove it: right-click the diamond, untick Start with Windows if you had ticked it, choose Exit, and delete this folder.
 
 Free for noncommercial use. Made by CloudchaserXI. Not made or endorsed by Blizzard Entertainment or Corsair.

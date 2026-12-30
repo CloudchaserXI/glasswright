@@ -1,5 +1,18 @@
 # Changes
 
+## 1.1.0 (30 December 2026)
+- Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.
+- Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.
+- Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.
+- Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.
+- Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.
+- The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.
+- Touch buttons: turning them on adds the add-on they need, if yours came without it.
+- Add-ons from CurseForge are only called old when there is something new in them.
+- The helper has a new name and icon: Cloudchaser Addons, the plane by the clock. It can serve my Quill & Compass guide as well. Each has its own tick in the menu, and only the one you came for is on.
+- Quill & Compass: with its tick on, the guide follows your character while you play. No code to copy and no logging out.
+- Uninstall it in Windows' Installed apps, or from the plane's menu. It takes everything with it, the add-ons in the game and the start-up entry included.
+
 ## 1.0.3 (30 December 2026)
 - One addon download: Touch buttons are now inside `glasswright-addon`, still off until you turn them on in the helper. They no longer have a download of their own. `glasswright-addon-display-only` comes without them, as CurseForge does.
 - Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.

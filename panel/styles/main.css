@@ -167,4 +167,6 @@ nav,.head{z-index:2}
 .tall #diary .r{max-height:62px}
 .tall .glow{--k:1.7}.tall #quests .glow{--x:1996px;--y:679px}.tall #bags .glow{--x:1665px;--y:792px}.tall #crafting .glow{--x:2305px;--y:718px}
 .tall #hourglass{left:1245px;top:351px;width:369px;height:600px}
-.tall #setup,.tall #settings{height:760px;top:340px}
+.tall #settings{height:760px;top:340px}
+#setup .step button{white-space:nowrap;flex:none}
+.tall #setup{height:1392px;padding:90px 110px}.tall #setup h2{font-size:84px;margin-bottom:26px}.tall #setup .step{font-size:46px;gap:38px}.tall #setup .step b{width:330px}.tall #setup .step i{font-size:42px;line-height:62px;width:68px;height:68px}.tall #setup button{height:66px;font-size:34px;padding:0 28px}

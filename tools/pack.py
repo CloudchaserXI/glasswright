@@ -1,13 +1,16 @@
-"""Makes the downloads: the addon with its Touch buttons, the same without them, the helper with the Companion inside it, and the Edge Panel for iCUE.
-Usage: pack.py VERSION HELPER.EXE OUTDIR    It stops if any file still carries another version number."""
-import hashlib, os, re, sys, zipfile
+"""Makes the downloads: the addon with its Touch buttons, the same without them, the helper twice, once
+for each thing people come for (the same program, only its file name differs), and the Edge Panel for iCUE.
+Usage: pack.py VERSION parts                First: what travels inside the helper, in helper/parts. Then build the helper.
+       pack.py VERSION HELPER.EXE OUTDIR    It stops if any file still carries another version number."""
+import hashlib, os, re, shutil, sys, zipfile
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-version, exe, out = sys.argv[1:4]
+version, exe = sys.argv[1:3]
+out = sys.argv[3] if len(sys.argv) > 3 else os.path.join(root, "helper", "parts")
 STAMPS = {"addon/Glasswright/Glasswright.toc": r"## Version: (\S+)", "addon/Glasswright_Polestar/Glasswright_Polestar.toc": r"## Version: (\S+)",
           "touch/Glasswright_Touch/Glasswright_Touch.toc": r"## Version: (\S+)", "touch/Glasswright_Touch/Touch.lua": r'VERSION = "([^"]+)"',
           "addon/Glasswright/Core.lua": r'LL\.VERSION = "([^"]+)"', "panel/manifest.json": r'"version": "([^"]+)"',
-          "panel/scripts/main.js": r'VERSION = "([^"]+)"', "helper/Strip.cs": r'Version = "([^"]+)"', "helper/Program.cs": r'AssemblyVersion\("([^"]+)\.0"\)'}
+          "quill/QuillCompass_Live/QuillCompass_Live.toc": r"## Version: (\S+)", "panel/scripts/main.js": r'VERSION = "([^"]+)"', "panel/scripts/boot.js": r'VERSION = "([^"]+)"', "helper/Strip.cs": r'Version = "([^"]+)"', "helper/Program.cs": r'AssemblyVersion\("([^"]+)\.0"\)'}
 
 
 def files(folder, skip=()):
@@ -36,14 +39,18 @@ for path, pattern in STAMPS.items():
         sys.exit("%s says %s, not %s" % (path, found and found.group(1), version))
 
 os.makedirs(out, exist_ok=True)
+FIRST = ("index.html", "manifest.json", "translation.json")
+panel = sorted(files("panel", ("tall",)), key=lambda f: (FIRST.index(f[1]) if f[1] in FIRST else 9, f[1]))      # the tall pictures are only for the Companion
+if exe == "parts":
+    pack("edge.zip", panel, folders=True)
+    pack("tall.zip", [f for f in files("panel") if f not in panel])
+    pack("addons.zip", list(files("addon")) + list(files("touch")) + list(files("quill")))
+    sys.exit()
 pack("glasswright-addon-%s.zip" % version, list(files("addon")) + list(files("touch")))
 pack("glasswright-addon-display-only-%s.zip" % version, files("addon"))
-pack("glasswright-helper-%s.zip" % version,
-     [(exe, "Glasswright helper.exe"), (os.path.join(root, "tools", "Read me first.txt"), "Read me first.txt"), (os.path.join(root, "LICENSE"), "LICENSE.txt")]
-     + [(full, "panel/" + inside) for full, inside in files("panel", ("manifest.json", "translation.json"))])
-FIRST = ("index.html", "manifest.json", "translation.json")
-panel = list(files("panel", ("tall",)))                            # the tall pictures are only for the Companion
-pack("glasswright-edge-panel-%s.icuewidget" % version, sorted(panel, key=lambda f: (FIRST.index(f[1]) if f[1] in FIRST else 9, f[1])), folders=True)
+for name, program, first in (("glasswright", "Set up Glasswright.exe", "Read me first.txt"), ("quill-and-compass", "Set up Quill and Compass.exe", "Read me first (Quill and Compass).txt")):
+    pack("%s-helper-%s.zip" % (name, version), [(exe, program), (os.path.join(root, "tools", first), "Read me first.txt"), (os.path.join(root, "LICENSE"), "LICENSE.txt")])
+shutil.copyfile(os.path.join(root, "helper", "parts", "edge.zip"), os.path.join(out, "glasswright-edge-panel-%s.icuewidget" % version))
 
 lines = []
 for full in [exe] + sorted(os.path.join(out, n) for n in os.listdir(out) if n.endswith((".zip", ".icuewidget"))):
