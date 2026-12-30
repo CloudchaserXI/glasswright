@@ -70,7 +70,8 @@
   }
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
-    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!glass.naturalWidth, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, glass.naturalWidth ? glass : null); });
+    var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
+    if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, whole ? glass : null); });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
       if (!w) return;
