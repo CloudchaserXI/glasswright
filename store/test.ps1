@@ -7,7 +7,7 @@ $i = $text.IndexOf("Add-Type -Namespace Glass"); $j = $text.IndexOf('"@', $i) + 
 $i = $text.IndexOf("function Picture("); $j = $text.IndexOf("`n# Someone new", $i); Invoke-Expression $text.Substring($i, $j - $i)
 $version = (Get-Content (Join-Path $PSScriptRoot "..\panel\manifest.json") -Raw | ConvertFrom-Json).version; $id = Get-Content (Join-Path $PSScriptRoot "identity.json") -Raw | ConvertFrom-Json
 $name = "CloudchaserAddons"; $wow = "C:\World of Warcraft"; $game = "$wow\_forever_"; $addons = "$game\Interface\AddOns"; $wtf = "$game\WTF\Account\1#1\SavedVariables"; $web = "$env:LOCALAPPDATA\Cloudchaser Addons"
-$all = "Glasswright", "Glasswright_Polestar", "QuillCompass_Live"
+$all = "Glasswright", "Glasswright_Polestar", "Glasswright_Touch", "QuillCompass_Live"
 function Ask { try { Invoke-RestMethod "http://127.0.0.1:47841/glasswright" -TimeoutSec 3 } catch { $null } }
 function Quill { try { Invoke-RestMethod "http://127.0.0.1:47841/quill" -TimeoutSec 3 } catch { $null } }
 function Mine { @(Get-Process $name -ErrorAction SilentlyContinue) }
@@ -36,7 +36,7 @@ Is "nothing is chosen and nothing is written yet" (!(In "Glasswright") -and !(Te
 [Glass.Tray]::Click((Mine)[0].Id, "Set up") | Out-Null; Start-Sleep 1; Is "with nothing chosen, Set up does nothing" (!(Test-Path "$data\set up.txt"))
 Press "Glasswright"; Press "Quill & Compass"; Press "Start with Windows"; Start-Sleep 1; Picture (Mine)[0].Id "store-setup-chosen"; Press "Set up"
 Until "it runs" { (Ask).helper -eq $version }; Is "from the package" ((Mine)[0].Path -like "$place\*"); Until "both are on, with their add-ons in the game" { (Quill).on -eq $true -and !($all | Where-Object { !(In $_) }) }
-Is "no key can be pressed: the Touch add-on is not there, and a touch is refused" (!(Test-Path "$addons\Glasswright_Touch") -and (Invoke-RestMethod "http://127.0.0.1:47841/glasswright/press/1" -Method Post -Headers @{ "X-Glasswright" = "1" }).said -eq "Not in this copy")
+Is "Touch buttons are off, and a touch presses nothing" ((Ask).touch -eq $false -and (Invoke-RestMethod "http://127.0.0.1:47841/glasswright/press/1" -Method Post -Headers @{ "X-Glasswright" = "1" }).said -eq "Switched off")
 Until "its icon is by the clock" { (Mine).Count -eq 1 -and [Glass.Tray]::Icon((Mine)[0].Id) }; Until "a window opens" { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match "--app=http://127.0.0.1:47841" }).Count -gt 0 }
 Is "its page is served" ((Invoke-WebRequest "http://127.0.0.1:47841/" -UseBasicParsing).Content -match "Glasswright")
 Is "its files are where Windows removes them with the app" ((Test-Path "$data\set up.txt") -and !(Test-Path $web))

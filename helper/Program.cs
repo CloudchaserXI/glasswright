@@ -180,7 +180,7 @@ static class Program
         menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, edge, start, look, addons, new ToolStripSeparator(), remove, exit });
         menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On;
             glass.Checked = Products.On(Products.Glass); quill.Checked = Products.On(Products.Quill);
-            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked && Touch.Offered; edge.Visible = Parts.Here && glass.Checked;
+            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; edge.Visible = Parts.Here && glass.Checked;
             if (!glass.Checked && !quill.Checked) state.Text = "Neither is switched on";
             fresh.Visible = Update.Told != null; fresh.Text = "Version " + Update.Told + (Update.Waiting != null ? AddOns.Playing() ? " goes in when you close the game" : ": update now" : " is out: open the download page"); };
         using (var icon = new NotifyIcon { Text = "Cloudchaser Addons", ContextMenuStrip = menu, Icon = Parts.Icon() ?? SystemIcons.Application, Visible = true })
