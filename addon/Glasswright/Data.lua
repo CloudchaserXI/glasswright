@@ -16,7 +16,23 @@ LL.Round = round
 local ItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
 local ItemKind = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
 
-local function here() return Num(Ask(C_Map and C_Map.GetBestMapForUnit, "player")) end
+-- The map you are on. Over some rivers and out at sea the game names no zone and gives its map of the whole continent instead:
+-- there the last zone's map stays, until the next one.
+local lastZone
+local kinds = {}
+local function here()
+  local map = Num(Ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  if map and kinds[map] == nil then
+    local info = Ask(C_Map.GetMapInfo, map)
+    kinds[map] = type(info) == "table" and Num(info.mapType) or false
+  end
+  local kind = map and kinds[map]
+  local between = kind and kind <= 2 and not True((Ask(IsInInstance)))
+  if between and lastZone then return lastZone, true end
+  if kind == 3 then lastZone = map elseif map and not between then lastZone = nil end
+  return map, false
+end
+Glasswright.Here = here
 
 local function pointXY(p)
   if type(p) ~= "table" then return nil end
@@ -380,16 +396,30 @@ local function yards(map)
   if a and b and c and d then return math.abs(d - b), math.abs(c - a) end      -- the world counts north first, then west
 end
 LL.Yards = yards
+-- Where you are on a zone's map that you have just stepped off: at its edge, on the side you left by.
+local function beside(map)
+  if not CreateVector2D then return nil end
+  local land, p = Ask(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(0, 0))
+  local _, q = Ask(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(1, 1))
+  local north, west = pointXY(p)
+  local south, east = pointXY(q)
+  local a, b, _, mine = Ask(UnitPosition, "player")
+  a, b = Num(a), Num(b)
+  if not (north and south and a and b) or land ~= mine or north == south or west == east then return nil end
+  return max(0.002, min(0.998, (b - west) / (east - west))), max(0.002, min(0.998, (a - north) / (south - north)))
+end
 
 -- "Z": map number, zone, place, yes/no for a guide, its name, what it points at, the guide's zone, our version, the map's
 -- width and height in yards, and where the guide points on the continent.
 local function buildZone()
   local g = LL.guide
   local there = g and Ask(C_Map and C_Map.GetMapInfo, g.map)
-  local across, down = yards(here())
+  local map, between = here()
+  local own = between and Ask(C_Map.GetMapInfo, map)
+  local across, down = yards(map)
   local gx, gy
   if g then gx, gy = onto(g.map, g.x, g.y, continent()) end
-  LL.SetBlock("Z", { row(here() or 0, Text(Ask(GetRealZoneText)), Text(Ask(GetSubZoneText)), g and 1 or 0, g and g.name, g and g.label,
+  LL.SetBlock("Z", { row(map or 0, type(own) == "table" and Text(own.name) or Text(Ask(GetRealZoneText)), between and "" or Text(Ask(GetSubZoneText)), g and 1 or 0, g and g.name, g and g.label,
     type(there) == "table" and Text(there.name) or "", LL.VERSION,
     round(across), round(down), round(gx, 4), round(gy, 4)) })
 end
@@ -516,9 +546,9 @@ function LL.FillFrame(withText)
   LL.Try("place", function()
     local facing = Num(Ask(GetPlayerFacing))
     local x, y
-    local map = here()
+    local map, between = here()
     if map and map ~= LL.onMap then LL.onMap = map LL.Want("Z", 0) LL.Want("A", 0) LL.Want("M", 0.3) LL.Want("Q", 0.3) end      -- a new map: its picture goes first
-    if map then x, y = pointXY(Ask(C_Map.GetPlayerMapPosition, map, "player")) end
+    if between then x, y = beside(map) elseif map then x, y = pointXY(Ask(C_Map.GetPlayerMapPosition, map, "player")) end
     if x == 0 and y == 0 then x, y = nil, nil end
     flags(3, { LL.InCombat(), True(Ask(UnitIsDeadOrGhost, "player")), True(Ask(IsMounted)), True(Ask(UnitOnTaxi, "player")),
       True(Ask(IsResting)), True((Ask(IsInInstance))), x ~= nil, facing ~= nil })

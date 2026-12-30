@@ -2,7 +2,7 @@
 --
 -- Once a second, reads where Polestar's arrow is pointing, and in each new zone who offers what there, and passes both
 -- to Glasswright. It changes nothing in Polestar, unless you use the optional Touch buttons to point its arrow. Nav, Codex
--- and GoTo are Polestar's own internals and may change with an update; if they do, Glasswright shows no guide or no
+-- and Engine are Polestar's own internals and may change with an update; if they do, Glasswright shows no guide or no
 -- townsfolk and its Connection page says so.
 local last, placesFor, tries, again, told = nil, nil, 0, 0, nil
 
@@ -78,6 +78,29 @@ local function world(s)
   if type(maps) ~= "table" or type(maps.MapToWorld) ~= "function" then return nil end
   return maps.MapToWorld(s.map or s[1], s.x or s[2], s.y or s[3], s.f)
 end
+-- Polestar's menu of nearby services sends nobody to these, though they may well stand on the map: a shop both sides share that is
+-- on the other side's ground, a rare trader who roams, and the two caravan traders of Desolace.
+local CAPITALS = { [1453] = "A", [1455] = "A", [1457] = "A", [1454] = "H", [1456] = "H", [1458] = "H" }
+local function theirs(shared, side, map, c, wx, wy)
+  if not shared then return false end
+  if CAPITALS[map] and CAPITALS[map] ~= side then return true end
+  local nav = polestar("Nav")
+  local danger = type(nav) == "table" and nav.danger
+  return type(danger) == "table" and ask(danger.NearEnemyGround, c, wx, wy, side == "A" and "Alliance" or "Horde") and true or false
+end
+local function roams(id, npc, stands)
+  if id == 12245 or id == 12246 then return true end
+  if not (npc.rare or npc.rareSpawn) then return false end
+  local n, a, b, land = 0, 0, 0, nil
+  for _, e in ipairs(stands) do
+    if e.c then
+      if land and land ~= e.c then return true end
+      land, n, a, b = e.c, n + 1, a + e.wx, b + e.wy
+    end
+  end
+  for _, e in ipairs(stands) do if e.c and (e.wx - a / n) ^ 2 + (e.wy - b / n) ^ 2 > 10000 then return true end end
+  return false
+end
 local function book(role)
   local codex, kept = polestar("Codex"), books[role]
   if role == "mailbox" then
@@ -91,9 +114,8 @@ local function book(role)
       if o and o.mailbox and o.faction and o.faction:find(side, 1, true) then
         for _, s in ipairs(o.spawns or {}) do
           local c, wx, wy = world(s)
-          local new = c ~= nil
-          for _, e in ipairs(list) do if new and e.c == c and (e.wx - wx) ^ 2 + (e.wy - wy) ^ 2 <= 2500 then new = false end end      -- two in one spot count once
-          if new then list[#list + 1] = { id = #list + 1, map = s.map, z = s.z, c = c, wx = wx, wy = wy, name = "" } end
+          if c and not theirs(o.faction == "AH", side, s.map, c, wx, wy) then list[#list + 1] = { id = id, map = s.map, z = s.z, c = c, wx = wx, wy = wy, name = "" } end
+          pause()
         end
       end
     end
@@ -109,10 +131,15 @@ local function book(role)
     local f = type(npc) == "table" and (npc.faction or "")
     -- neutral townsfolk have no side written down, and serve both
     if f and (f == "" or f:find(side, 1, true)) and (npc.instance or "") == "" then
+      local stands = {}
       for _, s in ipairs(npc.spawns or {}) do
         local c, wx, wy = world(s)
-        list[#list + 1] = { id = id, name = npc.name or "", sub = npc.subName, map = s.map or s[1], x = s.x or s[2], y = s.y or s[3], f = s.f, z = s.z, c = c, wx = wx, wy = wy }
+        stands[#stands + 1] = { id = id, name = npc.name or "", sub = npc.subName, map = s.map or s[1], x = s.x or s[2], y = s.y or s[3], f = s.f, z = s.z, c = c, wx = wx, wy = wy,
+          shut = f == "" and npc.faction ~= nil or c and theirs(f == "AH", side, s.map or s[1], c, wx, wy) }
+        pause()
       end
+      local off = roams(id, npc, stands)
+      for _, e in ipairs(stands) do e.shut = e.shut or off list[#list + 1] = e end
     end
     pause()
   end
@@ -143,22 +170,28 @@ local function fine()
   return type(nav) == "table" and type(nav.GetTarget) == "function" and type(codex) == "table" and type(codex.WithRole) == "function" and type(codex.Npc) == "function"
 end
 
--- For the optional Touch buttons: points Polestar's own arrow at the nearest of a kind, or back at its guide.
+-- For the optional Touch buttons: does what Polestar's own menu of nearby services does, or gives the arrow back to its guide.
+local SERVICE = { repair = "repair", vendor = "vendor", auctioneer = "auction", innkeeper = "innkeeper", ["class trainer"] = "class", ["stable master"] = "stable", mailbox = "mailbox", bank = "bank" }
+local function services()
+  local nav = polestar("Nav")
+  local menu = type(nav) == "table" and nav.nearby
+  return type(menu) == "table" and type(menu.Find) == "function" and type(menu.Go) == "function" and menu or nil
+end
 local function guiding(what)
-  local nav, go = polestar("Nav"), polestar("GoTo")
+  local nav, menu = polestar("Nav"), services()
   if what == "back" then return type(nav) == "table" and (nav.ReleaseTarget or nav.ClearTarget) or nil end
-  if type(go) ~= "table" or type(go.Search) ~= "function" or type(go.Go) ~= "function" then return nil end
-  return function() local found = ask(go.Search, what) if type(found) == "table" and found[1] then ask(go.Go, found[1]) end return found end
+  return menu and SERVICE[what] and function() return menu.Go(SERVICE[what]) and (menu.Find(SERVICE[what])) or nil end or nil
 end
 
--- What each of those buttons would lead to. Polestar goes by the quickest trip and not by whoever stands nearest: of the 18
--- nearest it times each one, walking, flying and the Hearthstone all counted. Its own search does that in one go and holds up the
--- game while it does, so the same is done here with its route planner, one button at a time and a little each frame. Never
--- in a fight or on a flight, and again only after a new zone, some distance, or a change to the Hearthstone.
+-- What each of those buttons would lead to, by the rules of that same menu: of the six nearest it takes the quickest to reach
+-- without the Hearthstone, and turns to the stone only for a trip of three minutes or more that it shortens by at least two. The
+-- menu works that out in one go and holds up the game while it does, so the same is done here with Polestar's route planner,
+-- one button at a time and a little each frame. Never in a fight or on a flight, and again only after a new zone, some
+-- distance, or a change to the Hearthstone.
 local WAYS = { "repair", "vendor", "auctioneer", "innkeeper", "class trainer", "stable master", "mailbox", "bank" }
 local TRADE = { ["stable master"] = "stablemaster", bank = "banker" }
-local MOVED, JUMPED, AGAIN, TIMED, STEP = 60, 500, 30, 18, 7     -- yards, yards, seconds, places, yards a second on foot
-local found, asked, shown, waitFor, job, stone = {}, {}, "", 0, nil, nil
+local MOVED, JUMPED, AGAIN, TIMED, STEP = 60, 500, 30, 6, 7      -- yards, yards, seconds, places, yards a second on foot
+local found, asked, shown, waitFor, job, stone, zone, entered = {}, {}, "", 0, nil, nil, nil, 0
 local function keep(what, r)
   if type(r) ~= "table" then r = {} end
   -- the place in the world itself: its spot on the map may be written for an older drawing of that map
@@ -181,84 +214,86 @@ local function stoneNow()                                      -- where the Hear
   end
   return tostring(ask(GetBindLocation)) .. (lasts > 60 and start + lasts > GetTime() and " later" or " ready")
 end
-local function near(list, spots, c, a, b, skip)                -- the ones worth timing: on this side of the sea first, then by distance
-  local nav, transit = polestar("Nav"), polestar("Transit")
-  local ends, best, nearest, order, apart = {}, {}, {}, {}, false
-  ends[1] = type(nav.BoundInn) == "function" and nav.BoundInn() or nil
-  for _, l in ipairs(type(transit) == "table" and type(transit.Landings) == "function" and transit.Landings() or {}) do ends[#ends + 1] = l end
+local function near(list, c, a, b, skip)                       -- the ones worth timing: on this side of the sea first, then by distance
+  local nearest, best = {}, {}
   for i, e in ipairs(list) do
-    if e.c and not skip[e.id] then
-      local away, group, key = (e.wx - a) ^ 2 + (e.wy - b) ^ 2, e.c == c and 1 or 2, "npc:" .. e.id
-      local had = nearest[key]
-      local twice = had and had.e.map ~= e.map and had.e.c == e.c and (e.wx - had.e.wx) ^ 2 + (e.wy - had.e.wy) ^ 2 <= 2500      -- one person drawn on two maps
-      if not had or not twice and (group < had.group or group == had.group and away < had.away) then
-        nearest[key] = { e = e, group = group, away = away }
-        if spots then order[#order + 1] = nearest[key] end
-      end
+    if e.c and not e.shut and not skip[e.id] then
+      local away, group, had = (e.wx - a) ^ 2 + (e.wy - b) ^ 2, e.c == c and 1 or 2, nearest[e.id]
+      local twice = had and had.e.map ~= e.map and had.e.c == e.c and (e.wx - had.e.wx) ^ 2 + (e.wy - had.e.wy) ^ 2 <= 2500      -- one person drawn on two maps: the first counts
+      if not twice and (not had or group < had.group or group == had.group and away < had.away) then nearest[e.id] = { e = e, group = group, away = away } end
     end
     if i % 64 == 0 then pause() end
   end
-  if not spots then for _, had in pairs(nearest) do order[#order + 1] = had end end
-  for i, had in ipairs(order) do
-    for _, l in ipairs(ends) do
-      if l.c == had.e.c and l.wx and (l.wx - had.e.wx) ^ 2 + (l.wy - had.e.wy) ^ 2 <= 62500 then had.quick = true apart = apart or had.group == 2 end
-    end
-    if i % 64 == 0 then pause() end
+  local function before(p, q)
+    if p.group ~= q.group then return p.group < q.group end
+    if p.away ~= q.away then return p.away < q.away end
+    return p.e.id < q.e.id
   end
-  -- Someone by your inn, or where a teleport lands, over the sea: Polestar then puts those before the ones here, by a rule that can
-  -- go round in circles, so only the same sort over the same list ends where it does.
-  if apart then
-    table.sort(order, function(p, q)
-      if p.group ~= q.group then
-        if p.quick ~= q.quick then return p.quick == true end
-        return p.group < q.group
-      end
-      if p.away ~= q.away then return p.away < q.away end
-      return p.e.name < q.e.name
-    end)
-    for i = 1, math.min(TIMED, #order) do best[i] = order[i] end
-    pause()
-    return best, ends[1]
-  end
-  for i, had in ipairs(order) do
+  local n = 0
+  for _, had in pairs(nearest) do
     local at = #best + 1
-    while at > 1 and (had.group < best[at - 1].group or had.group == best[at - 1].group and had.away < best[at - 1].away) do at = at - 1 end
+    while at > 1 and before(had, best[at - 1]) do at = at - 1 end
     if at <= TIMED then table.insert(best, at, had) best[TIMED + 1] = nil end
-    if i % 64 == 0 then pause() end
+    n = n + 1
+    if n % 64 == 0 then pause() end
   end
-  return best, ends[1]
+  return best
+end
+local function worth(without, with)                            -- is it a trip for the Hearthstone?
+  local nav = polestar("Nav")
+  return with ~= nil and (not without or without >= (nav.HEARTH_MIN_TRIP or 180) and without - with >= (nav.HEARTH_MARGIN or 120))
+end
+local function trainer()                                       -- your class trainer: Polestar keeps its own choice, and its menu goes by that
+  local engine = polestar("Engine")
+  local t = type(engine) == "table" and ask(engine.NearestClassTrainer)
+  if type(t) ~= "table" then return nil end
+  local c, wx, wy = world(t)
+  return c and { map = t.map, x = t.x, y = t.y, f = t.f, z = t.z, c = c, wx = wx, wy = wy } or nil
 end
 local function choose(what)
   local nav, maps = polestar("Nav"), polestar("Compat")
   local c, a, b = maps.GetPlayerWorldPosition()
   if not (c and a and b) then return nil end
+  local function trip(e, home)                                 -- seconds to get there, with the Hearthstone or without
+    pause()
+    local s
+    if home then s = nav.EstimateTravelCooperative(nil, e, work) else s = nav.EstimateTravel(nil, e, false, true, work) end
+    return s or e.c == c and ((e.wx - a) ^ 2 + (e.wy - b) ^ 2) ^ 0.5 / STEP or nil, s      -- its own word last: nothing, if it knows no way
+  end
+  local mine = what == "class trainer" and trainer()
+  if mine then
+    pause()
+    mine.via = worth(select(2, trip(mine)), select(2, trip(mine, true))) and "hearth" or nil
+    return mine
+  end
   local skip = {}
   if what == "vendor" then                                     -- a trainer who also sells, or someone who only sells mounts, is not a shop
     for _, id in ipairs(polestar("Codex").WithRole("trainer")) do skip[id] = true end
-    for id in pairs(type(nav.nearby) == "table" and nav.nearby.MOUNT_VENDORS or {}) do skip[id] = true end
+    for id in pairs(nav.nearby.MOUNT_VENDORS or {}) do skip[id] = true end
   end
-  local role = what == "class trainer" and "class:" .. (select(2, UnitClass("player")) or "") or TRADE[what] or what
-  local best, inn = near(book(role), role == "mailbox", c, a, b, skip)
-  local pick, quickest
-  for _, had in ipairs(best) do
-    pause()
-    local e = had.e
-    local s = nav.EstimateTravelCooperative(nil, e, work) or had.group == 1 and had.away ^ 0.5 / STEP or nil
-    if s and (not quickest or s < quickest or s == quickest and e.name < pick.e.name) then pick, quickest = had, s end
+  local best = near(book(what == "class trainer" and "class:" .. (select(2, UnitClass("player")) or "") or TRADE[what] or what), c, a, b, skip)
+  local function quickest(home)
+    local pick, least
+    for _, had in ipairs(best) do
+      local s = trip(had.e, home)
+      if s and (not least or s < least) then pick, least = had.e, s end
+    end
+    return pick, least
   end
-  if not pick then return best[1] and best[1].e end
-  local e, via = pick.e, nil
-  if inn and not (pick.group == 1 and pick.away ^ 0.5 <= (quickest + 15) * STEP) then
-    pause()
-    local without = nav.EstimateTravel(nil, e, false, true, work)
-    if not without or quickest + 5 < without then via = "hearth" end
+  local e, without = quickest(false)
+  local via
+  if not without or without >= (nav.HEARTH_MIN_TRIP or 180) then
+    local other, with = quickest(true)
+    if other and worth(without, with) then e = other end
+    e = e or best[1] and best[1].e
+    if e and worth(select(2, trip(e)), select(2, trip(e, true))) then via = "hearth" end
   end
-  return { map = e.map, c = e.c, wx = e.wx, wy = e.wy, via = via }
+  return e and { map = e.map, c = e.c, wx = e.wx, wy = e.wy, via = via } or nil
 end
 local function able()
   local nav, maps, codex = polestar("Nav"), polestar("Compat"), polestar("Codex")
   return type(maps) == "table" and type(maps.MapToWorld) == "function" and type(maps.GetPlayerWorldPosition) == "function"
-    and type(nav.EstimateTravelCooperative) == "function" and type(nav.EstimateTravel) == "function"
+    and type(nav.EstimateTravelCooperative) == "function" and type(nav.EstimateTravel) == "function" and services() ~= nil
 end
 
 -- How long any one frame was held up, for /glasswright: at first, and since.
@@ -286,7 +321,7 @@ local function onward()                                        -- one more slice
   was.done(ok and answer or nil)
 end
 local function here()
-  local map = C_Map and ask(C_Map.GetBestMapForUnit, "player")
+  local map = ask(Glasswright.Here)                             -- between two zones, the last one
   return map
 end
 local function ways()                                          -- the next question, if there is one
@@ -297,13 +332,18 @@ local function ways()                                          -- the next quest
   if not (map and a and b) then return end                     -- inside a dungeon the game gives no position
   local now, holds = GetTime(), stoneNow()
   if holds ~= stone then stone = holds for _, was in pairs(asked) do was.map = nil end end
+  if map ~= zone then zone, entered = map, now end
+  -- Asking Polestar for its class trainer can't be spread over frames, so that waits until you stand still, or have been in the
+  -- zone a while. It knows of one a town, so there is no need to ask again round every corner.
+  local still = not GetUnitSpeed or (tonumber(ask(GetUnitSpeed, "player")) or 0) == 0
   local pick, first, left, gone = nil, false, 0, false
   for _, what in ipairs(WAYS) do
     local was = asked[what]
     local far = was and ((was.a - a) ^ 2 + (was.b - b) ^ 2) ^ 0.5 or 0
     if far > JUMPED and found[what] then found[what] = nil gone = true end       -- you are somewhere else entirely: that answer is worth nothing
-    if not was or was.map ~= map then left = left + 1 if not first then pick, first = what, true end
-    elseif not first and (far > MOVED or (not found[what] and now - was.at > AGAIN)) and (not pick or was.at < asked[pick].at) then pick = what end
+    if what == "class trainer" and not still and (was and was.map == map or now - entered < 30) then      -- not now
+    elseif not was or was.map ~= map then left = left + 1 if not first then pick, first = what, true end
+    elseif not first and (far > (what == "class trainer" and 5 * MOVED or MOVED) or (not found[what] and now - was.at > AGAIN)) and (not pick or was.at < asked[pick].at) then pick = what end
   end
   if gone then tell() end
   if not pick or UnitOnTaxi and ask(UnitOnTaxi, "player") then return end        -- in the air there is nothing to choose; it asks again once you land
@@ -341,10 +381,17 @@ local function turn(elapsed)
   timed("rest", ways)
 end
 function Glasswright.CanGuide(what) return type(guiding(what)) == "function" end
-function Glasswright.GuideTo(what) 
+function Glasswright.GuideTo(what)
   local go = guiding(what)
-  local answer = go and ask(go)
-  if what ~= "back" and answer then keep(what, answer[1]) tell() end
+  local place = go and ask(go)
+  if what == "back" or type(place) ~= "table" then return end
+  -- The arrow is on its way: the button says the same place, and works out again in a moment how you get there.
+  local c, wx, wy = world(place)
+  local was = found[what]
+  local same = was and c == was[3] and wx == was[4] and wy == was[5]
+  keep(what, { map = place.map, c = c, wx = wx, wy = wy, via = same and was[6] and "hearth" or nil })
+  if not same then asked[what] = nil end
+  tell()
 end
 
 local function check()

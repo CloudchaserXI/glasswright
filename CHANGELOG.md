@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.3 (30 December 2026)
+- One addon download: Touch buttons are now inside `glasswright-addon`, still off until you turn them on in the helper. They no longer have a download of their own. `glasswright-addon-display-only` comes without them, as CurseForge does.
+- Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.
+- Touch buttons: *Guide me to* now follows Polestar's own menu of nearby services, both in what the button says and in where the arrow goes. Before, it could send you home with your Hearthstone to save a few seconds, when what you wanted was a minute's walk away. Now it suggests the Hearthstone only for a trip of three minutes or more that it shortens by at least two.
+- Map: over some rivers and out at sea, where the game names no zone, the last zone's map stays up until the next one. Before, the whole continent could flash up.
+- Session: zones you only fly over no longer fill the log. The one you land in still goes in.
+
 ## 1.0.2 (30 December 2026)
 - Map: you and the map now glide instead of moving in steps.
 - Map: a new zone's map arrives much sooner, and one you have seen before comes straight back. Until a new one is ready the last map stays up under the new zone's name.

@@ -1,4 +1,4 @@
-"""Makes the downloads: the addon, the optional Touch addon, the helper with the Companion inside it, and the Edge Panel for iCUE.
+"""Makes the downloads: the addon with its Touch buttons, the same without them, the helper with the Companion inside it, and the Edge Panel for iCUE.
 Usage: pack.py VERSION HELPER.EXE OUTDIR    It stops if any file still carries another version number."""
 import hashlib, os, re, sys, zipfile
 
@@ -36,8 +36,8 @@ for path, pattern in STAMPS.items():
         sys.exit("%s says %s, not %s" % (path, found and found.group(1), version))
 
 os.makedirs(out, exist_ok=True)
-pack("glasswright-addon-%s.zip" % version, files("addon"))
-pack("glasswright-touch-addon-%s.zip" % version, files("touch"))
+pack("glasswright-addon-%s.zip" % version, list(files("addon")) + list(files("touch")))
+pack("glasswright-addon-display-only-%s.zip" % version, files("addon"))
 pack("glasswright-helper-%s.zip" % version,
      [(exe, "Glasswright helper.exe"), (os.path.join(root, "tools", "Read me first.txt"), "Read me first.txt"), (os.path.join(root, "LICENSE"), "LICENSE.txt")]
      + [(full, "panel/" + inside) for full, inside in files("panel", ("manifest.json", "translation.json"))])

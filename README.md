@@ -13,7 +13,7 @@ A stained-glass panel for World of Warcraft: Forever, made for the Corsair Xeneo
 | **2. Helper** `glasswright-helper` | Yes | Yes, the Companion is inside |
 | **3. Edge Panel** `glasswright-edge-panel` | Yes | No |
 
-Optional: `glasswright-touch-addon`, for [Touch buttons](#touch-buttons).
+The addon download includes [Touch buttons](#touch-buttons), which are off until you turn them on. Would you rather not have them at all? `glasswright-addon-display-only` leaves them out, and so does CurseForge.
 
 They are all on [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/), with the steps, and on the [latest release](../../releases/latest). The addon will be on CurseForge too, once it is approved there.
 
@@ -23,7 +23,7 @@ Windows only. The Edge Panel needs iCUE 5.47 or newer.
 
 The same steps, with pictures and download buttons, are at [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/).
 
-**1. Addon.** Install it from CurseForge. Or unzip `glasswright-addon` into `World of Warcraft\_forever_\Interface\AddOns`, so that you have a `Glasswright` folder there. Restart the game if it was open.
+**1. Addon.** Unzip `glasswright-addon` into `World of Warcraft\_forever_\Interface\AddOns`, so that you have a `Glasswright` folder there. Restart the game if it was open.
 
 **2. Helper.** Right-click `glasswright-helper`, choose **Extract All** and pick a folder of your own, such as `Documents\Glasswright`. Avoid Program Files, because the helper keeps its map pictures beside itself. Open `Glasswright helper.exe`. Its diamond appears by the clock, and the first time a window opens that says what is still missing.
 
@@ -66,9 +66,9 @@ Cracks spread as your gear wears. The quest lantern lights for a hand-in, the ch
 
 ## Touch buttons
 
-Optional, and off until you turn them on. They need the `glasswright-touch-addon` download, unzipped beside the other addon folders.
+Optional, and off until you turn them on. They come with `glasswright-addon`. If you have the display only version, unzip `glasswright-addon` over it and restart the game.
 
-- **Map:** *Guide me to* points Polestar's arrow at whichever repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank it reckons is quickest to reach, and *Back to the guide* returns it to your step. These need Polestar.
+- **Map:** *Guide me to* points Polestar's arrow at the repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank its own menu of nearby services would pick, and *Back to the guide* returns it to your step. These need Polestar.
 - **Bags:** *Open bags* and *Tidy bags*.
 
 To turn them on, right-click the helper's icon by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.
@@ -83,7 +83,7 @@ To turn them on, right-click the helper's icon by the clock, choose **Touch butt
 >
 > One touch presses one key, once. Nothing is pressed in a fight, and nothing is pressed unless you touch it. Everything else in Glasswright works the same with this off.
 
-One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. Nothing is pressed in a fight, while you type, or without a touch. A combination you already use is left alone, and its button is not shown. Without them, the map works just the same and shows the way to anyone you tap in the *Nearest* list.
+One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. Nothing is pressed in a fight, while you type, or without a touch. A combination you already use is left alone, and its button is not shown. The others are only borrowed for the moment of a touch, so with this off no key is taken from you. Without them, the map works just the same and shows the way to anyone you tap in the *Nearest* list.
 
 ## Settings
 
@@ -96,7 +96,7 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 
 ## Is it safe?
 
-- **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off, and in a download of their own.
+- **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
 - **The helper** reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game or change its files. Only your own PC can open the Companion.
 - **Once a day it asks GitHub** whether there is a newer version. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. It downloads nothing by itself. To switch it off, right-click the helper's icon and untick **Look for new versions**.
 - **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Glasswright helper.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
@@ -108,7 +108,7 @@ You can also build it yourself: run `helper\build.cmd`, which uses the compiler 
 
 The helper and the panel say when a new version is out. Automatic updates are coming soon. Until then:
 
-1. **Addon:** update it where you got it, or unpack the new one over the old folders. Then type `/reload`.
+1. **Addon:** update it where you got it, or unpack the new one over the old folders. Then restart the game.
 2. **Helper:** unpack the new one and open it. It closes the old one and keeps your settings and **Start with Windows**. Delete the old folder. If you want to unpack over the old folder, choose **Exit** from the icon first.
 3. **Edge Panel:** import the new file in iCUE.
 

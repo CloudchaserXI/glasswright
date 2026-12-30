@@ -11,7 +11,7 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 | **Add-on: Not seen** | See the next section. |
 | **Add-on: newer or older than this panel**, or a piece is **older than the rest** | Update all the pieces to the [same version](README.md#update-it). |
 | **Update** | A new version is out. *Download page* opens it on your PC. |
-| **Touch buttons: On, but the Touch add-on is missing** | Install `glasswright-touch-addon`, tick it in the AddOns list and restart the game. |
+| **Touch buttons: On, but the Touch add-on is missing** | Tick **Glasswright: Touch buttons** in the AddOns list. If it is not there, unzip `glasswright-addon` into your AddOns folder and restart the game: the CurseForge and display only versions come without it. |
 | **Pictures: Some not downloaded yet** | The game has not fetched them. Visit the area, or let the game finish downloading. |
 | **Pictures: Cannot read the game's files** | Use the stained-glass map in the settings, and report the message. |
 | **Panel: Not available** | One part has failed and the rest carries on. Please report which. |

@@ -3,7 +3,7 @@
   "id": "com.cloudchaserxi.glasswright",
   "name": "Glasswright: Edge Panel",
   "description": "A stained-glass companion panel for World of Warcraft on the Xeneon Edge: your character, a live map, quests, bags, crafting and your session. For every class. Needs the free Glasswright add-on and helper. Shows information only, unless you turn on the optional Touch buttons.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "preview_icon": "resources/glasswright.svg",
   "min_app_version": "5.47",
   "min_framework_version": "1.4.0",

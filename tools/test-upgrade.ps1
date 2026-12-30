@@ -49,7 +49,7 @@ $text = [IO.File]::ReadAllText($main); $spot = "            Update.Start();"; if
 [IO.File]::WriteAllText($main, $text.Replace($spot, $spot + ' if (closed != "") throw new InvalidOperationException("broken on purpose");')); Remove-Item (Join-Path $w $exe) -ErrorAction SilentlyContinue
 cmd /c "`"$(Join-Path $w 'build.cmd')`" < nul" | Out-Null
 
-foreach ($old in "1.0.0", "1.0.1") {
+foreach ($old in "1.0.0", "1.0.1", "1.0.2") {
   $a = Join-Path $at "$old\old"; $b = Join-Path $at "$old\new"; Clear-All
   Unpack helper $old $a; Unpack helper $version $b
   Set-Content (Join-Path $a $said) "on"; Set-ItemProperty $run $name ('"' + (Join-Path $a $exe) + '"')
@@ -74,7 +74,8 @@ foreach ($old in "1.0.0", "1.0.1") {
   Is "with its switches, and no entry nobody asked for" ((Ask).touch -eq $true -and (Place) -eq $null)
 
   $c = Join-Path $at "$old\addons"; $d = Join-Path $at "$old\fresh"
-  foreach ($piece in "addon", "touch-addon") { Unpack $piece $old $c; Unpack $piece $version $c; Unpack $piece $version $d }
+  foreach ($piece in "addon", "touch-addon") { Unpack $piece $old $c }; foreach ($to in $c, $d) { Unpack "addon" $version $to }
+  Is "one download holds all three add-ons" (((Get-ChildItem $d -Directory).Name -join " ") -eq "Glasswright Glasswright_Polestar Glasswright_Touch")
   Is "the add-ons over $old are the new ones" (Same $d $c); Is "with nothing left over" (Same $c $d)
 }
 Clear-All; Set-Content (Join-Path $b "pretend version.txt") "1.0.0"; Start-Process (Join-Path $b $exe)

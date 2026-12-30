@@ -50,6 +50,7 @@ local function onUpdate(_, elapsed)
   sincePaint, sinceText, sinceRefresh = sincePaint + sinceTick, sinceText + sinceTick, sinceRefresh + sinceTick
   sinceTick = 0
   if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
+  if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
   local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
   if not text and sincePaint < CALM then return end
