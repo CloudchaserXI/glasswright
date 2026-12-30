@@ -79,6 +79,19 @@ Invoke-RestMethod "http://127.0.0.1:47841/glasswright/edge" -Method Post -Header
 Until "asked for, the Edge Panel is in Downloads, the same as the one on the release" { $d = Join-Path $env:USERPROFILE "Downloads\$panel"; (Test-Path $d) -and (Get-FileHash $d).Hash -eq (Get-FileHash (Join-Path $out $panel)).Hash }
 Remove-Item (Join-Path $addons "Glasswright_Touch") -Recurse; Start-Process $new; Start-Sleep 6; Is "opened again it is still one, and an add-on you took out stays out" ((Copies) -eq 1 -and (Ask).helper -eq $version -and !(In "Glasswright_Touch"))
 
+# Windows is told what this program is made for, or it can ask after a removal whether it ran correctly.
+Is "it names the Windows it is made for" ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mine)).Contains("{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"))
+# Another build with the same number takes the place of the one that is there.
+$other = Join-Path $n "Set up Glasswright again.exe"; [IO.File]::WriteAllBytes($other, [IO.File]::ReadAllBytes($new) + [byte[]](1, 2, 3)); $p = Start-Process $other "/quiet" -PassThru; $p.WaitForExit(40000) | Out-Null
+Until "another build of the same version goes in over it" { (Get-FileHash $mine).Hash -eq (Get-FileHash $other).Hash -and (Copies) -eq 1 -and (Icon) -and (Ask).helper -eq $version }
+Is "with its place in Windows as before" ((Place) -eq ('"' + $mine + '"') -and (Listed).DisplayVersion -eq $version)
+
+# For a Xeneon Edge: no window, the panel's file is shown instead.
+Clear-All; Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; Remove-Item (Join-Path $env:USERPROFILE "Downloads\$panel") -ErrorAction SilentlyContinue
+$p = Start-Process $new -PassThru; Until "for an Edge: the set-up window is up" { [Glass.Tray]::Said($p.Id).Contains($game) }; Is "it asks where you will see it" ([Glass.Tray]::Click($p.Id, "On a Corsair Xeneon Edge, as a widget in iCUE")); Start-Sleep 1; Picture $p.Id "setup-edge"
+[Glass.Tray]::Click($p.Id, "Set up") | Out-Null; Until "the panel's file is in Downloads" { Test-Path (Join-Path $env:USERPROFILE "Downloads\$panel") }; Until "and it says what to do with it" { [Glass.Tray]::Said($p.Id) -match "Drag the selected file" }; Picture $p.Id "edge-next"
+Is "no window opens" (@(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match "--app=http://127.0.0.1:47841" }).Count -eq 0); Until "OK closes it" { [Glass.Tray]::Press($p.Id, "OK"); $p.WaitForExit(500) }
+
 # Cancelled, and opened from inside the zip.
 Clear-All; $p = Start-Process $new -PassThru; Until "the window is up" { [Glass.Tray]::Said($p.Id).Contains($game) }; [Glass.Tray]::Click($p.Id, "Cancel") | Out-Null; $p.WaitForExit(5000) | Out-Null
 Is "cancelled, nothing is left behind" ($p.HasExited -and !(Test-Path $home_) -and !(In "Glasswright") -and (Place) -eq $null -and !(Listed))

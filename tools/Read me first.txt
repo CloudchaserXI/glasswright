@@ -3,10 +3,10 @@ Glasswright
 Everything is in this one program: the add-ons for the game, the Companion for a second monitor, and the Xeneon Edge panel.
 
 1. Open "Set up Glasswright". If Windows says it protected your PC, choose More info, then Run anyway.
-2. Press Set up. It finds the game by itself. If the game was open, close it and open it again.
+2. Say where you will see it, and press Set up. It finds the game by itself. If the game was open, close it and open it again.
 3. Log in to the game.
 4. Second monitor: drag the window across, or double-click the plane by the clock to open it again.
-   Corsair Xeneon Edge: right-click the plane, choose "Xeneon Edge: show the panel file", and drag that file into the iCUE window.
+   Corsair Xeneon Edge: choose it in the set-up window, then drag the file you are shown into the iCUE window. The plane's menu shows it again.
 
 It runs as Cloudchaser Addons, the plane by the clock. From then on it keeps itself and its add-ons up to date, while the game is closed.
 

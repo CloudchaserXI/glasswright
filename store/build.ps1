@@ -8,7 +8,7 @@ $winmd = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\UnionMetadata\1
 Remove-Item $layout -Recurse -Force -ErrorAction SilentlyContinue; New-Item $layout, $out -ItemType Directory -Force | Out-Null
 $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $resources = @("icon.ico", "glasswright.png", "quill.png" | ForEach-Object { "/resource:$helper\$_,$_" }) + @("edge.zip", "tall.zip", "addons.zip" | ForEach-Object { "/resource:$helper\parts\$_,$_" })
-& "$net\csc.exe" /nologo /define:STORE /target:winexe /platform:x64 /optimize+ /debug- "/win32icon:$helper\icon.ico" "/out:$layout\CloudchaserAddons.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll "/r:$net\System.Runtime.dll" "/r:$winmd" $resources (Get-ChildItem "$helper\*.cs" | ForEach-Object FullName)
+& "$net\csc.exe" /nologo /define:STORE /target:winexe /platform:x64 /optimize+ /debug- "/win32manifest:$helper\app.manifest" "/win32icon:$helper\icon.ico" "/out:$layout\CloudchaserAddons.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll "/r:$net\System.Runtime.dll" "/r:$winmd" $resources (Get-ChildItem "$helper\*.cs" | ForEach-Object FullName)
 if ($LASTEXITCODE) { throw "the helper did not build" }
 Copy-Item (Join-Path $here "Assets") $layout -Recurse; Copy-Item (Join-Path $here "..\LICENSE") "$layout\LICENSE.txt"
 $xml = [IO.File]::ReadAllText((Join-Path $here "AppxManifest.xml")).Replace("@NAME@", $id.name).Replace("@PUBLISHER@", $id.publisher).Replace("@VERSION@", $version)

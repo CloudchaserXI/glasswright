@@ -54,7 +54,7 @@ Until "nothing of ours is left in the game" { !($all | Where-Object { Test-Path 
 Is "what is not ours is untouched" ((Test-Path "$addons\Someone Else") -and (Test-Path "$wtf\Other.lua")); Until "it is closed" { (Mine).Count -eq 0 }; Until "and Windows has taken the program and all its files, with no second step" { !(Test-Path "$env:LOCALAPPDATA\Packages\$pfn") -and !(Test-Path $place) -and !(& $state) }
 
 # Taken off by Windows alone: what stays.
-Install; Open; Until "set up again" { (Words).Contains($game) }; Press "Glasswright"; Start-Sleep 1; Press "Set up"; Until "it runs" { (Ask).helper -eq $version }; Is "the guide's add-on is not put there unasked" (!(In "QuillCompass_Live")); Start-Sleep 3; Uninstall; Start-Sleep 3
+Install; Open; Until "set up again" { (Words).Contains($game) }; Press "Glasswright"; Start-Sleep 1; Press "On a Corsair Xeneon Edge, as a widget in iCUE"; Start-Sleep 1; Picture (Mine)[0].Id "store-edge"; Press "Set up"; Until "it runs" { (Ask).helper -eq $version }; Until "for an Edge, the panel file is shown with its last step" { (Words) -match "Drag the selected file" -and (Test-Path "$env:USERPROFILE\Downloads\glasswright-edge-panel-$version.icuewidget") }; Press "OK"; Is "the guide's add-on is not put there unasked" (!(In "QuillCompass_Live")); Start-Sleep 3; Uninstall; Start-Sleep 3
 Is "uninstalled while it runs, the program and its files are gone" ((Mine).Count -eq 0 -and !(Test-Path "$env:LOCALAPPDATA\Packages\$pfn")); Write-Host "      left in the game: $((Get-ChildItem $addons).Name -join ', ')"
 
 # The copy from the website is there already.

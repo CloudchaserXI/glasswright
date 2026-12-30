@@ -11,13 +11,13 @@ One download: **`glasswright-helper`**. The add-ons, the Companion and the Edge 
 
 **1. Open it.** Open the zip and double-click `Set up Glasswright`. Windows will probably say **Windows protected your PC**, because it is not signed. Choose **More info**, then **Run anyway**. [Why it is not signed, and how to check it](#is-it-safe).
 
-**2. Press Set up.** It finds the game by itself. Was the game open? Close it and open it again.
+**2. Say where you will see it, and press Set up.** On a second monitor or on a Xeneon Edge. It finds the game by itself. Was the game open? Close it and open it again.
 
 **3. Log in to the game.** The Glasswright window says when everything is connected.
 
 **4. Put it on your screen.**
 - **Second monitor:** drag the Glasswright window across and press the full screen button at its top right. To open it again, double-click the plane by the clock. That is Cloudchaser Addons, the program that runs it all.
-- **Xeneon Edge:** right-click the plane by the clock and choose **Xeneon Edge: show the panel file**. Open iCUE beside it and drag the file into the iCUE window. Then add a page to the Edge and pick Glasswright from the widget list. It fills a whole page. If dragging the file does nothing, press the round **+** at the top of the widget list and pick it there.
+- **Xeneon Edge:** choose it in the set-up window, and the panel file is shown to you afterwards. Open iCUE beside it and drag the file into the iCUE window. Then add a page to the Edge and pick Glasswright from the widget list. It fills a whole page. If dragging the file does nothing, press the round **+** at the top of the widget list and pick it there. To see the file again, right-click the plane by the clock and choose **Xeneon Edge: show the panel file**.
 
 Open each of your profession windows once in game, so that the Crafting page can learn your recipes.
 

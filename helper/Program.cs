@@ -192,10 +192,11 @@ static class Program
             else if (Said("/open") || !Started())        // started by hand: say where it went
                 icon.ShowBalloonTip(8000, "Cloudchaser Addons is running", Server.HasPanel ? "Double-click the plane by the clock to open " + (Products.On(Products.Glass) ? Products.Glass : Products.Quill) + "." : "Exit is in this icon's menu.", ToolTipIcon.None);
             // Until it has worked with the game once, it opens Glasswright by itself: that page says what is still missing.
-            if (Said("/open") || was == null && !Said("/new") && !Said("/back") && Server.HasPanel && !Home.ByStore && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Home.Data, "game pictures"))) Open(Said("/quill"));
+            if (Said("/open") || was == null && !Said("/new") && !Said("/back") && Server.HasPanel && !Home.ByStore && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Home.Data, "game pictures"))) { if (Said("/edge")) EdgePanel(); else Open(Said("/quill")); }
             // Said once each time the helper runs, and not during a fight.
 #if STORE
-            if (!Said("/open") && !Started()) Open(Said("/quill"));
+            if (Store.Edge) { EdgePanel(); var last = new Thread(Setup.LastStep); last.SetApartmentState(ApartmentState.STA); last.IsBackground = true; last.Start(); }
+            else if (!Said("/open") && !Started()) Open(Said("/quill"));
 #endif
             string told = null;
             icon.BalloonTipClicked += delegate { if (told != null && Update.Waiting == null) Update.Open(); };

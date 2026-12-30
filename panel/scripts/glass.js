@@ -252,8 +252,9 @@ window.Glass = (function () {
     var g = sheet(canvas, w, h), p = palette(cls), f, pw = w - 2 * side, ph = h - 2 * above;
     // The picture keeps its shape. Room left over around it is filled with its own edges, turned over, so no join shows.
     function spread(g, picture) {
+      var rim = (side || above) && (!painting || picture === plain) ? 12 : 0;          // the outermost rows of the glass are darker, and would draw a line at each turn
       for (var i = -Math.ceil(side / pw); i <= Math.ceil(side / pw); i++) for (var j = -Math.ceil(above / ph); j <= Math.ceil(above / ph); j++) {
-        g.save(); g.translate(side + (i % 2 ? i + 1 : i) * pw, above + (j % 2 ? j + 1 : j) * ph); g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); g.drawImage(picture, 0, 0, pw, ph); g.restore();
+        g.save(); g.translate(side + (i % 2 ? i + 1 : i) * pw, above + (j % 2 ? j + 1 : j) * ph); g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1); g.drawImage(picture, rim, rim, picture.naturalWidth - 2 * rim, picture.naturalHeight - 2 * rim, 0, 0, pw, ph); g.restore();
       }
     }
     if (painting && plain && (side > 200 || above > 200)) {      // a painting goes over into the plain glass, for a chest standing on its head would look odd

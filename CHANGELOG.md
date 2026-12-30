@@ -3,9 +3,9 @@
 ## 1.1.0 (30 December 2026)
 - Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.
 - Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.
-- Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE.
+- Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.
 - Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.
-- Companion: the glass fills tall, square and extra wide windows, with no dark bands.
+- Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.
 - The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.
 - Touch buttons: turning them on adds the add-on they need, if yours came without it.
 - Add-ons from CurseForge are only called old when there is something new in them.

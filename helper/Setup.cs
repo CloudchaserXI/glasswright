@@ -18,7 +18,7 @@ static class Setup
     // From a copy that lies somewhere else. "quiet" takes every answer as it stands, for a test or a script.
     public static void Run(bool quiet, string came, Func<int, string> placeOf, string startup, Action<string, bool> startWithWindows)
     {
-        bool first;
+        bool first, edge = false;                                            // on a Xeneon Edge it is a widget, and needs no window
         using (new Mutex(true, "GlasswrightSetup", out first))
         {
             if (!first) return;
@@ -26,7 +26,7 @@ static class Setup
             string show = "/open " + (came == Products.Quill ? "/quill" : "/glass"), problem = null;
             bool new_ = !Products.On(came);                                  // set up for the first time, or switched off since
             Version there;
-            if (Home.Ready && Takeover.Ours(Home.Program, out there) && there >= new Version(Strip.Version + ".0"))
+            if (Home.Ready && Takeover.Ours(Home.Program, out there) && (there > new Version(Strip.Version + ".0") || there == new Version(Strip.Version + ".0") && Same(Application.ExecutablePath, Home.Program)))
             {
                 if (new_) { Products.Set(came, true); problem = Home.GameFolder == null ? null : Put(Home.GameFolder, false); }
                 Process.Start(Home.Program, show);
@@ -42,11 +42,15 @@ static class Setup
                 using (var ask = new Question(came, game, true, update, start, "Set up"))
                 {
                     if (ask.ShowDialog() != DialogResult.OK) return;
-                    game = ask.Game; update = ask.Update; start = ask.Start;
+                    game = ask.Game; update = ask.Update; start = ask.Start; edge = ask.Edge;
                 }
 
             string from; Takeover.From(placeOf, out from);
             string older = Takeover.Program(from);
+            if (Home.Ready && Takeover.Ours(Home.Program, out there) && there == new Version(Strip.Version + ".0"))       // another build of this version, or a damaged one: put right
+            {
+                Takeover.Close(placeOf, Home.Program); older = Home.Program;
+            }
             Directory.CreateDirectory(Home.Shelf);
             File.WriteAllBytes(Home.Fresh, File.ReadAllBytes(Application.ExecutablePath));
             Takeover.Settings(from ?? asleep, Home.Folder, false);
@@ -54,7 +58,7 @@ static class Setup
             Home.Chosen(game);
             if (new_) Products.Set(came, true);
             if (!again && (from ?? asleep) != null) Products.Set(Products.Glass, true);        // the older helper was Glasswright's, and stays so
-            if (!Home.Over(Home.Fresh, Strip.Version, again && !new_ ? "/new" : show))
+            if (!Home.Over(Home.Fresh, Strip.Version, again && !new_ ? "/new" : edge ? show + " /edge" : show))
             {
                 if (!again) { Home.Clear(); if (File.Exists(Home.Program)) File.Delete(Home.Program); }
                 else if (new_) Products.Set(came, false);
@@ -66,6 +70,21 @@ static class Setup
             if (new_ && game != null) problem = Put(game, false);
             if (!quiet && new_) Tell(came, game, problem);
         }
+        if (edge) LastStep();
+    }
+
+    public static void LastStep()
+    {
+        using (var above = new Form { TopMost = true, ShowInTaskbar = false })
+            MessageBox.Show(above, "One step is left, in the folder that has just opened.\n\nDrag the selected file into the iCUE window. Then put Glasswright on a page of your Edge.", "Glasswright", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    static bool Same(string a, string b)
+    {
+        byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b);
+        if (x.Length != y.Length) return false;
+        for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
+        return true;
     }
 
     // Says what is left to do, if anything is.
@@ -105,6 +124,8 @@ static class Setup
         readonly CheckBox addons, update, start, glass, quillToo;
         public bool Glass { get { return glass != null && glass.Checked; } }
         public bool Quill { get { return quillToo != null && quillToo.Checked; } }
+        readonly RadioButton onEdge;
+        public bool Edge { get { return onEdge.Checked && (glass == null || glass.Checked); } }
         string game;
         public string Game { get { return addons.Checked ? game : null; } }
         public new bool Update { get { return update.Checked; } }
@@ -123,10 +144,13 @@ static class Setup
             if (picture != null) top.Controls.Add(new PictureBox { Image = picture, Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 12, 0) });
             top.Controls.Add(new Label { Text = which ? "What would you like to use?" : name == null ? "Add-ons and updates" : "Set up " + name, UseMnemonic = false, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
             all.Controls.Add(top);
+            onEdge = new RadioButton { Text = "On a Corsair Xeneon Edge, as a widget in iCUE", AutoSize = true, Margin = new Padding(22, 0, 0, 14) };
+            foreach (var s in Screen.AllScreens) if (Math.Min(s.Bounds.Width, s.Bounds.Height) <= 800 && Math.Abs(Math.Max(s.Bounds.Width, s.Bounds.Height) / (double)Math.Min(s.Bounds.Width, s.Bounds.Height) - 3.556) < .05) onEdge.Checked = true;      // there is one
+            var window = new RadioButton { Text = "In a window, on a second monitor", Checked = !onEdge.Checked, AutoSize = true, Margin = new Padding(22, 0, 0, 0) };
             if (which)
             {
                 glass = Box(Products.Glass, false); quillToo = Box(Products.Quill, false);
-                all.Controls.AddRange(new Control[] { glass, Words("Your character, maps, bags and professions on a second screen while you play."), quillToo, Words("The levelling guide on cloudchaserxi.com follows your character by itself.") });
+                all.Controls.AddRange(new Control[] { glass, Words("Your character, maps, bags and professions on a second screen while you play."), window, onEdge, quillToo, Words("The levelling guide on cloudchaserxi.com follows your character by itself.") });
             }
             addons = Box(quill ? "Put its add-on in the game" : "Put the add-ons in the game", look);
             var place = Words("");
@@ -138,6 +162,7 @@ static class Setup
             Action show = delegate
             {
                 place.Text = game ?? "World of Warcraft: Forever was not found. Choose its folder, named _forever_, or untick this.";
+                if (which) window.Enabled = onEdge.Enabled = Glass;
                 yes.Enabled = (!addons.Checked || game != null) && (!which || Glass || Quill);
             };
             if (which) { glass.CheckedChanged += delegate { show(); }; quillToo.CheckedChanged += delegate { show(); }; }
@@ -154,6 +179,11 @@ static class Setup
             };
             var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
             buttons.Controls.Add(yes); buttons.Controls.Add(no);
+            if (name == Products.Glass)
+            {
+                all.Controls.Add(new Label { Text = "Where will you see it?", Font = new Font(Font, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 2) });
+                all.Controls.AddRange(new Control[] { window, onEdge });
+            }
             all.Controls.AddRange(new Control[] { addons, place, choose, update, Words(Home.ByStore ? "They go in once the game is closed. The app itself is updated by the Microsoft Store." : "New versions come from GitHub and go in once the game is closed."),
                 start, Words("It runs as Cloudchaser Addons, the plane by the clock.\n" + (Home.ByStore ? "To remove it all, choose Remove Cloudchaser Addons in its menu." : "To remove it all, uninstall it in Windows' Installed apps.")), buttons });
             Controls.Add(all);

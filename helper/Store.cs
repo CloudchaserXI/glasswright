@@ -88,6 +88,7 @@ static class Store
     }
 
     // ---------------------------------------------------------------- the first time. True if it is set up now.
+    public static bool Edge;                               // chosen just now: the panel file is shown instead of a window
     public static bool First(bool quiet)
     {
         bool first;
@@ -100,7 +101,7 @@ static class Store
                 using (var ask = new Setup.Question(null, game, true, true, false, "Set up", true))
                 {
                     if (ask.ShowDialog() != DialogResult.OK) return false;
-                    game = ask.Game; update = ask.Update; start = ask.Start; glass = ask.Glass; quill = ask.Quill;
+                    game = ask.Game; update = ask.Update; start = ask.Start; glass = ask.Glass; quill = ask.Quill; Edge = ask.Edge;
                 }
             Directory.CreateDirectory(Home.Folder);
             Setup.Off(!update);
