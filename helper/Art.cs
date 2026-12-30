@@ -1,4 +1,4 @@
-// Glasswright helper: the map and item pictures, as PNG. Each is read once from the player's own install and then kept
+// Cloudchaser Addons: the map and item pictures, as PNG. Each is read once from the player's own install and then kept
 // in "game pictures" beside this program. Delete that folder at any time; it is made again when needed.
 using System;
 using System.Collections.Generic;

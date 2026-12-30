@@ -5,37 +5,23 @@ A stained-glass panel for World of Warcraft: Forever, made for the Corsair Xeneo
 ![The Character page on a Xeneon Edge](pictures/edge-1-character.jpg)
 ![The Map page on a Xeneon Edge](pictures/edge-2-map.jpg)
 
-## Which files you need
-
-| | Corsair Xeneon Edge | Any second monitor |
-|---|---|---|
-| **1. Addon** `glasswright-addon` | Yes | Yes |
-| **2. Helper** `glasswright-helper` | Yes | Yes, the Companion is inside |
-| **3. Edge Panel** `glasswright-edge-panel` | Yes | No |
-
-The addon download includes [Touch buttons](#touch-buttons), which are off until you turn them on. Would you rather not have them at all? `glasswright-addon-display-only` leaves them out, and so does CurseForge.
-
-They are all on [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/), with the steps, and on the [latest release](../../releases/latest). The addon will be on CurseForge too, once it is approved there.
-
-Windows only. The Edge Panel needs iCUE 5.47 or newer.
-
 ## Set it up
 
-The same steps, with pictures and download buttons, are at [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/).
+One download: **`glasswright-helper`**. The add-ons, the Companion and the Edge Panel are inside it. It is on [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/), with pictures, and on the [latest release](../../releases/latest). Windows only. The Edge Panel needs iCUE 5.47 or newer.
 
-**1. Addon.** Unzip `glasswright-addon` into `World of Warcraft\_forever_\Interface\AddOns`, so that you have a `Glasswright` folder there. Restart the game if it was open.
+**1. Open it.** Open the zip and double-click `Set up Glasswright`. Windows will probably say **Windows protected your PC**, because it is not signed. Choose **More info**, then **Run anyway**. [Why it is not signed, and how to check it](#is-it-safe).
 
-**2. Helper.** Right-click `glasswright-helper`, choose **Extract All** and pick a folder of your own, such as `Documents\Glasswright`. Avoid Program Files, because the helper keeps its map pictures beside itself. Open `Glasswright helper.exe`. Its diamond appears by the clock, and the first time a window opens that says what is still missing.
+**2. Press Set up.** It finds the game by itself. Was the game open? Close it and open it again.
 
-Windows will probably say **Windows protected your PC**, because the helper is not signed. Choose **More info**, then **Run anyway**. [Why it is not signed, and how to check it](#is-it-safe).
+**3. Log in to the game.** The Glasswright window says when everything is connected.
 
-**3. Log in to the game.** Type `/glasswright`. It should answer with its version and "on".
-
-**4. Open it.**
-- **Xeneon Edge:** in iCUE, add a page to the Edge, open the widget list, press the round **+** and import `glasswright-edge-panel`. It fills a whole page.
-- **Second monitor:** double-click the helper's diamond by the clock. Drag the window across and press the full screen button at its top right.
+**4. Put it on your screen.**
+- **Second monitor:** drag the Glasswright window across and press the full screen button at its top right. To open it again, double-click the plane by the clock. That is Cloudchaser Addons, the program that runs it all.
+- **Xeneon Edge:** right-click the plane by the clock and choose **Xeneon Edge: show the panel file**. Open iCUE beside it and drag the file into the iCUE window. Then add a page to the Edge and pick Glasswright from the widget list. It fills a whole page. If dragging the file does nothing, press the round **+** at the top of the widget list and pick it there.
 
 Open each of your profession windows once in game, so that the Crafting page can learn your recipes.
+
+**Rather do the add-ons yourself?** Untick **Put the add-ons in the game** in the set-up window. `glasswright-addon` holds all three, for `World of Warcraft\_forever_\Interface\AddOns`. `glasswright-addon-display-only` leaves out the [Touch buttons](#touch-buttons), and so does CurseForge.
 
 ## The windows
 
@@ -66,12 +52,12 @@ Cracks spread as your gear wears. The quest lantern lights for a hand-in, the ch
 
 ## Touch buttons
 
-Optional, and off until you turn them on. They come with `glasswright-addon`. If you have the display only version, unzip `glasswright-addon` over it and restart the game.
+Optional, and off until you turn them on. If your add-ons came without them, as CurseForge's do, turning them on adds the missing one, and the game needs a restart.
 
 - **Map:** *Guide me to* points Polestar's arrow at the repairs, vendor, auctioneer, innkeeper, class trainer, stable, mailbox or bank its own menu of nearby services would pick, and *Back to the guide* returns it to your step. These need Polestar.
 - **Bags:** *Open bags* and *Tidy bags*.
 
-To turn them on, right-click the helper's icon by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.
+To turn them on, right-click the plane by the clock, choose **Touch buttons**, and read the warning. The same place turns them off.
 
 > **Touch buttons: use at your own risk**
 >
@@ -97,24 +83,31 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 ## Is it safe?
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
-- **The helper** reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game or change its files. Only your own PC can open the Companion.
-- **Once a day it asks GitHub** whether there is a newer version. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. It downloads nothing by itself. To switch it off, right-click the helper's icon and untick **Look for new versions**.
-- **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Glasswright helper.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
+- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. Only your own PC can open the Companion.
+- **It can also serve my other project**, the [Quill & Compass](https://cloudchaserxi.com/quill-and-compass/) guide. That stays off unless you tick **Use Quill & Compass** in the menu or set it up yourself. While it is on, that one web page may ask your PC for your class, race, sex, side, level, gold, professions and quest numbers, never your name. No other website gets an answer.
+- **Once a day it asks GitHub** whether there is a newer version. If there is, it downloads it from this page's releases and nowhere else, checks it against the checksum published with it, and swaps it in while the game is closed. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. To switch it off, right-click the plane and untick **Keep up to date**.
+- **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Set up Glasswright.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
 - If Windows **Smart App Control** is on, it may refuse the helper with no way to allow it. Please do not turn it off for this.
 
 You can also build it yourself: run `helper\build.cmd`, which uses the compiler that comes with Windows.
 
 ## Update it
 
-The helper and the panel say when a new version is out. Automatic updates are coming soon. Until then:
+It updates itself, add-ons included, while the game is closed. If a new version arrives while you play, the helper and the panel say so: close the game when it suits you, and a few seconds later you can play on. If a new version will not run on your PC, the old one comes back by itself.
 
-1. **Addon:** update it where you got it, or unpack the new one over the old folders. Then restart the game.
-2. **Helper:** unpack the new one and open it. It closes the old one and keeps your settings and **Start with Windows**. Delete the old folder. If you want to unpack over the old folder, choose **Exit** from the icon first.
-3. **Edge Panel:** import the new file in iCUE.
+The Edge Panel takes its pages from the helper, so it only needs importing once.
+
+**Coming from 1.0.3 or older?** One last time by hand: download `glasswright-helper`, open it and press **Set up**. The helper is now called Cloudchaser Addons and has a plane for its icon. It replaces the old one and keeps your settings. You can delete the old folder. On an Edge, import the new panel file in iCUE too.
 
 ## Remove it
 
-Right-click the helper's icon. Untick **Start with Windows** if you had ticked it, then choose **Exit**. Delete the helper's folder, the `Glasswright`, `Glasswright_Polestar` and `Glasswright_Touch` addon folders, and the widget in iCUE. Nothing else is left, apart from a small settings file in the game's `WTF` folder.
+Uninstall **Cloudchaser Addons** in Windows' **Settings, Apps, Installed apps**, like any other program. **Remove Cloudchaser Addons** in the plane's menu does the same.
+
+It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the add-ons in the game and the settings the game saved for them. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
+
+Deleted the folder by hand? The same Uninstall in Windows' list clears the rest.
+
+To stop using only Glasswright, untick **Use Glasswright** in the menu instead.
 
 ## Bugs and ideas
 

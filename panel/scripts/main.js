@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.0.3", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2;
+  var VERSION = "1.1.0", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2, ADDONS = "1.0.3";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -70,7 +70,7 @@
   }
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
-    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above); });
+    if (scene || glass.naturalWidth) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!glass.naturalWidth, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, glass.naturalWidth ? glass : null); });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
       if (!w) return;
@@ -153,8 +153,9 @@
   }
   // Why the numbers stand still, if they do.
   function stopped() {
-    if (failures >= 3) return "The Glasswright helper has stopped";
+    if (failures >= 3) return "Cloudchaser Addons has stopped";
     if (!feed || feed.live) return "";
+    if (/^Switched off/.test(feed.status)) return "Glasswright is " + feed.status.replace("S", "s");
     return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
   }
   function head(b) {
@@ -163,7 +164,7 @@
     var short = page === "character", pause = stopped();
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer ? '<div class="tag" data-update>\u2b06 ' + esc(feed.newer) + " IS OUT</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
@@ -931,8 +932,10 @@
   id("moreRep").addEventListener("pointerdown", function () { repPage++; draw(); });
   // The helper opens the download page on this PC. The note in the header has then done its work; Connection keeps saying it.
   id("stage").addEventListener("pointerdown", function (e) {
+    if (e.target.closest("[data-edge]")) return void fetch(FEED + "/edge", { method: "POST", headers: { "X-Glasswright": "1" } }).catch(function () { });
     if (!e.target.closest("[data-update]") || !feed) return;
     e.stopPropagation(); store("glasswright:told", feed.newer); draw();
+    if (feed.waiting && !e.target.closest("button")) return;           // the note in the header is only put away
     fetch(FEED + "/update", { method: "POST", headers: { "X-Glasswright": "1" } }).catch(function () { });
   }, true);
 
@@ -953,8 +956,9 @@
     var helper = !!feed && failures < 3, game = H.game, link = H.link;
     // The pieces are updated one by one, so say which has been left behind.
     var addon = H.addon && H.addon[1], best = [helper && feed.helper, addon, VERSION].filter(Boolean).sort(function (x, y) { return higher(x, y) ? 1 : -1; }).pop();
-    function behind(v) { return higher(best, v) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
-    list.push(["Helper"].concat(helper ? behind(feed.helper) : ["bad", "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
+    // The add-ons keep their number until there is something new in them, so any since ADDONS will do.
+    function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
+    list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
     var state = helper ? feed.status || "" : "";
     list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
       !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
@@ -965,14 +969,21 @@
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
-    if (helper && feed.newer) list.push(["Update", "note", feed.newer + " is out. Automatic updates are coming soon", "Download page"]);
+    if (helper && feed.newer) list.push(["Update", "note"].concat(feed.waiting && playing ? [feed.newer + " is ready. Close the game and it updates itself"] : feed.waiting ? [feed.newer + " is here", "Update now"] : [feed.newer + " is out", "Download page"]));
     return list;
+  }
+  // A helper that carries the pages with it can hand over newer ones than these (see boot.js). Once is enough: if it does not take, it waits ten minutes.
+  function renew() {
+    if (!feed.edge || !(ALONE ? feed.helper !== VERSION : higher(feed.helper, VERSION)) || feed.combat) return;
+    var last = store("glasswright:renewed") || 0;
+    if (Date.now() - last < 600000 && last <= Date.now()) return;
+    store("glasswright:renewed", Date.now()); location.reload();
   }
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
-    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and import the Edge Panel in iCUE"]]).map(function (p) {
-      return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-update>' + p[3] + "</button>" : "") + "</div>"; }).join(""));
+    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
+      return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-' + (p[4] || "update") + ">" + p[3] + "</button>" : "") + "</div>"; }).join(""));
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
 
@@ -1058,7 +1069,7 @@
     var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
     var over = Math.max(0, (w / s - 2560) / 2), under = Math.max(0, (h / s - H) / 2);
-    side = Math.min(200, Math.ceil(over)); above = Math.min(200, Math.ceil(under));
+    side = Math.min(2560, Math.ceil(over)); above = Math.min(2 * H, Math.ceil(under));
     stage.width = 2560 + 2 * side + "px"; stage.height = H + 2 * above + "px";
     stage.setProperty("--side", side + "px"); stage.setProperty("--above", above + "px");
     stage.left = over - side + "px"; stage.top = under - above + "px";      // in the middle of what is left over
@@ -1070,7 +1081,7 @@
   function ask() {
     var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 2000);
     fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { return r.json(); })
-      .then(function (d) { feed = d; failures = 0; sight(); }, function () { failures++; })
+      .then(function (d) { feed = d; failures = 0; renew(); sight(); }, function () { failures++; })
       .then(function () {
         clearTimeout(late);
         try { draw(); } catch (e) { console.error(e); }

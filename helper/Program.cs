@@ -1,9 +1,11 @@
-// Glasswright helper: a small tray program. It looks at one row of pixels along the edge of the World of Warcraft window,
-// which is where the Glasswright add-on draws its strip, and gives the panel what it reads.
+// Cloudchaser Addons: a small tray program for Glasswright and Quill & Compass. Either can be on or off (see Products.cs).
+//
+// It looks at one row of pixels along the edge of the World of Warcraft window, which is where the add-on draws its strip, and gives what
+// it reads to Glasswright's panel and to the Quill & Compass guide.
 //
 // For the map it also reads the zone pictures out of the game's own files on this PC, and keeps copies beside itself.
-// It does not look into the running game or change any of its files. The one thing it asks the internet is whether there is
-// a newer version, and that can be switched off (see Update.cs).
+// It does not look into the running game. The only things it writes in the game's folder are its own add-ons, if you ask it to
+// (see AddOns.cs), and all it uses the internet for is its own new versions, which can be switched off (see Update.cs).
 // It presses no keys unless you turn on Touch buttons, which are off and come with a warning (see Touch.cs).
 // Written for C# 5, so the compiler that comes with Windows can build it (see build.cmd).
 using System;
@@ -15,15 +17,15 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("Glasswright helper")]
-[assembly: System.Reflection.AssemblyProduct("Glasswright")]
+[assembly: System.Reflection.AssemblyTitle("Cloudchaser Addons")]
+[assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
 
 static class Program
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Glasswright helper";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Cloudchaser Addons", RunBefore = "Glasswright helper";
     static readonly string[] Games = { "Wow", "WowClassic", "WowT", "WowB" };
     static readonly object Lock = new object();
     static readonly Strip Reader = new Strip();
@@ -44,48 +46,77 @@ static class Program
     // A start that fails says so on the screen, and leaves the older helper running if there was one.
     static string closed;                                  // the folder of the older helper this one has just closed, until this one is up
     [STAThread]
-    static void Main()
+    static void Main(string[] words)
     {
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Failed(e.ExceptionObject as Exception);
+        Words = words;
         try { Run(); }
         catch (Exception e) { Server.Stop(); Failed(e); }
     }
+    static string[] Words;
+    static bool Said(string word) { return Array.IndexOf(Words, word) >= 0; }
     static void Failed(Exception e)
     {
-        string back = closed == null ? null : System.IO.Path.Combine(closed, "Glasswright helper.exe");
+        if (Said("/watched") && DateTime.Now - Process.GetCurrentProcess().StartTime < TimeSpan.FromSeconds(40)) Environment.Exit(1);             // the version that opened this one is watching, and takes over again
+        string back = Takeover.Program(closed);
         closed = null;
         if (back != null) try { Process.Start(back); } catch (Exception) { back = null; }
-        MessageBox.Show("Version " + Strip.Version + " of the helper could not run: " + (e == null ? "no reason given" : e.Message) + (back == null ? "" : "\n\nThe older one is open again.")
-            + "\n\nPlease report this at github.com/CloudchaserXI/glasswright/issues", "Glasswright helper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show("Cloudchaser Addons " + Strip.Version + " could not run: " + (e == null ? "no reason given" : e.Message) + (back == null ? "" : "\n\nThe older one is open again.")
+            + "\n\nPlease report this at github.com/CloudchaserXI/glasswright/issues", "Cloudchaser Addons", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     static void Run()
     {
+        if (Parts.Here)
+        {
+            Server.Inside = Parts.Page;
+            Products.Folder = Home.Folder;
+            if (Said("/uninstall")) { Application.EnableVisualStyles(); if (Home.Here) Uninstall.Asked(Said("/quiet"), PlaceOf, () => StartWithWindows(false)); return; }
+            if (Home.Here) Environment.CurrentDirectory = System.IO.Path.GetTempPath();       // or a browser opened from here would hold on to the folder
+            if (!Home.Here) { Application.EnableVisualStyles(); Setup.Run(Said("/quiet"), Setup.Came(Said("/quill")), PlaceOf, StartupPlace(), StartWithWindows); return; }
+        }
         // Opened from inside the zip, Windows unpacks this one file and leaves the rest behind.
         if (!Server.HasPanel && System.Text.RegularExpressions.Regex.IsMatch(Application.StartupPath, @"\.zip([\\. ]|$)|\\(7z|Rar\$)[^\\]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
         {
-            MessageBox.Show("This is still inside the zip.\n\nClose this, right-click the zip and choose Extract All. Then open Glasswright helper from the new folder.", "Glasswright helper", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("This is still inside the zip.\n\nClose this, right-click the zip and choose Extract All. Then open Cloudchaser Addons from the new folder.", "Cloudchaser Addons", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         bool first;
-        using (var only = new Mutex(true, "GlasswrightHelper", out first))
+        using (var only = new Mutex(true, "GlasswrightHelper", out first))       // the name the older ones use too, so there is never one of each
         {
             string old = StartupPlace(), from = null, was = first ? null : Takeover.From(PlaceOf, out from);
             closed = from;
             if (was != null) try { first = only.WaitOne(5000); } catch (AbandonedMutexException) { first = true; }
-            if (!first) { if (Server.HasPanel) OpenPanel(); return; }      // started twice: show the window instead
+            if (!first) { if (Server.HasPanel) Open(Said("/quill")); return; }      // started twice: show the window instead
             // Whichever older one there was, running or waiting for Windows to start: this one has its switches and its place now.
             string asleep = Takeover.Startup(old);
             Takeover.Settings(from ?? asleep, Application.StartupPath);
             Touch.Read(); Update.Read();
-            try { Server.Start(() => { lock (Lock) return Reader.Json(status, Pictures.Fault, Touch.On, Update.Newer, DateTime.UtcNow); }, Picture, Press, Update.Open); }
+            try { Server.Start(() => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, Touch.On, Update.Told, DateTime.UtcNow, Update.Waiting, Parts.Here, off); } }, Picture, Press, () => { if (Update.Waiting != null) now = true; else Update.Open(); }, EdgePanel, () => { lock (Lock) return Reader.GuideJson(Products.On(Products.Quill), status, DateTime.UtcNow); }); }
             catch (System.Net.Sockets.SocketException e) { throw new InvalidOperationException("another program is using port " + Server.Port + ".", e); }
             var watch = new Thread(Watch);
             watch.IsBackground = true;
             watch.Start();
             Update.Start();
+            Uninstall.List();
             Tray(was, old != null && (asleep != null || was != null));
+            Server.Stop();
         }
+        if (next != null && !Home.Over(Home.Fresh, next, "/new")) Process.Start(new ProcessStartInfo(Home.Program, "/back") { UseShellExecute = false });
+    }
+
+    static volatile bool now;                              // the panel's button was pressed
+    static string next;                                    // the version that takes over once this one has closed
+
+    static void EdgePanel()
+    {
+        try
+        {
+            string folder = Home.Downloads; bool had = System.IO.File.Exists(Parts.EdgeFile(folder)); string at = Parts.EdgePanel(folder);
+            Uninstall.Panel(at, !had);
+            Process.Start("explorer.exe", "/select,\"" + at + "\"");
+        }
+        catch (Exception e) { if (!AddOns.Usual(e)) throw; }
     }
 
     // ---------------------------------------------------------------- the tray icon
@@ -94,41 +125,102 @@ static class Program
         Application.EnableVisualStyles();
         var menu = new ContextMenuStrip();
         var state = new ToolStripMenuItem("") { Enabled = false };
-        var open = new ToolStripMenuItem("Open Glasswright") { Visible = Server.HasPanel };
+        var open = new ToolStripMenuItem("Open Glasswright");
         open.Click += delegate { OpenPanel(); };
+        var guide = new ToolStripMenuItem("Open Quill && Compass");
+        guide.Click += delegate { OpenGuide(); };
+        var glass = new ToolStripMenuItem("Use Glasswright") { Visible = Home.Here };
+        glass.Click += delegate { Use(Products.Glass); };
+        var quill = new ToolStripMenuItem("Use Quill && Compass") { Visible = Home.Here };
+        quill.Click += delegate { Use(Products.Quill); };
         var start = new ToolStripMenuItem("Start with Windows");
         start.Click += delegate { StartWithWindows(!StartsWithWindows()); };
         var touch = new ToolStripMenuItem("Touch buttons (your own risk)");
-        touch.Click += delegate { Touch.Switch(); };
-        var look = new ToolStripMenuItem("Look for new versions");
+        touch.Click += delegate
+        {
+            Touch.Switch();
+            string game = Home.GameFolder;                 // the add-on that goes with it, if this set came without
+            if (!Touch.On || !Home.Here || !AddOns.IsGame(game) || AddOns.Has(game, AddOns.Touch) || !AddOns.Has(game, AddOns.Main)) return;
+            string problem = Setup.Put(game, true);
+            MessageBox.Show(problem ?? "The Touch add-on is in the game's folder." + (AddOns.Playing() ? " Close the game and open it again to load it." : ""), "Glasswright", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+        var look = new ToolStripMenuItem(Home.Here ? "Keep up to date" : "Look for new versions");
         look.Click += delegate { Update.Switch(); };
         var fresh = new ToolStripMenuItem("");
-        fresh.Click += delegate { Update.Open(); };
+        fresh.Click += delegate { if (Update.Waiting != null) now = true; else Update.Open(); };
+        var edge = new ToolStripMenuItem("Xeneon Edge: show the panel file");
+        edge.Click += delegate { EdgePanel(); };
+        var addons = new ToolStripMenuItem("Put the add-ons in the game") { Visible = Home.Here };
+        addons.Click += delegate
+        {
+            using (var ask = new Setup.Question(null, Home.GameFolder ?? AddOns.Find(), true, Update.On, StartsWithWindows(), "Save"))
+            {
+                if (ask.ShowDialog() != DialogResult.OK) return;
+                Home.Chosen(ask.Game);
+                if (ask.Update != Update.On) Update.Switch();
+                StartWithWindows(ask.Start); Uninstall.List();
+                string problem = ask.Game == null ? null : Setup.Put(ask.Game, Touch.On);
+                if (problem != null) MessageBox.Show(problem, "Cloudchaser Addons", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                else if (ask.Game != null && AddOns.Playing()) MessageBox.Show("Close the game and open it again to load the add-ons.", "Cloudchaser Addons", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        var remove = new ToolStripMenuItem("Remove Cloudchaser Addons") { Visible = Home.Here };
+        remove.Click += delegate { Process.Start(new ProcessStartInfo(Home.Program, "/uninstall") { UseShellExecute = false }); };       // the same as from Windows' list: it asks, and closes this one
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += delegate { Application.Exit(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, start, look, touch, exit });
+        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, edge, start, look, addons, new ToolStripSeparator(), remove, exit });
         menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On;
-            fresh.Visible = Update.Newer != null; fresh.Text = "Version " + Update.Newer + " is out: open the download page"; };
-        using (var icon = new NotifyIcon { Text = "Glasswright helper", ContextMenuStrip = menu, Icon = TrayIcon(), Visible = true })
+            glass.Checked = Products.On(Products.Glass); quill.Checked = Products.On(Products.Quill);
+            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; edge.Visible = Parts.Here && glass.Checked;
+            if (!glass.Checked && !quill.Checked) state.Text = "Neither is switched on";
+            fresh.Visible = Update.Told != null; fresh.Text = "Version " + Update.Told + (Update.Waiting != null ? AddOns.Playing() ? " goes in when you close the game" : ": update now" : " is out: open the download page"); };
+        using (var icon = new NotifyIcon { Text = "Cloudchaser Addons", ContextMenuStrip = menu, Icon = Parts.Icon() ?? SystemIcons.Application, Visible = true })
         {
-            if (Server.HasPanel) icon.DoubleClick += delegate { OpenPanel(); };
-            if (was != null) icon.ShowBalloonTip(8000, "Glasswright helper is now " + Strip.Version, "It has replaced " + was + ". You can delete the old folder.", ToolTipIcon.None);
-            else if (!StartsWithWindows())                         // started by hand: say where it went
-                icon.ShowBalloonTip(8000, "Glasswright helper is running", Server.HasPanel ? "Double-click this diamond by the clock to open Glasswright." : "Exit is in this icon's menu.", ToolTipIcon.None);
+            if (Server.HasPanel) icon.DoubleClick += delegate { Open(false); };
+            if (was != null) icon.ShowBalloonTip(8000, "Now Cloudchaser Addons " + Strip.Version, "It has replaced Glasswright helper " + was + ". You can delete the old folder.", ToolTipIcon.None);
+            else if (Said("/new")) icon.ShowBalloonTip(8000, "Cloudchaser Addons is now " + Strip.Version, Products.Said + " is up to date, and you can start the game again.", ToolTipIcon.None);
+            else if (Said("/back")) icon.ShowBalloonTip(15000, "Still Cloudchaser Addons " + Strip.Version, "Version " + Home.WouldNotStart + " would not run on this PC, so this one is back.", ToolTipIcon.None);
+            else if (Said("/open") || !StartsWithWindows())        // started by hand: say where it went
+                icon.ShowBalloonTip(8000, "Cloudchaser Addons is running", Server.HasPanel ? "Double-click the plane by the clock to open " + (Products.On(Products.Glass) ? Products.Glass : Products.Quill) + "." : "Exit is in this icon's menu.", ToolTipIcon.None);
             // Until it has worked with the game once, it opens Glasswright by itself: that page says what is still missing.
-            if (was == null && Server.HasPanel && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Application.StartupPath, "game pictures"))) OpenPanel();
+            if (Said("/open") || was == null && !Said("/new") && !Said("/back") && Server.HasPanel && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Application.StartupPath, "game pictures"))) Open(Said("/quill"));
             // Said once each time the helper runs, and not during a fight.
             string told = null;
-            icon.BalloonTipClicked += delegate { if (told != null) Update.Open(); };
-            var tell = new System.Windows.Forms.Timer { Interval = 10000, Enabled = true };
+            icon.BalloonTipClicked += delegate { if (told != null && Update.Waiting == null) Update.Open(); };
+            bool looked = false;
+            var quiet = DateTime.MinValue;                                 // the last time the game was seen
+            var tell = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
             tell.Tick += delegate
             {
-                string version = Update.Newer;
+                if (AddOns.Playing()) { quiet = DateTime.UtcNow; now = false; looked = false; }
+                else if (Home.Here && (now || DateTime.UtcNow - quiet > TimeSpan.FromSeconds(5)))
+                {
+                    if (Update.Waiting != null) { next = Update.Waiting; Application.Exit(); return; }
+                    string game = Home.GameFolder;
+                    foreach (var name in new[] { Products.Glass, Products.Quill })
+                        if (Products.Leaving(name))
+                            try { AddOns.Remove(game, name); Products.Left(name); }
+                            catch (Exception e) { if (!AddOns.Usual(e)) throw; }       // tried again in two seconds
+                    if (!looked && Update.On && game != null)              // once each time the game has closed
+                    {
+                        looked = true;
+                        try { AddOns.Put(game, AddOns.Behind(game), System.IO.Path.Combine(Home.Folder, "add-ons before")); }
+                        catch (Exception e)
+                        {
+                            if (!AddOns.Usual(e)) throw;
+                            icon.ShowBalloonTip(15000, "The add-ons are still the old ones", "Windows did not let the helper write to the game's folder. Click here for the download page.", ToolTipIcon.None);
+                            told = "";
+                        }
+                    }
+                }
+                bool here = Update.Waiting != null;                       // it is on this PC, and goes in once the game is closed
+                string version = here ? Update.Waiting : Update.Told;
                 bool fight;
                 lock (Lock) fight = Reader.Fighting(DateTime.UtcNow);
-                if (version == null || version == told || fight) return;
+                if (version == null || version == told || fight || here && !AddOns.Playing()) return;
                 told = version;
-                icon.ShowBalloonTip(15000, "Glasswright " + version + " is out", "Click here for the download page. Automatic updates are coming soon.", ToolTipIcon.None);
+                if (here) icon.ShowBalloonTip(15000, "Cloudchaser Addons " + version + " is ready", "Please close the game when it suits you. It updates itself, then you can play on.", ToolTipIcon.None);
+                else icon.ShowBalloonTip(15000, "Cloudchaser Addons " + version + " is out", "Click here for the download page.", ToolTipIcon.None);
             };
             // It is up, so now the older one's place in "Start with Windows" can move here.
             if (moved) try { StartWithWindows(true); } catch (Exception e) { if (!(e is UnauthorizedAccessException || e is System.Security.SecurityException || e is System.IO.IOException)) throw; }
@@ -138,44 +230,52 @@ static class Program
         }
     }
 
+    // A tick in the menu. What it needs goes into the game at once, and what is switched off comes out once the game is closed.
+    static void Use(string name)
+    {
+        bool on = !Products.On(name);
+        try { Products.Set(name, on); } catch (Exception e) { if (!AddOns.Usual(e)) throw; return; }
+        if (!on) return;
+        string game = Home.GameFolder, problem = AddOns.IsGame(game) ? Setup.Put(game, Touch.On) : null;
+        Open(name == Products.Quill);
+        if (game == null) MessageBox.Show("Its add-on is not in the game yet. Choose \"Put the add-ons in the game\" from this menu.", name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        else Setup.Tell(name, game, problem);
+    }
+
+    // The one that was asked for, or the one that is on.
+    static void Open(bool quill)
+    {
+        if (Products.On(Products.Quill) && (quill || !Products.On(Products.Glass))) OpenGuide();
+        else if (Products.On(Products.Glass)) OpenPanel();
+    }
+
+    // The guide stays on its own web page, where your ticks are. The word at the end tells it that this program is here.
+    static void OpenGuide() { Window(Products.GuidePage + "#live"); }
+
     // The second-screen edition, in a window of its own. Windows comes with Microsoft Edge, which can show a page without tabs or buttons.
     static void OpenPanel()
     {
-        string address = "http://127.0.0.1:" + Server.Port + "/";
+        Window("http://127.0.0.1:" + Server.Port + "/");
+    }
+    static void Window(string address)
+    {
         try { Process.Start("msedge.exe", "--app=" + address); }
         catch (System.ComponentModel.Win32Exception) { Process.Start(address); }       // no Edge: the usual browser will do
-    }
-
-    static Icon TrayIcon()
-    {
-        using (var b = new Bitmap(32, 32))
-        using (var g = Graphics.FromImage(b))
-        using (var lead = new Pen(Color.Black, 3))
-        {
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            Point top = new Point(16, 1), right = new Point(30, 16), bottom = new Point(16, 30), left = new Point(1, 16), middle = new Point(16, 16);
-            g.FillPolygon(Brushes.Gold, new[] { top, right, middle });
-            g.FillPolygon(Brushes.SteelBlue, new[] { right, bottom, middle });
-            g.FillPolygon(Brushes.White, new[] { bottom, left, middle });
-            g.FillPolygon(Brushes.DarkSlateGray, new[] { left, top, middle });
-            g.DrawPolygon(lead, new[] { top, right, bottom, left });
-            g.DrawLine(lead, top, bottom);
-            g.DrawLine(lead, left, right);
-            return Icon.FromHandle(b.GetHicon());
-        }
     }
 
     static bool StartsWithWindows() { return StartupPlace() != null; }
     static string StartupPlace()
     {
-        using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k == null ? null : k.GetValue(RunName) as string;
+        using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k == null ? null : (k.GetValue(RunName) ?? k.GetValue(RunBefore)) as string;
     }
-    static void StartWithWindows(bool on)
+    static void StartWithWindows(bool on) { StartWithWindows(Application.ExecutablePath, on); }
+    static void StartWithWindows(string program, bool on)
     {
         using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
         {
-            if (on) k.SetValue(RunName, "\"" + Application.ExecutablePath + "\"");
+            if (on) k.SetValue(RunName, "\"" + program + "\"");
             else k.DeleteValue(RunName, false);
+            k.DeleteValue(RunBefore, false);                               // the older name for the same entry
         }
     }
 
@@ -209,7 +309,7 @@ static class Program
 
     static string Press(int button)
     {
-        return Touch.Press(button, window, () => { lock (Lock) return Reader.Refusal(button, DateTime.UtcNow); });
+        return !Products.On(Products.Glass) ? "Glasswright is switched off" : Touch.Press(button, window, () => { lock (Lock) return Reader.Refusal(button, DateTime.UtcNow); });
     }
 
     static void Say(string s) { lock (Lock) status = s; }
@@ -246,7 +346,7 @@ static class Program
                 lock (Lock)
                 {
                     if (frame != null) { misses = 0; Reader.Take(frame, DateTime.UtcNow); }
-                    status = Reader.Live(DateTime.UtcNow) ? "Connected" : "Waiting for the Glasswright add-on";
+                    status = Reader.Live(DateTime.UtcNow) || !Products.On(Products.Glass) && Reader.GuideLive(DateTime.UtcNow) ? "Connected" : "Waiting for the add-on in the game";
                 }
                 Thread.Sleep(frame != null ? 30 : 150);
             }

@@ -1,11 +1,11 @@
-# Builds the four downloads on GitHub's own Windows machine.
+# Builds the downloads on GitHub's own Windows machine.
 # A change to the code only checks that everything still builds. A tag such as v1.0.0 also puts the downloads on its release.
 # If the tag has no release yet, that release stays a draft until it is published by hand.
 name: Build
 on:
   push:
     branches: [main]
-    paths: ["addon/**", "touch/**", "helper/**", "panel/**", "tools/**", ".github/workflows/**"]
+    paths: ["addon/**", "touch/**", "quill/**", "helper/**", "panel/**", "tools/**", ".github/workflows/**"]
     tags: ["v*"]
   workflow_dispatch:
 permissions:
@@ -17,25 +17,30 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Gather what goes inside the helper
+        shell: bash
+        run: |
+          version=$(python -c "import json; print(json.load(open('panel/manifest.json', encoding='utf-8'))['version'])")
+          python tools/pack.py "$version" parts
       - name: Build the helper
         shell: cmd
         run: |
           call helper\build.cmd < nul
-          if not exist "helper\Glasswright helper.exe" exit /b 1
+          if not exist "helper\Cloudchaser Addons.exe" exit /b 1
           exit /b 0
       - name: Make the downloads
         shell: bash
         run: |
           version=$(python -c "import json; print(json.load(open('panel/manifest.json', encoding='utf-8'))['version'])")
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
-          python tools/pack.py "$version" "helper/Glasswright helper.exe" out
+          python tools/pack.py "$version" "helper/Cloudchaser Addons.exe" out
           cat RELEASE-NOTES.md out/checksums.txt > notes.md
           cat out/checksums.txt
       - name: Look for private paths in the helper
         shell: bash
         run: |
-          if grep -aiE '[a-z]:\\(users|a)\\|\.pdb' "helper/Glasswright helper.exe"; then exit 1; fi
-          if tr -d '\000' < "helper/Glasswright helper.exe" | grep -aqiE '[a-z]:\\users'; then exit 1; fi
+          if grep -aiE '[a-z]:\\(users|a)\\|\.pdb' "helper/Cloudchaser Addons.exe"; then exit 1; fi
+          if tr -d '\000' < "helper/Cloudchaser Addons.exe" | grep -aqiE '[a-z]:\\users'; then exit 1; fi
       - name: Open it over the older versions
         shell: pwsh
         run: |
@@ -51,7 +56,7 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: |
-            helper/Glasswright helper.exe
+            helper/Cloudchaser Addons.exe
             out/*.zip
             out/*.icuewidget
       - name: Put the downloads on the release
@@ -66,3 +71,4 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget --draft --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
+          gh release upload "$GITHUB_REF_NAME" out/checksums.txt        # last: an updating helper waits for this file
