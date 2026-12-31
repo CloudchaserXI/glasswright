@@ -1,6 +1,6 @@
 # Changes
 
-## 1.1.1 (not released yet)
+## 1.1.1 (31 December 2026)
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.
 - The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.
 - Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.
