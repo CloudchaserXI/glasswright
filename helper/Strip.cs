@@ -154,7 +154,7 @@ public sealed class Strip
 
     // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
     // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
-    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 } };
+    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 }, { 'E', 4 } };
     public bool OnThePanel(int file)
     {
         string text, wanted = file.ToString();
@@ -199,6 +199,7 @@ public sealed class Strip
     public string Json(string status, string pictures, bool touch, string newer, DateTime now, string waiting = null, bool edge = false, bool off = false)
     {
         var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"newer\":").Append(Quote(newer ?? "")).Append(",\"waiting\":").Append(Quote(waiting ?? "")).Append(",\"edge\":").Append(Bool(edge)).Append(",\"live\":").Append(Bool(Live(now) && !off));
+        sb.Append(",\"clock\":").Append((long)(now.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds);      // this PC's own, which a phone's may not match
         if (off) return sb.Append(",\"blocks\":{}}").ToString();
         if (frame != null)
         {

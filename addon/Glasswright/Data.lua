@@ -356,7 +356,7 @@ local function buildQuests()
         elseif p and zone ~= "" and not goals[q.questID] and min(p[1], p[2], 1 - p[1], 1 - p[2]) > 0.03 then goals[q.questID] = zone end
         out[#out + 1] = row(q.questID, Num(q.level), done and 1 or 0, heading, Text(q.title),
           p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
-          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "", p and map)
+          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "", p and map, type(tag) == "table" and Num(tag.tagID))
       end
     end
   end
@@ -378,6 +378,7 @@ local function continent()
   if whole.of ~= map then whole.of, whole.map = map, continentOf(map) end
   return whole.map
 end
+LL.Continent = continent
 -- Where a spot on one map falls on another, from 0 to 1.
 local function onto(map, x, y, big)
   if not big then return nil end
@@ -386,6 +387,7 @@ local function onto(map, x, y, big)
   l, r, t, b = Num(l), Num(r), Num(t), Num(b)
   if l and r and t and b and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
 end
+LL.Onto = onto
 -- How many yards a map is across and down.
 local function yards(map)
   if not (map and CreateVector2D) then return nil end
@@ -520,7 +522,18 @@ local function buildWays()
   LL.SetBlock("D", out)
 end
 
-LL.builders = { W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
+-- "Y": the game's own clock, as minutes ahead of this PC's (so it only changes when one of them is set), and 1 by day, 0 by night.
+local function buildClock()
+  local hour, minute = Ask(GetGameTime)
+  hour, minute = Num(hour), Num(minute)
+  local day = Ask(C_DateAndTime and C_DateAndTime.IsDayTime)
+  local ahead = hour and minute and (hour * 60 + minute - floor(time() / 60)) % 1440
+  if ahead and LL.clock and math.abs(ahead - LL.clock) <= 1 then ahead = LL.clock end      -- the two do not turn over on the same second
+  LL.clock = ahead
+  LL.SetBlock("Y", { row(ahead, type(day) == "boolean" and (day and 1 or 0) or "") })
+end
+
+LL.builders = { Y = buildClock, W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
 
 -- ------------------------------------------------------------------ the fast part: 46 bytes of numbers in every frame
 local function guideDistance(g)          -- in yards; nil where the game gives no position or on another continent

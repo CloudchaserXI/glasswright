@@ -9,4 +9,7 @@ Core.lua
 Data.lua
 Trades.lua
 Session.lua
+Flight.lua
+Bosses.lua
+Dungeon.lua
 Run.lua

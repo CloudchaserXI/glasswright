@@ -155,9 +155,9 @@ end
 -- Anything longer than a few numbers travels as text, 49 bytes a frame. A block that changed goes first; the rest
 -- go round in turn, so a helper that starts late still fills in.
 LL.CHUNK = 49
-local ORDER = { "H", "Z", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "C", "K" }
+local ORDER = { "H", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "C", "K" }
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
-local TWICE = { "A", "Z", "D", "M", "S", "Q", "C", "K" }
+local TWICE = { "F", "A", "Z", "D", "M", "S", "Q", "C", "K" }
 local SELDOM = { C = true, K = true }       -- on every third round: only a program that starts late needs them
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }

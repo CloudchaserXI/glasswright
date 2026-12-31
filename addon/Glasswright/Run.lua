@@ -9,7 +9,7 @@ function LL.Want(kind, delay)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
 local Want = LL.Want
-local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "recipes" }       -- bags first: others count from them
+local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "recipes" }       -- bags first: others count from them
 local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
 
 -- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
@@ -49,7 +49,8 @@ local function onUpdate(_, elapsed)
   if sinceTick < TICK then return end
   sincePaint, sinceText, sinceRefresh = sincePaint + sinceTick, sinceText + sinceTick, sinceRefresh + sinceTick
   sinceTick = 0
-  if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
+  if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) Want("Y", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
+  LL.Try("event flight", LL.WatchFlight)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
   local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
@@ -78,8 +79,8 @@ end
 -- ------------------------------------------------------------------ events
 local events = {
   PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end end,
-  PLAYER_ENTERING_WORLD = function() LL.LogPlace() wantAll(2) end,
-  PLAYER_REGEN_ENABLED = function() wantAll(1) end,
+  PLAYER_ENTERING_WORLD = function() LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
+  PLAYER_REGEN_ENABLED = function() LL.LeaveFight() wantAll(1) end,
   ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
   MAP_EXPLORATION_UPDATED = function() Want("A", 1) end,
   ZONE_CHANGED = function() Want("Z") end,
@@ -87,7 +88,7 @@ local events = {
   QUEST_LOG_UPDATE = function() Want("Q", 1) end,
   QUEST_TURNED_IN = function(id) LL.SessionQuest(id) Want("N") Want("L") end,
   BAG_UPDATE_DELAYED = function() Want("B") Want("T", 0.8) Want("P", 1.5) end,
-  GET_ITEM_INFO_RECEIVED = function() Want("B", 2) Want("T", 2.3) Want("G", 2.6) end,
+  GET_ITEM_INFO_RECEIVED = function() Want("B", 2) Want("T", 2.3) Want("G", 2.6) Want("E", 3) end,
   UPDATE_INVENTORY_DURABILITY = function() Want("B", 1) Want("G", 1.2) end,
   MERCHANT_SHOW = function() Want("B", 0.3) end,
   MERCHANT_CLOSED = function() Want("B", 0.3) end,
@@ -105,7 +106,10 @@ local events = {
   WEAPON_ENCHANT_CHANGED = function() Want("T", 0.5) end,
   UNIT_AURA = function(unit) if unit == "player" then Want("T", 0.5) end end,
   HEARTHSTONE_BOUND = function() Want("I") end,
+  DIEL_CYCLE_CHANGED = function() Want("Y", 0) end,
+  TAXIMAP_OPENED = function() LL.ReadNodes() end,
 }
+for name, fn in pairs(LL.dungeonEvents) do events[name] = fn end
 LL.events = events
 local listener = CreateFrame("Frame")
 for name in pairs(events) do pcall(listener.RegisterEvent, listener, name) end     -- an event the game lacks is skipped
