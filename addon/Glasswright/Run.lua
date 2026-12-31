@@ -9,7 +9,7 @@ function LL.Want(kind, delay)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
 local Want = LL.Want
-local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "recipes" }       -- bags first: others count from them
+local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "J", "recipes" }       -- bags first: others count from them
 local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
 
 -- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
@@ -88,7 +88,7 @@ local events = {
   QUEST_LOG_UPDATE = function() Want("Q", 1) end,
   QUEST_TURNED_IN = function(id) LL.SessionQuest(id) Want("N") Want("L") end,
   BAG_UPDATE_DELAYED = function() Want("B") Want("T", 0.8) Want("P", 1.5) end,
-  GET_ITEM_INFO_RECEIVED = function() Want("B", 2) Want("T", 2.3) Want("G", 2.6) Want("E", 3) end,
+  GET_ITEM_INFO_RECEIVED = function() Want("B", 2) Want("T", 2.3) Want("G", 2.6) Want("E", 3) Want("J", 3.2) end,
   UPDATE_INVENTORY_DURABILITY = function() Want("B", 1) Want("G", 1.2) end,
   MERCHANT_SHOW = function() Want("B", 0.3) end,
   MERCHANT_CLOSED = function() Want("B", 0.3) end,

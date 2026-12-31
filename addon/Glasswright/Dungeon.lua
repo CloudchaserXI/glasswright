@@ -1,6 +1,7 @@
 -- Glasswright: the dungeon you are in. Its bosses, which of them are down, and what each has dropped.
--- Drops are written down as you see them, in this PC's own settings file. If AtlasLoot is installed, its list is shown as well: it is read
--- from that add-on while you play, and nothing of it is kept or copied.
+-- The drops come from the list in Drops.lua, and those you have seen yourself are written down in this PC's own settings file.
+-- If Dungeon Journal is installed, its maps of the dungeons that are new in Forever are shown, because the game has none for those. They are
+-- read from that add-on while you play, and nothing of it is kept or copied.
 local ADDON, LL = ...
 local Num, Text, True, Ask = LL.Num, LL.Text, LL.True, LL.Ask
 local AGAIN = 4 * 3600           -- away for longer than this, and the bosses are taken to be back
@@ -18,64 +19,107 @@ local function creature(guid)
   return tonumber(id), tonumber(place), tonumber(copy)
 end
 
--- ------------------------------------------------------------------ AtlasLoot, if it is there
-local asked
-local function atlas(map, mayLoad)
-  local db = AtlasLoot and AtlasLoot.ItemDB and AtlasLoot.ItemDB.Storage
-  if type(db) ~= "table" then return nil end
-  if mayLoad and not asked and not LL.InCombat() then asked = true Ask(C_AddOns and C_AddOns.LoadAddOn or LoadAddOn, "AtlasLootClassic_DungeonsAndRaids") end
-  local found
-  for _, module in pairs(db) do
-    for key, place in pairs(type(module) == "table" and module or {}) do
-      if key ~= "__atlaslootdata" and type(place) == "table" and rawget(place, "InstanceID") == map and type(place.items) == "table" then
-        found = found or {}
-        found[#found + 1] = place
-      end
-    end
+-- ------------------------------------------------------------------ Dungeon Journal, if it is there
+-- It keeps the wings of some dungeons apart, as "Dire Maul: East", so there can be several answers. A map of its own is named by its
+-- file; for the rest it names the game's pieces, and the first of those says which floor of ours is meant.
+local journalOf
+local ALSO = { [109] = "sunkentemple" }          -- where the game's name for a place is not the usual one
+local function journal(map, name)
+  local J = ForeverDungeonJournal_NS
+  local maps = type(J) == "table" and type(J.DUNGEON_MAPS) == "table" and J.DUNGEON_MAPS
+  if not maps or name == "" then return nil end
+  if journalOf and journalOf.map == map then return journalOf end
+  local ours, first = LL.MAPS[map], {}
+  for n, f in ipairs(ours or {}) do first[tonumber(f[2]:match("^%d+"))] = n end
+  local out, want = { map = map, floors = {}, bosses = {}, others = {} }, ALSO[map] or plain(name):gsub("^the", "")
+  local function told(b, floor)
+    local key = plain(b.name)
+    local had = out.bosses[key]
+    if not had then had = { id = Num(b.npcID), name = b.name } out.bosses[key] = had out.bosses[#out.bosses + 1] = had end
+    if floor and Num(b.x) and Num(b.y) and not had.at then had.at = { floor, b.x, b.y } end
+    had.id = had.id or Num(b.npcID)
+    return had
   end
-  return found
-end
-local function atlasBosses(map, mayLoad)
-  local list, by = {}, {}
-  for _, place in ipairs(atlas(map, mayLoad) or {}) do
-    for _, b in ipairs(place.items) do
-      local id = type(b) == "table" and (Num(b.npcID) or type(b.npcID) == "table" and Num(b.npcID[1]))
-      if id and type(b.name) == "string" and not by[id] then
-        local boss, seen = { id = id, name = Text((b.name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))), items = {} }, {}
-        for difficulty, rows in pairs(b) do
-          if type(difficulty) == "number" and type(rows) == "table" then
-            for _, r in ipairs(rows) do
-              local item = type(r) == "table" and Num(r[2])
-              if item and not seen[item] then seen[item] = true boss.items[#boss.items + 1] = item end
+  for key, spec in pairs(maps) do
+    if type(key) == "string" and type(spec) == "table" and type(spec.floors) == "table" then
+      local same, floors = plain((key:gsub(":.*", ""))):find(want, 1, true) ~= nil, {}
+      for n, f in ipairs(spec.floors) do
+        local file = type(f.tiles) == "string" and Num((Ask(GetFileIDFromPath, f.tiles .. "1")))
+        if file and first[file] then floors[n] = first[file] same = true
+        elseif same and type(f.texture) == "string" then
+          local own = { Text(f.label), (f.texture:gsub("\\", "/"):gsub("%.blp$", "")), Num(f.texRight) or 1, Num(f.texBottom) or 1 }
+          if not ours then out.floors[#out.floors + 1] = own floors[n] = #out.floors
+          else                                 -- both have a map of it: whichever places more of the bosses is shown
+            own.bosses = {}
+            for _, b in ipairs(type(spec.bosses) == "table" and spec.bosses or {}) do
+              if type(b.name) == "string" and (Num(b.floor) or 1) == n and Num(b.x) and Num(b.y) then own.bosses[plain(b.name)] = b end
             end
+            out.others[#out.others + 1] = own
           end
         end
-        by[id] = boss
-        list[#list + 1] = boss
+      end
+      if same then
+        for _, b in ipairs(type(spec.bosses) == "table" and spec.bosses or {}) do if type(b.name) == "string" then told(b, floors[Num(b.floor) or 1]) end end
       end
     end
   end
-  return list, by
+  journalOf = out
+  return out
 end
 
 -- ------------------------------------------------------------------ who is here
--- The list for one place: ours, then any that AtlasLoot has and we do not, then those met here before that nobody knew.
-local function bossesOf(map, mayLoad)
+-- The list for one place: ours, or else what Dungeon Journal says, then those met here before that nobody knew.
+local function dropsOf(id)
+  local out = {}
+  for item in ((LL.DROPS or {})[id] or ""):gmatch("%d+") do out[#out + 1] = tonumber(item) end
+  return out
+end
+local function bossesOf(map)
   local out, have = {}, {}
-  local function add(id, name, items)
+  local function add(id, name)
     if have[id] or have[plain(name)] then return end
-    out[#out + 1] = { id = id, name = name, items = items }
+    out[#out + 1] = { id = id, name = name, items = dropsOf(id) }
     have[id], have[plain(name)] = true, true
   end
-  local list, by = atlasBosses(map, mayLoad)
+  local r = run()
+  local J = journal(map, r and r.map == map and r.name or "") or { bosses = {} }
   for _, b in ipairs(LL.BOSSES[map] or {}) do
-    if type(b) == "string" then out[#out + 1] = { wing = b } else add(b[1], b[2], by[b[1]] and by[b[1]].items) end
+    if type(b) == "string" then out[#out + 1] = { wing = b } else add(b[1], b[2]) end
   end
-  if not LL.BOSSES[map] then for _, b in ipairs(list) do add(b.id, b.name, b.items) end end
+  if not LL.BOSSES[map] then
+    for _, b in ipairs(J.bosses) do add(b.id or "j" .. plain(b.name), b.name) end
+  end
   for _, b in ipairs(book("bosses")[map] or {}) do add(b[1], b[2]) end
-  return out, #list > 0
+  local places = {}
+  for name, at in pairs(LL.PLACES[map] or {}) do places[plain(name)] = at end
+  for _, b in ipairs(out) do
+    if b.name then b.at = (J.bosses[plain(b.name)] or {}).at or places[plain(b.name)] end
+  end
+  local floors, other = LL.MAPS[map] or J.floors or {}, false
+  for _, own in ipairs(J.others or {}) do
+    local mine, theirs = 0, 0
+    for _, b in ipairs(out) do if b.name and own.bosses[plain(b.name)] then theirs = theirs + 1 if b.at then mine = mine + 1 end end end
+    if theirs > mine then
+      if not other then other = {} for n, f in ipairs(floors) do other[n] = f end end
+      other[#other + 1] = own
+      for _, b in ipairs(out) do local at = b.name and own.bosses[plain(b.name)] if at then b.at = { #other, at.x, at.y } end end
+    end
+  end
+  if other then                                -- a floor of ours with nobody left on it goes
+    local now, new = {}, {}
+    for n, f in ipairs(other) do
+      for _, b in ipairs(out) do if b.at and b.at[1] == n then new[#new + 1] = f now[n] = #new break end end
+    end
+    for _, b in ipairs(out) do if b.at then b.at = { now[b.at[1]], b.at[2], b.at[3] } end end
+    floors = new
+  end
+  return out, floors
 end
 local function byId(list, id) for _, b in ipairs(list) do if b.id and (b.id == id or b.id == "n" .. tostring(id)) then return b end end end
+-- The one a fight was with. Several creatures can share a fight, and any of them will do.
+local function byFight(list, fight)
+  for _, id in ipairs((LL.FIGHTS or {})[fight] or {}) do local b = byId(list, id) if b then return b end end
+end
 -- "Sneed" is part of "Sneed's Shredder", so the longest name that fits is the one meant.
 local function byName(list, text, whole, leads)
   local best
@@ -140,6 +184,7 @@ function LL.EnterDungeon()
     r.inside = nil
   end
   LL.Want("E", 0.5)
+  LL.Want("J", 1)
 end
 
 local events = LL.dungeonEvents or {}
@@ -149,7 +194,7 @@ events.ENCOUNTER_END = function(id, name, _, _, won)
   id, name = Num(id), Text(name)
   if not (r and r.inside and id and name ~= "") or LL.Hidden(won) or won ~= 1 and won ~= true then return end
   local list = bossesOf(r.map)
-  local boss = byName(list, name, true) or byName(list, name)
+  local boss = byName(list, name, true) or byFight(list, id) or byName(list, name)
   if not boss then
     -- Where the names are known in English only, another language would list everybody twice.
     local language = Text(Ask(GetLocale))
@@ -190,35 +235,78 @@ end
 events.NAME_PLATE_UNIT_ADDED = function(unit) local r = run() if r and r.inside and not r.copyRead then if look(Ask(UnitGUID, unit)) then r.copyRead = true end end end
 function LL.LeaveFight() events.PLAYER_TARGET_CHANGED() end
 
--- "E": the dungeon you are in, or were in last: its number, its name, 1 if you are in it, and "atlas" if AtlasLoot's list is there too.
--- Then "wing", a name; "boss", its number, name, 1 if it is down, how often you have beaten it; and under each boss "item", its number, name,
--- quality, picture, what it is, the level it asks for, and how often you have seen it drop.
+-- One thing a boss drops, or nothing while the game has yet to fetch it.
+local function item(id, seen)
+  local name, _, quality, _, needs, _, sort, _, place, picture = Ask(ItemInfo, id)
+  name = Text(name)
+  if name == "" then return nil end
+  local worn = Text(place) ~= "" and Text(_G[Text(place)]) or ""
+  return LL.Row("item", id, name, Num(quality), Num(picture), worn ~= "" and worn ~= Text(sort) and worn .. ", " .. Text(sort) or Text(sort), Num(needs), seen)
+end
+local asks = {}
+local function again(kind, waiting)
+  if waiting and (asks[kind] or 0) < 6 then asks[kind] = (asks[kind] or 0) + 1 LL.Want(kind, 3) elseif not waiting then asks[kind] = nil end
+end
+
+-- "E": the dungeon you are in, or were in last: its number, its name, and 1 if you are in it. Then "floor" for each picture of its map:
+-- a name and the numbers of its pieces, or the file and how much of it is used, across and down; "wing", a name; "boss", its number, name,
+-- 1 if it is down, how often you have beaten it, and its place on the map: which floor, across, down. Under each boss "item", for what you
+-- have seen it drop: its number, name, quality, picture, what it is, the level it asks for, and how often.
 function LL.builders.E()
   local r = run()
   if not r then return LL.SetBlock("E", {}) end
   if not LL.BOSSES then return end
-  local list, more = bossesOf(r.map, r.inside)
-  local out, waiting = { LL.Row(r.map, r.name, r.inside and 1 or 0, more and "atlas" or "") }, false
+  local list, floors = bossesOf(r.map)
+  local out, waiting = { LL.Row(r.map, r.name, r.inside and 1 or 0) }, false
+  for _, f in ipairs(floors) do out[#out + 1] = LL.Row("floor", f[1], f[2], f[3], f[4]) end
   for _, b in ipairs(list) do
     if b.wing then out[#out + 1] = LL.Row("wing", b.wing)
     else
       local d = book("drops")[b.id] or { n = 0, items = {} }
-      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n)
-      local ids, seen = {}, {}
-      for id in pairs(d.items) do ids[#ids + 1] = id seen[id] = true end
+      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n, b.at and b.at[1], b.at and ("%.4f"):format(b.at[2]), b.at and ("%.4f"):format(b.at[3]))
+      local ids = {}
+      for id in pairs(d.items) do ids[#ids + 1] = id end
       table.sort(ids, function(x, y) if d.items[x] ~= d.items[y] then return d.items[x] > d.items[y] end return x < y end)
-      for _, id in ipairs(b.items or {}) do if not seen[id] then seen[id] = true ids[#ids + 1] = id end end
       for i = 1, math.min(20, #ids) do
-        local name, _, quality, _, needs, _, sort, _, place, picture = Ask(ItemInfo, ids[i])
-        name = Text(name)
-        if name == "" then waiting = true
-        else
-          local worn = Text(place) ~= "" and Text(_G[Text(place)]) or ""
-          out[#out + 1] = LL.Row("item", ids[i], name, Num(quality), Num(picture), worn ~= "" and worn ~= Text(sort) and worn .. ", " .. Text(sort) or Text(sort), Num(needs), d.items[ids[i]] or 0)
-        end
+        local row = item(ids[i], d.items[ids[i]])
+        if row then out[#out + 1] = row else waiting = true end
       end
     end
   end
-  if waiting and (r.asks or 0) < 6 then r.asks = (r.asks or 0) + 1 LL.Want("E", 3) elseif not waiting then r.asks = nil end      -- the game fetches what it does not know yet
+  again("E", waiting)
   LL.SetBlock("E", out)
+end
+
+-- "J": all that the bosses of the dungeon you are in drop. The dungeon's number, then "boss", its number, and "item" as above. Then "shared",
+-- with the numbers of some bosses, and "item" for what more than one of them drops. It is long
+-- and never changes in there, so it goes on its own: a boss that falls does not wait for it.
+function LL.builders.J()
+  local r = run()
+  if not (r and r.inside) then return LL.SetBlock("J", {}) end
+  if not LL.BOSSES then return end
+  local out, waiting, here = { LL.Row(r.map) }, false, bossesOf(r.map)
+  for _, b in ipairs(here) do
+    if b.id and #b.items > 0 then
+      out[#out + 1] = LL.Row("boss", b.id)
+      for _, id in ipairs(b.items) do
+        local row = item(id)
+        if row then out[#out + 1] = row else waiting = true end
+      end
+    end
+  end
+  for _, s in ipairs(LL.SHARED or {}) do
+    local whose = {}
+    for _, b in ipairs(here) do
+      for _, id in ipairs(b.id and s[2] or {}) do if b.id == id then whose[#whose + 1] = id break end end
+    end
+    if #whose > 0 then
+      out[#out + 1] = LL.Row("shared", table.concat(whose, ","))
+      for id in s[1]:gmatch("%d+") do
+        local row = item(tonumber(id))
+        if row then out[#out + 1] = row else waiting = true end
+      end
+    end
+  end
+  again("J", waiting)
+  LL.SetBlock("J", out)
 end

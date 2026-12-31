@@ -2,11 +2,14 @@
 
 ## 1.2.0 (not out yet)
 - Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.
-- Dungeons: a new page. It lists the bosses of the dungeon you are in, ticks them off as they fall, and shows what each one drops, with your dungeon quests beside it. It opens by itself when you walk into a dungeon, unless you switch that off.
-- Dungeons: the drops are the ones you have seen, written down as you play. If you have the AtlasLoot addon, its list is shown as well.
-- Map: on a flight, a countdown to the landing, where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.
-- Resting: every class window has something of its own while you rest at an inn or in a city. Embers rise from the brazier, the town's windows light up, leaves fall.
+- Dungeons: walk into one and the Map page becomes its map, with a number on each boss and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.
+- Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.
+- Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.
+- Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.
+- Campfires: settle by one and its light plays up your class window. The panel counts down the minutes left on your camp benefits.
+- Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.
 - The glass follows the game's own time of day: a light moves across it with the hours, and it dims at night. You can switch it off.
+- Worn gear cracks the glass itself: the panes split and lose pieces inside their leads.
 - A camera button saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
 
 ## 1.1.1 (31 December 2026)

@@ -25,12 +25,12 @@ public static class Phone
     static string code;                                            // what the picture on the screen says, or null while it is not up
     static TcpListener listener;
     static Func<string> json;
-    static Func<int, byte[]> art;
+    static Func<string, byte[]> art;
 
     public static bool On { get { lock (One) return on; } }
     public static List<Device> Devices { get { lock (One) return new List<Device>(devices); } }
 
-    public static void Start(string folder, Func<string> feed, Func<int, byte[]> pictures)
+    public static void Start(string folder, Func<string> feed, Func<string, byte[]> pictures)
     {
         json = feed; art = pictures; note = Path.Combine(folder, "phones and tablets.txt");
         lock (One)
@@ -182,7 +182,6 @@ public static class Phone
             else if (parts.Length == 3 && first[0] == "GET" && Known(parts[1]))
             {
                 string rest = "/" + parts[2], type;
-                int file;
                 var page = Server.Page(rest, out type);
                 status = "200 OK";
                 if (page != null)
@@ -193,7 +192,7 @@ public static class Phone
                 else if (rest == "/glasswright") { body = Encoding.UTF8.GetBytes(json()); kind = "application/json; charset=utf-8"; }
                 else
                 {
-                    var picture = rest.StartsWith("/glasswright/art/") && int.TryParse(rest.Substring("/glasswright/art/".Length), out file) ? art(file) : null;
+                    var picture = rest.StartsWith("/glasswright/art/") ? art(rest.Substring("/glasswright/art/".Length)) : null;
                     if (picture != null) { body = picture; kind = "image/png"; keep = "private, max-age=86400"; }
                     else { status = "404 Not Found"; body = new byte[0]; }
                 }

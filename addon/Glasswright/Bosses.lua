@@ -1,6 +1,6 @@
 -- Glasswright: who waits in the old dungeons, by the game's own number for each place, roughly in the order they are met.
--- { number of the creature, name }; a name on its own begins a wing. Only names: what they drop is written down as you play.
--- A dungeon that is not here, or a boss missing from it, joins the page the first time you beat one.
+-- { number of the creature, name }; a name on its own begins a wing. What they drop, and the places that are new in Forever, are in Drops.lua.
+-- A boss missing from here joins the page the first time you beat it.
 local ADDON, LL = ...
 LL.BOSSES = {
   [389] = { { 11517, "Oggleflint" }, { 11520, "Taragaman the Hungerer" }, { 11518, "Jergosh the Invoker" }, { 11519, "Bazzalan" } },

@@ -18,7 +18,7 @@ h2::before{content:"";width:13px;height:13px;transform:rotate(45deg);background:
 h2 small,h2 button{margin-left:auto}
 small,.dim{font:500 25px/1.2 Alegreya,"Segoe UI",sans-serif;color:#cfd2d2}
 .cutoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-h2 button,#zoom button,#layers button,#setup .step button{height:48px;padding:0 18px;background:linear-gradient(#3a414b,#1b1f26);border:2px solid #07080b;outline:1px solid #79818a;border-radius:5px;color:#f7f2e6;font:700 24px Alegreya,"Segoe UI",sans-serif;box-shadow:inset 0 1px 0 #8f979f}
+h2 button,#zoom button,#layers button,#floor,#setup .step button{height:48px;padding:0 18px;background:linear-gradient(#3a414b,#1b1f26);border:2px solid #07080b;outline:1px solid #79818a;border-radius:5px;color:#f7f2e6;font:700 24px Alegreya,"Segoe UI",sans-serif;box-shadow:inset 0 1px 0 #8f979f}
 
 button.touch{height:52px;padding:0 20px;flex:none;white-space:nowrap;background:linear-gradient(color-mix(in srgb,var(--a) 34%,#2b313a),#1b1f26);border:2px solid #07080b;outline:1px solid var(--a);border-radius:5px;color:#fffaf0;font:700 24px Alegreya,"Segoe UI",sans-serif}button.touch.off{opacity:.5}#town button.touch{height:56px;font-size:23px}.ways{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}#town .ways button.touch{height:auto;padding:0 8px 0 6px;display:flex;align-items:center;gap:7px;text-align:left;font-size:22px;line-height:1.02;white-space:normal}.ways small{display:block;font-size:20px;font-weight:500}.ways .ico{width:38px;height:38px}
 nav{position:absolute;left:24px;top:24px;width:146px;height:672px;display:flex;flex-direction:column;gap:8px}
@@ -159,8 +159,8 @@ nav,.head{z-index:2}
 
 /* resting: what each window does then */
 #rest{left:0;top:0;width:520px;height:664px;pointer-events:none;clip-path:path("M4 660V170Q34 34 260 4Q486 34 516 170V660Z");animation:come 2s}
-#resting{display:none;left:50%;bottom:22px;transform:translateX(-50%);padding:3px 18px;font-size:25px}
-@keyframes come{from{opacity:0}}@keyframes lamp{0%,72%{opacity:1}80%,92%{opacity:.12}100%{opacity:1}}@keyframes star{0%,100%{opacity:.1;transform:scale(.7)}50%{opacity:1;transform:none}}@keyframes ember{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(14px,-190px)}}@keyframes mote{0%{opacity:0;transform:none}25%{opacity:.9}100%{opacity:0;transform:translateY(-260px)}}@keyframes breath{0%,100%{opacity:.45}50%{opacity:1}}@keyframes fly{0%,100%{transform:none;opacity:0}20%,60%{opacity:1}40%{opacity:.25}50%{transform:translate(46px,-34px)}75%{transform:translate(-18px,-52px);opacity:.8}}@keyframes turn{to{transform:rotate(360deg)}}@keyframes leaf{0%{transform:translate(0,-50px) rotate(0)}50%{transform:translate(58px,320px) rotate(190deg)}100%{transform:translate(-12px,700px) rotate(400deg)}}
+#resting{display:none;white-space:nowrap;left:50%;bottom:22px;transform:translateX(-50%);padding:3px 18px;font-size:25px}
+.hearth{animation:hearth 3.1s ease-in-out infinite}.hearth.two{animation:hearth 1.9s ease-in-out -.7s infinite reverse}@keyframes hearth{0%,100%{opacity:.5}18%{opacity:.85}31%{opacity:.6}52%{opacity:1}68%{opacity:.55}84%{opacity:.8}}@keyframes come{from{opacity:0}}@keyframes lamp{0%,72%{opacity:1}80%,92%{opacity:.12}100%{opacity:1}}@keyframes star{0%,100%{opacity:.1;transform:scale(.7)}50%{opacity:1;transform:none}}@keyframes ember{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(14px,-190px)}}@keyframes mote{0%{opacity:0;transform:none}25%{opacity:.9}100%{opacity:0;transform:translateY(-260px)}}@keyframes breath{0%,100%{opacity:.45}50%{opacity:1}}@keyframes fly{0%,100%{transform:none;opacity:0}20%,60%{opacity:1}40%{opacity:.25}50%{transform:translate(46px,-34px)}75%{transform:translate(-18px,-52px);opacity:.8}}@keyframes turn{to{transform:rotate(360deg)}}@keyframes leaf{0%{transform:translate(0,-50px) rotate(0)}50%{transform:translate(58px,320px) rotate(190deg)}100%{transform:translate(-12px,700px) rotate(400deg)}}
 .lamp{animation:lamp 11s infinite}.star{fill:#fff8dc;animation:star 5s ease-in-out infinite;transform-origin:0 0}.ember{fill:#ffc25a;animation:ember 6s linear infinite}.mote{fill:#fff3c4;animation:mote 6s linear infinite}.breath{animation:breath 5s ease-in-out infinite}.fly{animation:fly 9s ease-in-out infinite}.turn{animation:turn 90s linear infinite;transform-origin:0 0}.leaf{animation:leaf 12s linear infinite}
 @media (prefers-reduced-motion:reduce){#rest *{animation:none!important}.leaf{display:none}}
 
@@ -168,14 +168,26 @@ nav,.head{z-index:2}
 .air{flex:1;display:flex;align-items:center;gap:20px;min-height:0}.air b{white-space:nowrap}#guide .air b{display:block;font-size:44px;line-height:1}.air canvas{flex:1;min-width:0;height:34px}
 #world b{position:absolute;display:none;width:44px;height:44px;margin:-22px;background:url(../art/mark-flight.webp) center/contain no-repeat;filter:drop-shadow(0 0 3px #000)}
 
-/* the dungeon page */
-nav.seven button{padding-bottom:6px;font-size:21px}nav.seven img{width:64px;height:64px;margin-left:-32px}
-#boss-box{left:188px;top:126px;width:830px;height:570px}#loot-box{left:1030px;top:126px;width:964px;height:570px}#dq-box{left:2006px;top:126px;width:530px;height:570px}
-#moreBoss,#moreLoot{display:none}#fallen+button,#lootNote+button{margin-left:16px}
-#bosses,#loot{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}#bosses>.empty,#loot>.empty{grid-area:1/1/-1/-1}
-#dq{flex:1;min-height:0;display:flex;flex-direction:column}#bosses .r,#loot .r,#dq .r{max-height:78px;background:none;border-top:1px solid rgba(190,200,210,.16)}#bosses .r.on{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 40%,transparent),transparent)}#bosses .down b{opacity:.72}
-#bosses h3{align-self:end;font:700 27px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding-bottom:6px;text-shadow:0 2px 3px #000;white-space:nowrap}
+/* the map, in a dungeon */
+#dq-box,#loot-box,#plan,#bosses,#floor{display:none}.inside #plan{display:block}
+.inside #guide,.inside #near,.inside #town,.inside #real,.inside #land,.inside #marks,.inside #arrive,.inside #spot,.inside #zoom,.inside #layers,.inside #world{display:none!important}
+.inside #dq-box,.inside #loot-box{display:flex}.inside #where{z-index:3}
+.inside #mapBox{width:831px}#dq-box{left:1031px;top:126px;width:456px;height:570px;padding:32px 32px 28px}#loot-box{left:1499px;top:126px;width:1037px;height:570px;padding:30px 34px 28px}
+#plan{position:absolute;inset:0;margin:auto}#plan canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#pins{position:absolute;inset:0}#pins svg{display:block}
+#pins g{cursor:pointer}#pins .reach{fill:transparent}#pins .disc{fill:#14181f;stroke:#fff6da;stroke-width:3}#pins .ring{fill:none;stroke:#0b0c0e;stroke-width:12}#pins .on .ring{stroke:var(--a);stroke-width:6}#pins .down .disc{fill:#fff6da;stroke:#0b0c0e}
+#pins .no{font:800 24px Alegreya,"Segoe UI",sans-serif;fill:#fff;text-anchor:middle}#pins .tick{fill:none;stroke:#14181f;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}#pins .name{font:800 27px Alegreya,"Segoe UI",sans-serif;fill:#fff;stroke:#0b0c0e;stroke-width:7;paint-order:stroke;stroke-linejoin:round}
+#floor{position:absolute;left:18px;bottom:16px;height:52px;padding:0 18px;font-size:24px;z-index:3;white-space:pre}
+#where.right,#floor.right{left:auto;right:18px}.inside #nomap{top:auto;bottom:16px}
+.inside #bosses{position:absolute;inset:84px 20px 14px;display:grid;grid-auto-flow:column;grid-template:repeat(6,minmax(0,1fr))/repeat(2,minmax(0,1fr));column-gap:28px}#bosses>.empty,#loot>.empty{grid-area:1/1/-1/-1}
+#names{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none;margin-bottom:16px}#names h3{grid-column:1/-1;font:700 27px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding-top:8px}
+#names button{display:flex;align-items:center;gap:9px;height:46px;padding:0 10px 0 7px;min-width:0;background:linear-gradient(#2d333c,#1b1f26);border:2px solid #07080b;outline:1px solid #828a92;border-radius:5px;color:#fffaf0;font:700 23px Alegreya,"Segoe UI",sans-serif;text-align:left}
+#names .cutoff{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}#names u{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #fff6da;font:800 19px/27px Alegreya,"Segoe UI",sans-serif;text-align:center;text-decoration:none}
+#names .down u{background:#fff6da;color:#14181f}#names .down .cutoff{opacity:.72}#names .on{outline:3px solid var(--a)}#names [data-more]{justify-content:center;text-align:center;white-space:pre}
+#moreLoot{display:none}#lootNote+button{margin-left:16px}
+#loot{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+#bosses .r,#loot .r{max-height:78px;background:none;border-top:1px solid rgba(190,200,210,.16)}#bosses .r.on{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 40%,transparent),transparent)}#bosses .down b{opacity:.72}
 #loot .r{gap:14px}#loot .r>b{font-size:24px}#loot .two small,#bosses .two small{font-size:22px}
+#dq{flex:1;min-height:0;overflow:hidden}#dq .rest{font-size:24px}
 
 /* on a screen of the usual shape, 2560 by 1440 */
 #stage.tall{height:1440px}
@@ -194,9 +206,9 @@ nav.seven button{padding-bottom:6px;font-size:21px}nav.seven img{width:64px;heig
 .tall .glow{--k:1.7}.tall #quests .glow{--x:1996px;--y:679px}.tall #bags .glow{--x:1665px;--y:792px}.tall #crafting .glow{--x:2305px;--y:718px}
 .tall #hourglass{left:1245px;top:351px;width:369px;height:600px}
 .tall #settings{height:840px;top:300px}
-.tall nav.seven button{font-size:26px}.tall nav.seven img{width:128px;height:128px;margin-left:-64px;top:16px}
-.tall #boss-box{width:760px;height:1290px}.tall #bosses{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(17,minmax(0,1fr))}.tall #loot-box{left:960px;width:1576px;height:770px}.tall #loot{grid-template-rows:repeat(8,minmax(0,1fr))}.tall #dq-box{left:960px;top:908px;width:1576px;height:508px}.tall #dq{display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr));column-gap:44px}
-.tall #dungeons .two b{font-size:30px}.tall #dungeons .two small{font-size:25px}.tall #loot .pic{width:58px;height:58px}.tall #guide .air b{font-size:52px}
+.tall .inside #mapBox{width:1780px}.tall #dq-box{left:1980px;width:556px;height:470px}.tall #names button{font-size:21px;gap:7px;padding:0 5px 0 6px}.tall #loot-box h2{font-size:32px}.tall #loot-box{left:1980px;top:608px;width:556px;height:808px}.tall #names{grid-template-columns:repeat(2,minmax(0,1fr))}.tall #loot{grid-template:repeat(7,minmax(0,1fr))/minmax(0,1fr)}
+.tall #bosses{grid-template-rows:repeat(12,minmax(0,1fr))}.tall #bosses .two b{font-size:34px}.tall #bosses .two small{font-size:28px}.tall #dq .q{--q:1}
+.tall #guide .air b{font-size:52px}
 #setup .step button{white-space:nowrap;flex:none}
 .tall #setup{height:1392px;padding:90px 110px}.tall #setup h2{font-size:84px;margin-bottom:26px}.tall #setup .step{font-size:46px;gap:38px}.tall #setup .step b{width:330px}.tall #setup .step i{font-size:42px;line-height:62px;width:68px;height:68px}.tall #setup button{height:66px;font-size:34px;padding:0 28px}
 
@@ -232,7 +244,7 @@ nav.seven button{padding-bottom:6px;font-size:21px}nav.seven img{width:64px;heig
 #stage.lean #setup>canvas,#stage.lean #settings>canvas{display:none}
 .lean #setup h2,.lean #settings h2{font-size:42px;white-space:normal}.lean #setup .step{flex:none;flex-wrap:wrap;gap:4px 20px;font-size:28px;padding:16px 0}.lean #setup .step b{width:170px}.lean #setup .step span{flex:1 1 280px}
 .wide #setup .step{flex-wrap:nowrap}
-.lean nav.seven button{font-size:19px}.lean nav.seven img{width:62px;height:62px;margin-left:-31px}
-.lean #bosses,.lean #loot,.lean #dq{flex:none;display:block}.wide #dq-box{grid-column:1/-1}.lean #bosses h3{padding:16px 0 8px}
+.lean #loot,.lean #dq{flex:none;display:block}.lean .inside #bosses{position:static;display:block;padding:78px 12px 8px}.lean #loot-box{order:1}.lean #dq-box{order:2}#stage.lean.wide .inside #mapBox{grid-row:1/4}
+.lean #names{grid-template-columns:repeat(2,minmax(0,1fr))}.lean #names button{height:60px}.lean #floor{height:60px}
 .lean .air{min-height:60px}
 .lean #settings .all{flex:none;columns:1}.wide #settings .all{columns:2}.lean #settings .set{min-height:76px}

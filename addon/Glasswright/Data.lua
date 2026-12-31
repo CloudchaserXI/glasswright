@@ -202,18 +202,32 @@ local BUFFS = {
   MAGE = { { "owl", 1459, 23028 }, { "snow", 168, 7302 }, { "crystal", 6117 } },
 }
 local function spellName(id) return Text((Ask(C_Spell and C_Spell.GetSpellName or GetSpellInfo, id))) end
-local function buffNames()
+local function buffNames()                            -- what is up, by name and by number, each with when it ends (0 if it does not say)
   local up = {}
   for i = 1, 40 do
-    local name
+    local name, id, ends = ""
     if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
       local aura = Ask(C_UnitAuras.GetBuffDataByIndex, "player", i)
-      name = type(aura) == "table" and Text(aura.name) or ""
-    else name = Text((Ask(UnitBuff, "player", i))) end
-    if name == "" then break end
-    up[name] = true
+      if type(aura) ~= "table" then break end
+      name, id, ends = Text(aura.name), Num(aura.spellId), Num(aura.expirationTime)
+    else
+      local n, _, _, _, _, e, _, _, _, s = Ask(UnitBuff, "player", i)
+      if n == nil then break end
+      name, id, ends = Text(n), Num(s), Num(e)
+    end
+    if name ~= "" then up[name] = ends or 0 end       -- one the game keeps to itself does not hide the rest
+    if id then up[id] = ends or 0 end
   end
   return up
+end
+-- The campfire. Forever has no question to ask about one, only these spells: a fire is near (about 100 yards), sitting beside
+-- one, and what a minute there gives.
+local NEAR, SITTING, CAMP = { 1283391 }, { 1229739, 1289723 }, { 1229741 }
+local function anyOf(up, ids)
+  for _, id in ipairs(ids) do
+    local ends = up[id] or up[spellName(id)]
+    if ends then return ends end
+  end
 end
 
 -- "T": "key value" rows, already in the order to show them; "item" rows carry a name and a count. Where the game has a
@@ -263,8 +277,12 @@ local function buildTile()
     local main, _, _, _, off = Ask(GetWeaponEnchantInfo)
     add("poison", (True(main) or True(off)) and 1 or 0)
   end
+  local up = buffNames()
+  local near, sitting, camp = anyOf(up, NEAR), anyOf(up, SITTING), anyOf(up, CAMP)
+  if near or sitting or camp then                     -- "camp", a fire near or not, sitting by it or not, when its benefits end
+    add("camp", (near or sitting) and 1 or 0, sitting and 1 or 0, camp and camp > 0 and floor(time() + camp - GetTime() + 0.5) or 0)
+  end
   if BUFFS[class] then                                -- "buff", part, up or not, its name (the first of them if none is up)
-    local up = buffNames()
     for _, b in ipairs(BUFFS[class]) do
       local on, name, seen = 0, spellName(b[2]), b[2]
       for i = 2, #b do local n = spellName(b[i]) if n ~= "" and up[n] then on, name, seen = 1, n, b[i] end end

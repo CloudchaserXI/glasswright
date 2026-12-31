@@ -15,7 +15,7 @@ public static class Server
     static TcpListener listener;
     public static void Stop() { if (listener != null) try { listener.Stop(); } catch (SocketException) { } }
 
-    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    public static void Start(Func<string> json, Func<string, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
     {
         listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
         listener.Start();
@@ -105,7 +105,7 @@ public static class Server
         return all;
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    static void Answer(TcpClient client, Func<string> json, Func<string, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
     {
         client.ReceiveTimeout = client.SendTimeout = 3000;
         var stream = client.GetStream();
@@ -130,15 +130,14 @@ public static class Server
         else if (request[0] == "GET" && request.Length > 1)
         {
             string path = request[1].Split('?')[0];
-            int file;
             string type;
             byte[] page = Page(path, out type);
             if (page != null) { status = "200 OK"; body = page; kind = type; keep = "no-cache"; }
             else if (path == "/glasswright") { status = "200 OK"; body = Encoding.UTF8.GetBytes(json()); }
             else if (path == "/quill" && guide != null) { status = "200 OK"; body = Encoding.UTF8.GetBytes(guide()); }
-            else if (path.StartsWith("/glasswright/art/") && int.TryParse(path.Substring("/glasswright/art/".Length), out file))
+            else if (path.StartsWith("/glasswright/art/"))
             {
-                var picture = art(file);
+                var picture = art(path.Substring("/glasswright/art/".Length));
                 if (picture != null) { status = "200 OK"; body = picture; kind = "image/png"; keep = "max-age=86400"; }
             }
         }

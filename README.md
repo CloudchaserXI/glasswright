@@ -30,7 +30,7 @@ Open each of your profession windows once in game, so that the Crafting page can
 |---|---|
 | Druid | Bear, cat, moon and leaves for their forms. The oak when you are in none |
 | Hunter | The wolf while your pet is with you. The arrow fades below 1,000 ammo |
-| Mage | Owl for Arcane Intellect, snowflake for Frost or Ice Armor, crystal for Mage Armor, fire while resting |
+| Mage | Owl for Arcane Intellect, snowflake for Frost or Ice Armor, crystal for Mage Armor, fire while resting or by a campfire |
 | Paladin | Hammer for Retribution Aura, dove for Concentration, shield for the others |
 | Priest | The eclipse in Shadowform, the sun out of it. The flame is Inner Fire |
 | Rogue | The raven in stealth, the lantern out of it. The daggers with a weapon poison on |
@@ -40,12 +40,12 @@ Open each of your profession windows once in game, so that the Crafting page can
 
 Cracks spread as your gear wears. The quest lantern lights for a hand-in, the chest dims as your bags fill, the forge burns when you can make something, and the sand runs down as you near your next level. All of it is also written as text or a number, so nothing depends on colour.
 
-While you rest at an inn or in a city, each window does something of its own. The glass brightens and dims with the game's day and night.
+While you rest at an inn or in a city, or settle by a campfire, each window does something of its own. By a campfire its light plays up the glass, and the panel shows the minutes left on your camp benefits. The glass brightens and dims with the game's day and night.
 
 ## The other pages
 
 - **Map:** where you are, your quests here and the way to anyone you need. On a flight it counts down to the landing. The first time you take a flight that is an estimate, and after that it is timed.
-- **Dungeons:** the bosses, which of them are down, what each one drops, and your dungeon quests. Drops are the ones you have seen, so the list fills as you play. With the AtlasLoot addon, which is optional, its list is shown too.
+- **In a dungeon:** the map becomes the dungeon's own, with each boss numbered and ticked off as it falls, your quests for it, and what each boss drops. What you have seen drop yourself is marked. The game has no maps of the dungeons that are new in Forever; the Dungeon Journal addon does, and with it installed they show here.
 - **The camera button** at the top saves a picture of the page you are on in your Pictures folder, under Glasswright.
 
 ![Quests](pictures/edge-3-quests.jpg)
@@ -123,7 +123,7 @@ To stop using only Glasswright, untick **Use Glasswright** in the menu instead.
 
 ## Licence
 
-Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans and Almendra, are under the SIL Open Font License.
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans and Almendra, are under the SIL Open Font License. Where the bosses stand on the maps of the old dungeons comes from [OpenMap](https://www.curseforge.com/wow/addons/openmap), under the MIT Licence, kept in `addon/Glasswright/Maps.lua`. What the bosses drop comes from [LibForeverLoot](https://github.com/Danpiel/LibForeverLoot), also under the MIT Licence, kept in `addon/Glasswright/Drops.lua`; the drops players saw in it are data from [Efficient Games](https://efficient.games), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The art was made with Google Gemini and the code with Claude, directed and tested by me.
 

@@ -304,10 +304,10 @@ static class Program
         return ok ? name.ToString() : null;
     }
 
-    static byte[] Picture(int file)
+    static byte[] Picture(string file)
     {
         lock (Lock) if (!Reader.OnThePanel(file) && !Pictures.Kept(file)) return null;
-        return Pictures.Png(file, gameFolder);
+        return Pictures.Of(file, gameFolder);
     }
 
     static string Press(int button)

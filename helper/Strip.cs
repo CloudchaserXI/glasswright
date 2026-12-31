@@ -155,9 +155,16 @@ public sealed class Strip
     // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
     // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
     static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 }, { 'E', 4 } };
-    public bool OnThePanel(int file)
+    public bool OnThePanel(string wanted)
     {
-        string text, wanted = file.ToString();
+        string text;
+        if (string.IsNullOrEmpty(wanted) || wanted == "0") return false;
+        if (blocks.TryGetValue('E', out text))           // the map of a dungeon: its pieces, or a file of another add-on
+            foreach (var line in text.Split('\n'))
+            {
+                var cells = line.Split('\t');
+                if (cells[0] == "floor" && cells.Length > 2 && Array.IndexOf(cells[2].Split(','), wanted.StartsWith("AddOns/") ? "Interface/" + wanted : wanted) >= 0) return true;
+            }
         foreach (char map in "AW")
             if (blocks.TryGetValue(map, out text))
                 foreach (var line in text.Split('\n'))
@@ -173,7 +180,7 @@ public sealed class Strip
                 {
                     var cells = line.Split('\t');
                     int at = list.Value >= 0 ? list.Value : cells[0] == "skill" ? 4 : 3;      // "P" has two kinds of line
-                    if (cells.Length > at && cells[at] == wanted && file > 0) return true;
+                    if (cells.Length > at && cells[at] == wanted) return true;
                 }
         return false;
     }

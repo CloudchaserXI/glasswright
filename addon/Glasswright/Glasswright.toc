@@ -11,5 +11,7 @@ Trades.lua
 Session.lua
 Flight.lua
 Bosses.lua
+Drops.lua
+Maps.lua
 Dungeon.lua
 Run.lua
