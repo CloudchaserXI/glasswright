@@ -1,5 +1,8 @@
 # Changes
 
+## 1.2.0 (not out yet)
+- Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.
+
 ## 1.1.1 (31 December 2026)
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.
 - The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.

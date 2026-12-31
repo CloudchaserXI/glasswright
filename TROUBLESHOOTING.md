@@ -31,6 +31,12 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 - **You use Polestar, and your route is not on the map.** The map follows Polestar's own waypoints, which already use the shortest path. A route set in Shortest Path Forever won't show, so in `/polestar options`, **Integrations**, leave **Hand guiding to Shortest Path Forever** off.
 - **"Click on the game first".** Windows would not bring the game to the front. Click on the game once. If the game runs as administrator, the buttons cannot reach it.
 
+## Phone or tablet
+
+- **The page doesn't open.** Check that the device is on the PC's Wi-Fi, not on mobile data or a guest network, and that no VPN is on. Then press **It doesn't open** in the *Phone or tablet* window: it can tell Windows' firewall to let your own network in.
+- **It worked before, and now it can't reach the PC.** Is the PC on, and Cloudchaser Addons running? If so, your router may have given the PC a new address: scan the code again. Reserving an address for the PC in the router stops that.
+- **The screen goes dark.** The device's own screen timeout does that. Set it longer in its settings.
+
 ## The Quill & Compass guide does not follow
 
 Press the button at the top right of the guide. It says what is in the way.

@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.1.1", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2, ADDONS = "1.1.1";       // the last version in which the add-ons themselves changed
+  var VERSION = "1.2.0", PROTOCOL = 2, ADDONS = "1.1.1";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -10,7 +10,9 @@
 
   // The same panel comes in two editions. iCUE shows it on an Edge. The helper serves it as a page of its own for any other screen, and there
   // it keeps its own settings and, on a screen of the usual shape, uses the tall layout.
-  var ALONE = location.port === "47841" || /[?&]companion/.test(location.search), tall = null;
+  // A phone or tablet at home gets the same page through an address of its own, which starts with its key. There the pages may scroll.
+  var PHONE = (/^\/[0-9a-f]{32}(?=\/)/.exec(location.pathname) || [""])[0], FEED = (PHONE || "http://127.0.0.1:47841") + "/glasswright";
+  var ALONE = !!PHONE || location.port === "47841" || /[?&]companion/.test(location.search), tall = null, lean = false, wide = false, TAP = PHONE ? "click" : "pointerdown";      // where a page scrolls, a finger put down may only be the start of that
 
   // ---------------------------------------------------------------- settings
   // iCUE makes each setting a global by name, and does not always say when one changes, so they are read afresh every time.
@@ -61,8 +63,8 @@
   var scenes = {};
   function pictures() {
   scenes = {}; var from = tall ? "art/tall/" : "art/", mine = scenes;
-  glass.src = from + "glass.jpg";
-  ["quests", "bags", "crafting", "session"].forEach(function (p) {
+  glass.src = (lean ? "art/tall/" : from) + "glass.jpg";
+  if (!lean) ["quests", "bags", "crafting", "session"].forEach(function (p) {
     var i = new Image();
     i.onload = function () { if (scenes !== mine) return; scenes[p] = i; id(p).querySelectorAll(".glow,#hourglass").forEach(function (e) { e.style.visibility = "visible"; }); draw(); };
     i.src = from + "page-" + p + ".jpg";
@@ -71,7 +73,9 @@
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
     var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
-    if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, whole ? glass : null); });
+    if (lean) { if (whole) { var ww = parseInt(id("stage").style.width, 10), wh = parseInt(id("stage").style.height, 10), past = Math.min(0, (ww - wh * 16 / 9) / 2);      // the glass covers the screen, and what is past its sides is not seen
+      painted(wall, [cls, ww, wh].join(), function () { Glass.wall(wall, ww, wh, cls, glass, ww / 2, false, past, past < 0 ? 0 : (wh - ww * 9 / 16) / 2, null); }); } }
+    else if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, whole ? glass : null); });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
       if (!w) return;
@@ -154,18 +158,19 @@
   }
   // Why the numbers stand still, if they do.
   function stopped() {
-    if (failures >= 3) return "Cloudchaser Addons has stopped";
+    if (failures >= 3) return PHONE ? "Can't reach your PC" : "Cloudchaser Addons has stopped";
     if (!feed || feed.live) return "";
     if (/^Switched off/.test(feed.status)) return "Glasswright is " + feed.status.replace("S", "s");
     return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
   }
+  var FULL = !!document.documentElement.requestFullscreen;      // an iPhone has none: there it is opened from the home screen instead
   function head(b) {
     var who = table(b.I)[0] || [], need = +who[4] || 0, wait = +who[7] || 0, Q = table(b.Q).filter(function (q) { return q[4]; }), ready = Q.filter(function (q) { return q[2] === "1"; }).length;
     function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
     var short = page === "character", pause = stopped();
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
@@ -421,7 +426,7 @@
   var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
   var aim = null, town = null, townNear = false, townTouched = 0, pressed = null, mapSince = 0, mapDrawn = 0, townZone = null, moving = null, middle = 0;
   function fitView(x, y) {
-    var z = look.zoom = Math.max(look.zoom, tall ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
+    var z = look.zoom = Math.max(look.zoom, tall || lean ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
     if (look.follow) { look.x = x; look.y = y; }
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
@@ -497,7 +502,7 @@
     var p = pressed; moving = pressed = null;
     if (t !== "pointerup" || !p || p.id !== e.pointerId || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 14 || Date.now() - p.at > 1000) return;
     town = town === p.town ? null : p.town; townNear = false; townTouched = Date.now(); if (!town) aim = null;
-    draw();
+    draw(); if (lean && town) id("town").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }); });
 
   function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
@@ -562,6 +567,10 @@
     if (Date.now() - mapDrawn > 3000) mapSince = Date.now();
     mapDrawn = Date.now();
     var across = +Z[8] || 0, down = +Z[9] || 0;
+    if (lean) {                              // the map takes most of the screen, and the lists follow below it or stand beside it
+      id("mapBox").style.height = Math.max(wide ? 380 : 560, Math.round(id("map").clientHeight * (wide ? 1 : .7)) - 16) + "px";
+      VIEW_W = id("view").clientWidth; VIEW_H = id("view").clientHeight;
+    }
     function away(x, y) {                    // "340 yards east"
       var dx = x - feed.x, dy = y - feed.y, far = Math.hypot(dx * across, dy * down);
       if (!placed || !across) return { far: Math.hypot(dx * 1.5, dy), say: placed ? direction(dx * 1.5, dy) : "" };
@@ -610,7 +619,7 @@
     worldMap(b, Z, guide);
 
     put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
-    var fits = tall ? 6 : 4;
+    var fits = lean ? 25 : tall ? 6 : 4;
     put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
@@ -632,7 +641,7 @@
       });
       list = Object.keys(best).map(function (role) { return best[role]; });
     }
-    var shown = list.slice(0, 7);
+    var shown = list.slice(0, lean ? 20 : 7);
     if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
     // with Touch buttons on, the list becomes buttons that point Polestar's own arrow
     spots.forEach(function (s) { if (s.kind === "trainer" && s.note.toLowerCase().indexOf(cls.toLowerCase()) >= 0 && (!best.mine || s.away.far < best.mine.away.far)) best.mine = s; });
@@ -644,7 +653,7 @@
       return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
     }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : ""));
   }
-  id("town").addEventListener("pointerdown", function (e) {
+  id("town").addEventListener(TAP, function (e) {
     townTouched = Date.now();
     if (e.target.closest("[data-back]")) { town = aim = null; return draw(); }
     var r = e.target.closest("[data-aim]");
@@ -701,6 +710,7 @@
     });
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
     var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - id("world").small[0], VIEW_H - id("world").small[1], VIEW_W, VIEW_H]];
+    if (lean) covers = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [e.offsetLeft - 8, e.offsetTop - 8, e.offsetLeft + e.offsetWidth + 8, e.offsetTop + e.offsetHeight + 8]; });
     function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
     // One that lies right on the edge is drawn just inside it, whole.
     list = list.filter(function (m) {
@@ -777,7 +787,7 @@
     var ready = all.filter(function (q) { return q[2] === "1"; });
     all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
-    var key = [b.Q, !!faults.Q, zone, feed.level, tall, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
+    var key = [b.Q, !!faults.Q, zone, feed.level, tall, lean, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
     if (ready.length) list.push(["Ready to hand in \u00b7 " + ready.length, ready]);
     order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + " \u00b7 " + groups[z].length, groups[z]]); });
     if (log.key !== key && log.clientWidth) {
@@ -793,11 +803,15 @@
     glow("quests", ready.length ? 1 : 0);           // the lantern is lit when a quest is ready to hand in
     id("more").style.display = count > 1 ? "block" : ""; id("more").textContent = questPage + 1 + " of " + count + " \u25b8";
   }
-  id("more").addEventListener("pointerdown", function () { questPage++; draw(); });
+  id("more").addEventListener(TAP, function () { questPage++; draw(); });
   // The log is laid out by hand, and a group that runs on into the next column is not named twice. It takes the least room that holds
   // every quest: more of the painting shows with few of them, and with a full log the page is all log and the cards draw in.
   var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85];
   function layOut(log, list) {
+    if (lean) {                              // here the page scrolls, so it is one list
+      id("log-box").style.width = ""; log.style.setProperty("--q", 1); log.classList.remove("dense");
+      return ["<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(card).join(""); }).join("") + "</div>"];
+    }
     var tries = tall ? TALL.map(function (q) { return [0, 2, q]; }) : ROOM, best = null;
     tries.some(function (t) {
       id("log-box").style.width = t[0] ? t[0] + "px" : "";
@@ -843,18 +857,19 @@
     // the largest squares that let everything fit
     var wide = id("grid").clientWidth + 7, high = id("grid").clientHeight + 7, size = 118, across;
     while (size > 34 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < tiles.length + empty) size--;
+    if (lean) { across = Math.round(wide / 95); size = Math.floor(wide / across) - 7; }
     id("grid").style.gridTemplateColumns = "repeat(" + across + "," + size + "px)"; id("grid").style.gridAutoRows = size + "px";
     put("grid", tiles.map(function (t) {
       var r = t[0];
       return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+t[1] > 1 ? "<b>" + t[1] + "</b>" : "") + "</i>";
     }).join("") + new Array(empty + 1).join('<div class="e"></div>'));
     // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
-    var junk = items.filter(function (r) { return r[2] === "0"; }), room = tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
+    var junk = items.filter(function (r) { return r[2] === "0"; }), room = lean ? 40 : tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
     put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
     put("worth", shown.map(function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }).join("") + (junk.length > shown.length ? row(null, "and " + (junk.length - shown.length) + " more", "") : "") +
       (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
     // More kinds than lines: the smallest join "Other", so the lines always add up to what is carried.
-    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = tall ? 6 : 5;
+    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = lean ? 20 : tall ? 6 : 5;
     if (order.length > lines) {
       order = order.filter(function (k) { return k !== "Other"; });
       order.splice(lines - 1).forEach(function (k) { kinds.Other = (kinds.Other || 0) + kinds[k]; });
@@ -862,7 +877,7 @@
     }
     put("kinds", order.map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
   }
-  id("grid").addEventListener("pointerdown", function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
+  id("grid").addEventListener(TAP, function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
 
   // ---------------------------------------------------------------- Crafting
   function crafting(b) {
@@ -873,7 +888,7 @@
     var unread = skills.filter(function (r) { return r[5] !== "1" && r[1]; }).map(function (r) { return r[1]; });
     glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
     id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(tall ? 14 : 10, make.length) / 2)));
-    var near = P.filter(function (r) { return r[0] === "near"; }), room = tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = tall ? 7 : 5;
+    var near = P.filter(function (r) { return r[0] === "near"; }), room = lean ? 60 : tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = lean ? 8 : tall ? 7 : 5;
     near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
     put("make", make.slice(0, make.length > room ? room - 1 : room).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
       (make.length > room ? '<div class="r" style="max-height:none"><span>and ' + (make.length < 24 ? make.length - room + 1 + " more" : "more") + "</span></div>" : "") +
@@ -923,20 +938,20 @@
       if (need) list.push(["XP an hour", rate ? number(rate * 3600) : "\u2013"], ["Next level in", rate ? span(left / rate) : "\u2013"]);
       list.push(["Quests done", b.N ? N[3] : "\u2013"], ["Deaths", b.N ? N[4] : "\u2013"], ["Frame rate", feed.live ? feed.fps : "\u2013"], ["Delay", feed.live ? feed.delay + " ms" : "\u2013"]);
       put("totals", list.map(function (t) { return '<div class="tot"><b>' + esc(t[1]) + "</b><small>" + t[0] + "</small></div>"; }).join("")); });
-    part("Diary", ["diary"], function () { put("diary", table(b.L).filter(function (l) { return DIARY[l[1]]; }).slice(tall ? -16 : -10).reverse().map(function (l) {
+    part("Diary", ["diary"], function () { put("diary", table(b.L).filter(function (l) { return DIARY[l[1]]; }).slice(lean ? -40 : tall ? -16 : -10).reverse().map(function (l) {
       var d = new Date(l[0] * 1000), k = DIARY[l[1]];
       return '<div class="r"><time>' + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "</time>" + icon(k[0]) + "<span>" + k[1] + esc(l[2]) + "</span>" + (l[3] ? "<small>" + l[3] + " min</small>" : "") + "</div>"; }).join("") || none("Nothing yet", "L")); });
     part("Reputation", ["reps"], function () {
-      var R = table(b.R).filter(function (r) { return r[0]; }), size = tall ? 14 : 16, count = Math.max(1, Math.ceil(R.length / size));
+      var R = table(b.R).filter(function (r) { return r[0]; }), size = lean ? 200 : tall ? 14 : 16, count = Math.max(1, Math.ceil(R.length / size));
       repPage %= count;
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
-      id("reps").style.setProperty("--columns", !tall && R.length > 8 ? 2 : 1);
+      id("reps").style.setProperty("--columns", !tall && !lean && R.length > 8 ? 2 : 1);
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
         return '<div class="rep"><span class="cutoff">' + esc(r[0]) + '</span><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><b>' + (STANDING[+r[1]] || "") + "</b></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
   }
-  id("status").addEventListener("pointerdown", function (e) { e.stopPropagation(); statusOpen = true; draw(); });
-  id("moreRep").addEventListener("pointerdown", function () { repPage++; draw(); });
+  id("status").addEventListener(TAP, function (e) { e.stopPropagation(); statusOpen = true; draw(); });
+  id("moreRep").addEventListener(TAP, function () { repPage++; draw(); });
   // The helper opens the download page on this PC. The note in the header has then done its work; Connection keeps saying it.
   id("stage").addEventListener("pointerdown", function (e) {
     if (e.target.closest("[data-edge]")) return void fetch(FEED + "/edge", { method: "POST", headers: { "X-Glasswright": "1" } }).catch(function () { });
@@ -965,14 +980,14 @@
     var addon = H.addon && H.addon[1], best = [helper && feed.helper, addon, VERSION].filter(Boolean).sort(function (x, y) { return higher(x, y) ? 1 : -1; }).pop();
     // The add-ons keep their number until there is something new in them, so any since ADDONS will do.
     function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
-    list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
+    list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", PHONE ? "Can't reach your PC. Is it on, and is this on the same Wi-Fi?" : "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
     var state = helper ? feed.status || "" : "";
     list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
       !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
     var playing = helper && !/not running/.test(state);
     list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
     list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
-    if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
+    if (helper && !PHONE) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
@@ -989,7 +1004,7 @@
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
-    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
+    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE && FULL ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE || PHONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
       return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-' + (p[4] || "update") + ">" + p[3] + "</button>" : "") + "</div>"; }).join(""));
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
@@ -1049,7 +1064,7 @@
   function whole() {
     var fonts = !!(document.fonts && document.fonts.check("800 26px Alegreya"));
     [].forEach.call(document.querySelectorAll(".page.on .r span, .page.on .cutoff, .page.on .two b, .page.on .two small, .page.on .many u, #step b"), function (e) {
-      var key = [e.textContent, fonts, tall].join("\u0001"), st = e.style;
+      var key = [e.textContent, fonts, tall, lean && e.clientWidth].join("\u0001"), st = e.style;
       if (e.fitted === key || e.querySelector("u") || !e.clientWidth) return;
       e.fitted = key;
       st.fontSize = st.whiteSpace = st.lineHeight = st.display = st.webkitLineClamp = st.webkitBoxOrient = "";
@@ -1068,10 +1083,17 @@
   var side = 0, above = 0;
   // At its own size nothing is scaled at all, which keeps the text sharp. Some Edges run one row short, at 2560 by 719: that counts as full size.
   function fit() {
-    var w = window.innerWidth, h = window.innerHeight, shape = ALONE && w / h < 2.6;
-    if (shape !== tall) {
-      tall = shape; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
-      id("stage").classList.toggle("tall", tall); pictures();
+    var w = window.innerWidth, h = window.innerHeight, flows = !!PHONE && (w < 1280 || h > w), shape = !flows && ALONE && w / h < 2.6;
+    if (shape !== tall || flows !== lean) {
+      tall = shape; lean = flows; id("mapBox").style.height = ""; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
+      id("stage").classList.toggle("tall", tall); id("stage").classList.toggle("lean", lean); pictures();
+    }
+    if (lean) {                              // the words at a size to read in the hand, and as many columns as there is room for
+      var small = Math.min(.54, w / 640), st = id("stage").style;
+      wide = w / small >= 1300; id("stage").classList.toggle("wide", wide);
+      side = above = 0; st.zoom = small; st.width = Math.round(w / small) + "px"; st.height = Math.round(h / small) + "px"; st.left = st.top = "0";
+      st.setProperty("--side", "0px"); st.setProperty("--above", "0px");
+      return;
     }
     var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
@@ -1087,7 +1109,7 @@
 
   function ask() {
     var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 2000);
-    fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { return r.json(); })
+    fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { if (PHONE && r.status === 403) location.reload(); return r.json(); })      // no longer let in: the helper says what to do
       .then(function (d) { feed = d; failures = 0; renew(); sight(); }, function () { failures++; })
       .then(function () {
         clearTimeout(late);

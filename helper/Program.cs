@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 
 static class Program
 {
@@ -94,13 +94,14 @@ static class Program
             Touch.Read(); Update.Read();
             try { Server.Start(() => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, Touch.On, Update.Told, DateTime.UtcNow, Update.Waiting, Parts.Here, off); } }, Picture, Press, () => { if (Update.Waiting != null) now = true; else Update.Open(); }, EdgePanel, () => { lock (Lock) return Reader.GuideJson(Products.On(Products.Quill), status, DateTime.UtcNow); }); }
             catch (System.Net.Sockets.SocketException e) { throw new InvalidOperationException("another program is using port " + Server.Port + ".", e); }
+            Phone.Start(Application.StartupPath, () => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, false, null, DateTime.UtcNow, null, false, off); } }, Picture);
             var watch = new Thread(Watch);
             watch.IsBackground = true;
             watch.Start();
             Update.Start();
             Uninstall.List();
             Tray(was, old != null && (asleep != null || was != null));
-            Server.Stop();
+            Server.Stop(); Phone.Stop();
         }
         if (next != null && !Home.Over(Home.Fresh, next, "/new")) Process.Start(new ProcessStartInfo(Home.Program, "/back") { UseShellExecute = false });
     }
@@ -133,6 +134,8 @@ static class Program
         glass.Click += delegate { Use(Products.Glass); };
         var quill = new ToolStripMenuItem("Use Quill && Compass") { Visible = Home.Here };
         quill.Click += delegate { Use(Products.Quill); };
+        var phone = new ToolStripMenuItem("Phone or tablet");
+        phone.Click += delegate { PhoneWindow.Open(); };
         var start = new ToolStripMenuItem("Start with Windows");
         start.Click += delegate { StartWithWindows(!StartsWithWindows()); };
         var touch = new ToolStripMenuItem("Touch buttons (your own risk)");
@@ -168,10 +171,10 @@ static class Program
         remove.Click += delegate { Process.Start(new ProcessStartInfo(Home.Program, "/uninstall") { UseShellExecute = false }); };       // the same as from Windows' list: it asks, and closes this one
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += delegate { Application.Exit(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, edge, start, look, addons, new ToolStripSeparator(), remove, exit });
+        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, phone, edge, start, look, addons, new ToolStripSeparator(), remove, exit });
         menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On;
             glass.Checked = Products.On(Products.Glass); quill.Checked = Products.On(Products.Quill);
-            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; edge.Visible = Parts.Here && glass.Checked;
+            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; phone.Visible = Server.HasPanel && glass.Checked; phone.Checked = Phone.On; edge.Visible = Parts.Here && glass.Checked;
             if (!glass.Checked && !quill.Checked) state.Text = "Neither is switched on";
             fresh.Visible = Update.Told != null; fresh.Text = "Version " + Update.Told + (Update.Waiting != null ? AddOns.Playing() ? " goes in when you close the game" : ": update now" : " is out: open the download page"); };
         using (var icon = new NotifyIcon { Text = "Cloudchaser Addons", ContextMenuStrip = menu, Icon = Parts.Icon() ?? SystemIcons.Application, Visible = true })

@@ -49,7 +49,7 @@ public static class Server
     static readonly Regex Name = new Regex(@"^(/[a-z0-9_-]+)*/[a-z0-9_-]+\.(html|css|js|jpg|png|svg|webp|woff2)$", RegexOptions.IgnoreCase);
     public static Func<string, byte[]> Inside;                      // where the same files come from when they travel inside the program
     public static bool HasPanel { get { return Inside != null || File.Exists(Path.Combine(Folder, "index.html")); } }
-    static byte[] Page(string path, out string type)
+    public static byte[] Page(string path, out string type)
     {
         type = null;
         if (path == "/") path = "/index.html";
@@ -70,10 +70,9 @@ public static class Server
         return page;
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    // The lines of what was asked, up to the empty one.
+    public static string[] Request(Stream stream)
     {
-        client.ReceiveTimeout = client.SendTimeout = 3000;
-        var stream = client.GetStream();
         var buffer = new byte[8192];
         int n = 0;
         while (n < buffer.Length)
@@ -83,7 +82,14 @@ public static class Server
             n += got;
             if (Encoding.ASCII.GetString(buffer, 0, n).Contains("\r\n\r\n")) break;
         }
-        var lines = Encoding.ASCII.GetString(buffer, 0, n).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        return Encoding.ASCII.GetString(buffer, 0, n).Split(new[] { "\r\n" }, StringSplitOptions.None);
+    }
+
+    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    {
+        client.ReceiveTimeout = client.SendTimeout = 3000;
+        var stream = client.GetStream();
+        var lines = Request(stream);
         var request = lines[0].Split(' ');
         string origin = null, host = "";
         bool asked = false;

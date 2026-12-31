@@ -51,6 +51,14 @@ jobs:
         run: |
           $version = (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version
           tools/test-border.ps1 (Resolve-Path out) $version
+      - name: Let a phone in
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-phone.ps1 "helper\Cloudchaser Addons.exe" "%CD%\phone-window.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-window
+          path: phone-window*.png
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: downloads

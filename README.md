@@ -18,6 +18,7 @@ One download: **`glasswright-helper`**. The add-ons, the Companion and the Edge 
 **4. Put it on your screen.**
 - **Second monitor:** drag the Glasswright window across and press the full screen button at its top right. To open it again, double-click the plane by the clock. That is Cloudchaser Addons, the program that runs it all.
 - **Xeneon Edge:** choose it in the set-up window, and the panel file is shown to you afterwards. Open iCUE beside it and drag the file into the iCUE window. Then add a page to the Edge and pick Glasswright from the widget list. It fills a whole page. If dragging the file does nothing, press the round **+** at the top of the widget list and pick it there. To see the file again, right-click the plane by the clock and choose **Xeneon Edge: show the panel file**.
+- **Phone or tablet:** right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code with the phone's camera. Both have to be on the same Wi-Fi. If Windows' firewall asks, choose **Allow**. On an iPhone or iPad, press Share, then **Add to Home Screen**, and open it from there for the full screen.
 
 Open each of your profession windows once in game, so that the Crafting page can learn your recipes.
 
@@ -84,6 +85,7 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
 - **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. Only your own PC can open the Companion.
+- **Phone or tablet** is off until you tick it. Then a device you let in by scanning the code can see the pages too, over your own network. It only shows: from there nothing can be pressed, updated or opened. The code works only while its window is open, and **Remove** in the same window puts a device out at once. What it shows travels your home network unencrypted, and never the internet, so leave it off on a network you share with strangers.
 - **It can also serve my other project**, the [Quill & Compass](https://cloudchaserxi.com/quill-and-compass/) guide. That stays off unless you tick **Use Quill & Compass** in the menu or set it up yourself. While it is on, that one web page may ask your PC for your class, race, sex, side, level, gold, professions and quest numbers, never your name. No other website gets an answer.
 - **Once a day it asks GitHub** whether there is a newer version. If there is, it downloads it from this page's releases and nowhere else, checks it against the checksum published with it, and swaps it in while the game is closed. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. To switch it off, right-click the plane and untick **Keep up to date**.
 - **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Set up Glasswright.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
@@ -103,7 +105,7 @@ The Edge Panel takes its pages from the helper, so it only needs importing once.
 
 Uninstall **Cloudchaser Addons** in Windows' **Settings, Apps, Installed apps**, like any other program. **Remove Cloudchaser Addons** in the plane's menu does the same.
 
-It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the add-ons in the game and the settings the game saved for them. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
+It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the phones and tablets you let in and their firewall rule, the add-ons in the game and the settings the game saved for them. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
 
 Deleted the folder by hand? The same Uninstall in Windows' list clears the rest.
 
