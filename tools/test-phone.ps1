@@ -8,9 +8,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function Is($what, $ok) { if ($ok) { Write-Host "ok    $what" } else { Write-Host "FAIL  $what"; exit 1 } }
 $exe = (Resolve-Path $exe).Path; $all = [Reflection.Assembly]::LoadFrom($exe); $any = [Reflection.BindingFlags]"Public,NonPublic,Static,Instance"
 $phone = $all.GetType("Phone"); $window = $all.GetType("PhoneWindow")
-$folder = Join-Path $env:TEMP ("phone-" + [guid]::NewGuid()); New-Item $folder -ItemType Directory | Out-Null
+[string]$folder = Join-Path $env:TEMP ("phone-" + [guid]::NewGuid()); New-Item $folder -ItemType Directory | Out-Null
 Add-Type -TypeDefinition 'using System; public static class Feed { public static Func<string> Json = () => "{\"live\":true}"; public static Func<int, byte[]> Art = n => null; }'
-$phone.GetMethod("Start").Invoke($null, @($folder, [Feed]::Json, [Feed]::Art)) | Out-Null
+$phone.GetMethod("Start").Invoke($null, [object[]]@($folder.ToString(), [Feed]::Json, [Feed]::Art)) | Out-Null
 $port = 47842; $home4 = $phone.GetMethod("Address").Invoke($null, @())
 Is "it finds this PC's address at home ($home4)" ($home4 -match "^(10|172|192)\.")
 $w = [Activator]::CreateInstance($window, $any, $null, @(), $null); $tick = $window.GetField("allow", $any).GetValue($w); $said = $window.GetField("address", $any).GetValue($w)
