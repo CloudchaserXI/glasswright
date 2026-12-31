@@ -110,7 +110,7 @@ static class Setup
         catch (Exception e)
         {
             if (!AddOns.Usual(e)) throw;
-            return "The add-ons could not be put in the game's folder:\n" + e.Message + "\n\nEverything there is as it was. Close the game, then choose Put the add-ons in the game from the plane icon's menu.";
+            return "The add-ons could not be put in the game's folder:\n" + e.Message + "\n\nEverything there is as it was. Close the game, then choose the Add-ons line in the plane icon's menu.";
         }
     }
 

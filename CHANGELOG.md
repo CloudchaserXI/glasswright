@@ -11,6 +11,8 @@
 - The glass follows the game's own time of day: a light moves across it with the hours, and it dims at night. You can switch it off.
 - Worn gear cracks the glass itself: the panes split and lose pieces inside their leads.
 - A camera button saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
+- Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
+- Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
 
 ## 1.1.1 (31 December 2026)
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.

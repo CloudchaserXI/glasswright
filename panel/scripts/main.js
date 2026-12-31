@@ -162,7 +162,7 @@
     if (failures >= 3) return PHONE ? "Can't reach your PC" : "Cloudchaser Addons has stopped";
     if (!feed || feed.live) return "";
     if (/^Switched off/.test(feed.status)) return "Glasswright is " + feed.status.replace("S", "s");
-    return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
+    return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /is starting/.test(feed.status) ? "WoW is starting" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
   }
   var FULL = !!document.documentElement.requestFullscreen;      // an iPhone has none: there it is opened from the home screen instead
   function head(b) {
@@ -1198,10 +1198,10 @@
     function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
     list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", PHONE ? "Can't reach your PC. Is it on, and is this on the same Wi-Fi?" : "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
     var state = helper ? feed.status || "" : "";
-    list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
-      !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
-    var playing = helper && !/not running/.test(state);
-    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
+    list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : /is starting/.test(state) ? "note" : game && +game[2] > +game[3] ? "note" : "ok",
+      !helper ? "Unknown" : /not running/.test(state) ? "Not found on this PC: start World of Warcraft: Forever. Already open? Close it and start it again" : /is starting/.test(state) ? "Starting: its window isn't up yet" : /minimised/.test(state) ? "Minimised: the game is open but hidden, so bring its window back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
+    var playing = helper && !/not running|is starting/.test(state);
+    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|is starting|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
     list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
     if (helper && !PHONE) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";

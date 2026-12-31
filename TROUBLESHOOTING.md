@@ -6,7 +6,7 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 |---|---|
 | **Helper: Not running** | Open **Cloudchaser Addons** from the Start menu. Look for the plane by the clock, or behind the small arrow there. |
 | **Helper: Glasswright is switched off** | Right-click the plane by the clock and tick **Use Glasswright**. |
-| **Game: Not running**, but it is | Exit the helper from the plane by the clock and open it again. If that does not help, report the game's program name from Task Manager. |
+| **Game: Not found**, but it is open | It has to be open on the same PC as the helper. Close the game and start it again. If that does not help, report the game's program name from Task Manager. |
 | **Game: newer than tested** | The game has been patched since this version. Most pages should still work. Look for an update. |
 | **Game: Minimised** | Bring the game back up. The helper reads the screen, so it cannot see a minimised game. |
 | **Add-on: Not seen**, or **its line can't be read** | See the next section. |
@@ -51,7 +51,7 @@ Press the button at the top right of the guide. It says what is in the way.
 - **"Windows protected your PC".** Choose More info, then Run anyway. It asks once: updates do not bring it back.
 - **Something is left after the folder was deleted by hand.** Uninstall **Cloudchaser Addons** in Windows' Settings, Apps, Installed apps. It still works, and clears the rest.
 - **The set-up window does not find the game.** Press *Choose the game's folder* and pick your World of Warcraft folder.
-- **The add-ons could not be put in the game.** Windows would not let the helper write there. Close the game and choose *Put the add-ons in the game* from the plane's menu, or put `glasswright-addon` in by hand.
+- **The add-ons could not be put in the game.** Windows would not let the helper write there. Close the game and choose the *Add-ons* line in the plane's menu, or put `glasswright-addon` in by hand.
 - **Buffs, bags or supplies stop during a fight.** The game hides some of these from addons in combat. They catch up when it ends.
 - **A boss is missing something it drops.** The lists come with Glasswright and are refreshed with each version. Forever is new, so some drops are not known yet. Anything you see drop is added on your PC.
 - **A dungeon has no map, or a boss has no number on it.** The game has no maps of the dungeons that are new in Forever. Dungeon Journal does, and with it installed they show here. A boss whose place nobody has written down is only in the names across the top.

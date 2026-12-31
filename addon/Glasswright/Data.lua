@@ -445,6 +445,8 @@ local function buildZone()
 end
 
 -- "M": what the game itself marks on this zone's map: kind, name, x, y. Flight points, then towns and other places.
+-- The game's list also holds the four towers in the Eastern Plaguelands, where no flight master stands, and Nighthaven's two, which only fly druids.
+local NOT_A_STOP, DRUIDS_ONLY = { [84] = true, [85] = true, [86] = true, [87] = true }, { [62] = true, [63] = true }
 local function buildMarks()
   local map = here()
   if not map then return LL.SetBlock("M", { "0" }) end
@@ -455,9 +457,10 @@ local function buildMarks()
   end
   local side = UnitFactionGroup("player") == "Alliance" and 2 or 1      -- the game's numbers: 0 both, 1 Horde, 2 Alliance
   for _, n in ipairs(Ask(C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap, map) or {}) do
-    local f = Num(n.faction)
+    local f, id = Num(n.faction), Num(n.nodeID) or 0
     local left = Text(n.name):sub(1, 2) == "zz"                 -- how the game marks places it no longer uses
-    if (not f or f == 0 or f == side) and not left then add("flight", n.name, n.position) end
+    local open = not NOT_A_STOP[id] and (not DRUIDS_ONLY[id] or select(2, UnitClass("player")) == "DRUID")
+    if (not f or f == 0 or f == side) and not left and open then add("flight", n.name, n.position) end
   end
   for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
     local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
