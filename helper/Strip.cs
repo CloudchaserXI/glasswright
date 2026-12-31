@@ -1,4 +1,4 @@
-// Cloudchaser Addons: turns one row of screen pixels back into the add-on's bytes and text blocks.
+// Cloudchaser Addons: turns a row of screen pixels back into the add-on's bytes and text blocks.
 // Nothing here touches Windows, so it can be tested on its own. The layout is described in the add-on's Core.lua.
 using System;
 using System.Collections.Generic;
@@ -6,9 +6,24 @@ using System.Text;
 
 public sealed class Strip
 {
-    public const string Version = "1.1.0";
-    public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6;
+    public const string Version = "1.1.1";
+    public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6, Rows = 6;
     static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
+
+    // Windows can draw a window's own border over the outermost row of the game, and an overlay can cover it too. So this looks a few rows
+    // in, from the edge, and takes the first that reads. The rows of the picture follow each other from the top.
+    public static byte[] Find(int[] pixels, int width, int square, bool fromRight, bool fromBottom)
+    {
+        int rows = pixels.Length / width;
+        var row = new int[width];
+        for (int i = 0; i < rows; i++)
+        {
+            Array.Copy(pixels, (fromBottom ? rows - 1 - i : i) * width, row, 0, width);
+            var bytes = Read(row, square, fromRight);
+            if (bytes != null) return bytes;
+        }
+        return null;
+    }
 
     // Pixels are 0xRRGGBB. fromRight is true when the strip ends at the last pixel instead of starting at the first.
     public static byte[] Read(int[] row, int square, bool fromRight)

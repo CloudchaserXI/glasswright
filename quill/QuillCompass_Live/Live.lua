@@ -1,6 +1,6 @@
 -- Quill & Compass Live: hands the reading to Cloudchaser Addons on this PC, so the guide follows you while you play.
 --
--- An add-on cannot send anything out of the game. So the reading is drawn as a thin strip of dim coloured squares, one pixel high, in a
+-- An add-on cannot send anything out of the game. So the reading is drawn as a thin strip of dim coloured squares, two or three pixels high, in a
 -- corner of the game window, and the program reads that off the screen. If Glasswright is there, its strip carries this too and
 -- nothing is drawn here. Nothing is sent over the network, no key is pressed and nothing in the game is changed.
 local ADDON, Q = ...
@@ -57,14 +57,16 @@ local function layout()
     end
   end
   local _, high = GetPhysicalScreenSize()
-  local pixel = 768 / (high and high > 0 and high or 1080)
+  high = high and high > 0 and high or 1080
+  local pixel = 768 / high
+  local tall = (high >= 1800 and 3 or 2) * pixel      -- Windows can draw a border over the outermost row: the helper then reads the next one in
   local point = CORNERS[QuillCompassLiveCorner] or "TOPRIGHT"
   strip:ClearAllPoints()
-  strip:SetSize(count * CELL * pixel, pixel)
+  strip:SetSize(count * CELL * pixel, tall)
   strip:SetPoint(point, nil, point, 0, 0)
   for i = 1, count do
     squares[i]:ClearAllPoints()
-    squares[i]:SetSize(CELL * pixel, pixel)
+    squares[i]:SetSize(CELL * pixel, tall)
     squares[i]:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1) * CELL * pixel, 0)
     shown[i] = nil
   end

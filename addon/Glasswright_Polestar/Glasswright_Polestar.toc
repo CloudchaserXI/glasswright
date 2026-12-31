@@ -2,7 +2,7 @@
 ## Title: Glasswright: Polestar link
 ## Notes: Optional. Shows where Polestar is pointing on Glasswright's map.
 ## Author: CloudchaserXI
-## Version: 1.1.0
+## Version: 1.1.1
 ## Dependencies: Glasswright, Polestar
 ## X-License: GPL-3.0-only
 

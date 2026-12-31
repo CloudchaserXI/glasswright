@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.1.0", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2, ADDONS = "1.0.3";       // the last version in which the add-ons themselves changed
+  var VERSION = "1.1.1", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2, ADDONS = "1.1.1";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -964,8 +964,8 @@
     list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
       !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
     var playing = helper && !/not running/.test(state);
-    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : ", last seen earlier")]);
-    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional, not linked" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
+    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
     if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);

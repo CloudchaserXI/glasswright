@@ -46,6 +46,11 @@ jobs:
         run: |
           $version = (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version
           tools/test-upgrade.ps1 (Resolve-Path out) $version
+      - name: Read the strip under a window border
+        shell: pwsh
+        run: |
+          $version = (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version
+          tools/test-border.ps1 (Resolve-Path out) $version
       - uses: actions/upload-artifact@v4
         with:
           name: downloads

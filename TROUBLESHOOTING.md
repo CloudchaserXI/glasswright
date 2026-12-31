@@ -9,7 +9,7 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 | **Game: Not running**, but it is | Exit the helper from the plane by the clock and open it again. If that does not help, report the game's program name from Task Manager. |
 | **Game: newer than tested** | The game has been patched since this version. Most pages should still work. Look for an update. |
 | **Game: Minimised** | Bring the game back up. The helper reads the screen, so it cannot see a minimised game. |
-| **Add-on: Not seen** | See the next section. |
+| **Add-on: Not seen**, or **its line can't be read** | See the next section. |
 | **Add-on: newer or older than this panel**, or a piece is **older than the rest** | Close the game for a moment: they [update themselves](README.md#update-it). An Edge Panel from before 1.1.0 has to be imported again once. Add-ons you put in yourself are yours to update. |
 | **Update** | A new version is ready: close the game and it goes in. If it says *Download page*, the helper could not fetch or run it, and that page has it. |
 | **Touch buttons: On, but the Touch add-on is missing** | Tick **Glasswright: Touch buttons** in the AddOns list. If it is not there, turn Touch buttons off and on again from the plane's menu, which adds it, and restart the game. |

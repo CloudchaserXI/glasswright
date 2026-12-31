@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.1 (not released yet)
+- The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.
+- The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.
+- Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.
+
 ## 1.1.0 (30 December 2026)
 - Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.
 - Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.

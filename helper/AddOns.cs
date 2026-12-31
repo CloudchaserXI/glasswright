@@ -13,9 +13,9 @@ using Microsoft.Win32;
 static class AddOns
 {
     // The last version in which the add-ons themselves changed. Anything from here on works with this helper, whatever number it carries,
-    // so add-ons that came from CurseForge are left alone until there is something in it for them. From 1.1.0 Glasswright's strip can
-    // carry the guide's facts as well, which only matters to those who use both.
-    public const string Changed = "1.0.3", ChangedForQuill = "1.1.0";
+    // so add-ons that came from CurseForge are left alone until there is something in it for them. In 1.1.1 the strip
+    // became tall enough to be read where Windows draws a border over the edge of the game.
+    public const string Changed = "1.1.1", ChangedForQuill = "1.1.1";
     public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live";
     static readonly string[] Glass = { Main, "Glasswright_Polestar", Touch }, Quill = { Live };
     public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live };

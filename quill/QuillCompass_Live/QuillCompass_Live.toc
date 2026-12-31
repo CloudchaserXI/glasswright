@@ -2,7 +2,7 @@
 ## Title: Quill & Compass Live
 ## Notes: Lets the Quill & Compass guide follow your character while you play. It works with Cloudchaser Addons, which puts it here. Display only.
 ## Author: CloudchaserXI
-## Version: 1.1.0
+## Version: 1.1.1
 ## OptionalDeps: Glasswright
 ## SavedVariables: QuillCompassLiveCorner
 

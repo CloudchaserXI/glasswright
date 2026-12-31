@@ -144,7 +144,7 @@ foreach ($old in "1.0.0", "1.0.1", "1.0.2", "1.0.3") {
   Until "and $old is back" { (Ask).helper -eq $old }; Is "with its Start with Windows entry and its add-ons" ((Place) -eq ('"' + (Join-Path $a "$was.exe") + '"') -and (In "Glasswright") -eq $old -and !(Test-Path $mine) -and !(Listed)); $p | Stop-Process -Force
   Start-Process $new "/quiet"; Until "$version takes over from $old" { (Ask).helper -eq $version }; Until "one copy is left" { (Copies) -eq 1 -and (Icon) }
   Is "Touch is still on" ((Ask).touch -eq $true); Is "Quill & Compass is not switched on for them" ((Quill).on -eq $false -and !(In $live)); Until "the one Start with Windows entry is the new one" { (Place) -eq ('"' + $mine + '"') }
-  $works = [version]$old -ge [version]"1.0.3"; if ($works) { Start-Sleep 5; Is "its add-ons are left alone, for they still do" ((In "Glasswright") -eq $old) } else { Until "its add-ons are the new ones" { (In "Glasswright") -eq $version } }
+  Until "its add-ons are the new ones" { (In "Glasswright") -eq $version }
   Start-Process (Join-Path $a "$was.exe"); Start-Sleep 5; Is "$old opened again does not take it back" ((Ask).helper -eq $version -and (Copies) -eq 1)
 }
 

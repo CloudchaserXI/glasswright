@@ -7,13 +7,13 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.1.0"
+LL.VERSION = "1.1.1"
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 
 local floor, min, max = math.floor, math.min, math.max
 
-LL.DEFAULTS = { on = true, corner = "tr", cell = 3, height = 1, dim = 25 }
+LL.DEFAULTS = { on = true, corner = "tr", cell = 3, dim = 25 }       -- height: see LL.Height
 
 function LL.Setting(key)
   local saved = GlasswrightDB and GlasswrightDB.settings
@@ -92,6 +92,12 @@ end
 
 local POINTS = { tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT" }
 
+-- How many screen pixels high. In a window, borderless full screen included, Windows can draw its border over the outermost row, and the
+-- helper then reads the next one in. Borders grow with the screen's scaling, so a tall screen gets one more. A height you chose stays.
+function LL.Height(screenHeight)
+  return LL.Setting("height") or (screenHeight >= 1800 and 3 or 2)
+end
+
 -- Sizes and places the strip from the settings; safe to call again when one changes.
 function LL.LayoutStrip()
   local count = #SYNC + BYTES * 3
@@ -110,7 +116,7 @@ function LL.LayoutStrip()
   local _, screenHeight = GetPhysicalScreenSize()
   if not screenHeight or screenHeight <= 0 then screenHeight = 1080 end
   local pixel = 768 / screenHeight          -- one screen pixel, for a frame with no parent
-  local width, height = LL.Setting("cell") * pixel, LL.Setting("height") * pixel
+  local width, height = LL.Setting("cell") * pixel, LL.Height(screenHeight) * pixel
   level = LL.Setting("dim") / 100
   strip:ClearAllPoints()
   strip:SetSize(count * width, height)

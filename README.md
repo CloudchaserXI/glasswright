@@ -75,7 +75,7 @@ One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. No
 
 - **Edge Panel:** the widget's settings in iCUE.
 - **Companion:** the gear button at the top right.
-- **The strip in game:** Glasswright draws a faint line, one pixel high, in the top right corner of the game. If something covers it, move it with `/glasswright corner tl` (or `tr`, `bl`, `br`). `/glasswright off` hides it and stops the addon.
+- **The strip in game:** Glasswright draws a faint line, two or three pixels high, in the top right corner of the game. If something covers it, move it with `/glasswright corner tl` (or `tr`, `bl`, `br`). `/glasswright off` hides it and stops the addon.
 - **[Polestar](https://www.curseforge.com/wow/addons/polestar)**, which is optional, adds your next step and the townsfolk to the map. The map follows Polestar's own waypoints, which already use the shortest path. A route set in Shortest Path Forever won't show, so in `/polestar options`, **Integrations**, leave **Hand guiding to Shortest Path Forever** off.
 
 Not working? See [Troubleshooting](TROUBLESHOOTING.md).

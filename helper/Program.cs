@@ -1,6 +1,6 @@
 // Cloudchaser Addons: a small tray program for Glasswright and Quill & Compass. Either can be on or off (see Products.cs).
 //
-// It looks at one row of pixels along the edge of the World of Warcraft window, which is where the add-on draws its strip, and gives what
+// It looks at the few rows of pixels along the edge of the World of Warcraft window, which is where the add-on draws its strip, and gives what
 // it reads to Glasswright's panel and to the Quill & Compass guide.
 //
 // For the map it also reads the zone pictures out of the game's own files on this PC, and keeps copies beside itself.
@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
 
 static class Program
 {
@@ -363,15 +363,17 @@ static class Program
         bool right = corner % 2 == 0, bottom = corner >= 2;
         int width = Strip.Squares * square;
         if (width > r.right) return null;
-        using (var picture = new Bitmap(width, 1, PixelFormat.Format32bppRgb))
+        int rows = Math.Min(Strip.Rows, r.bottom);
+        if (rows < 1) return null;
+        using (var picture = new Bitmap(width, rows, PixelFormat.Format32bppRgb))
         {
             using (var g = Graphics.FromImage(picture))
-                g.CopyFromScreen(origin.x + (right ? r.right - width : 0), origin.y + (bottom ? r.bottom - 1 : 0), 0, 0, picture.Size);
-            var data = picture.LockBits(new Rectangle(0, 0, width, 1), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-            var row = new int[width];
-            Marshal.Copy(data.Scan0, row, 0, width);
+                g.CopyFromScreen(origin.x + (right ? r.right - width : 0), origin.y + (bottom ? r.bottom - rows : 0), 0, 0, picture.Size);
+            var data = picture.LockBits(new Rectangle(0, 0, width, rows), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            var pixels = new int[width * rows];                 // 4 bytes a pixel, so the rows follow each other without a gap
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
             picture.UnlockBits(data);
-            return Strip.Read(row, square, right);
+            return Strip.Find(pixels, width, square, right, bottom);
         }
     }
 }
