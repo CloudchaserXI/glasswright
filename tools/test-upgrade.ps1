@@ -173,4 +173,4 @@ $server | Stop-Process -Force
 # What Windows' own virus scanner makes of it, where there is one.
 $scan = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
 if (Test-Path $scan) { & $scan -Scan -ScanType 3 -File $new -DisableRemediation | Select-Object -Last 3 | ForEach-Object { Write-Host "SCAN  $_" } }
-Clear-All; Remove-Item $wow, $at -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "all of it"
+Clear-All; Remove-Item $wow, $at -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "all of it"; exit 0      # the scanner is only asked for its view, and is not always running
