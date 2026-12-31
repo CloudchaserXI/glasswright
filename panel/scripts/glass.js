@@ -135,6 +135,29 @@ window.Glass = (function () {
     }).join("");
   }
 
+  /* What the window does while its owner rests at an inn or in a city: something small that belongs to the painting, in its 520 by 664.
+     Everything moves by itself in the style sheet, and only by fading, sliding or turning. */
+  var NIGHTS = {
+    ROGUE: [[497, 453, 5, 13], [270, 574, 5, 11], [139, 529, 4, 8], [215, 630, 9, 15], [169, 608, 5, 8], [83, 587, 11, 24]],      // the windows of the town
+    MAGE: [[56, 204], [410, 153], [464, 221], [66, 432], [426, 481]], SHAMAN: [[60, 120], [130, 70], [215, 52], [330, 60], [452, 96], [76, 240], [48, 330], [478, 330], [180, 150]]
+  };
+  function rest(cls) {
+    var s = "", r = dice(23), i, n;
+    function late(k, of, every) { return ' style="animation-delay:' + (-every * k / of - r()).toFixed(1) + 's"'; }
+    function star(x, y, size, k, of) { return '<g transform="translate(' + x + " " + y + ')"><path class="star"' + late(k, of, 5) + ' d="M0-' + size + "Q" + size * .12 + "-" + size * .12 + " " + size + " 0Q" + size * .12 + " " + size * .12 + " 0 " + size + "Q-" + size * .12 + " " + size * .12 + " -" + size + " 0Q-" + size * .12 + "-" + size * .12 + " 0-" + size + 'Z"/></g>'; }
+    function embers(x, y, wide, count, name) { for (n = "", i = 0; i < count; i++) n += '<g transform="translate(' + (x + (r() - .5) * wide).toFixed(0) + " " + (y + r() * 14).toFixed(0) + ')"><circle class="' + name + '"' + late(i, count, 6) + ' r="' + (2 + r() * 2).toFixed(1) + '"/></g>'; return n; }
+    if (cls === "ROGUE") s = NIGHTS.ROGUE.map(function (w, k) { return '<g transform="translate(' + w[0] + " " + w[1] + ')"><g class="lamp" style="animation-delay:' + (k * .9 + .3).toFixed(1) + 's"><ellipse rx="' + w[2] * 5 + '" ry="' + w[3] * 3 + '" fill="url(#halo)"/><rect x="-' + w[2] + '" y="-' + w[3] + '" width="' + 2 * w[2] + '" height="' + 2 * w[3] + '" rx="' + w[2] * .8 + '" fill="#ffd98a" opacity=".62"/></g></g>'; }).join("");
+    else if (cls === "MAGE") s = NIGHTS.MAGE.map(function (w, k) { return star(w[0], w[1], 27, k, 5); }).join("") + embers(150, 210, 60, 5, "ember");
+    else if (cls === "SHAMAN") s = NIGHTS.SHAMAN.map(function (w, k) { return star(w[0], w[1], 10 + k * 5 % 9, k, 9); }).join("");
+    else if (cls === "WARRIOR") s = '<ellipse cx="357" cy="470" rx="120" ry="110" fill="url(#halo)" class="breath"/>' + embers(357, 440, 80, 9, "ember");
+    else if (cls === "PRIEST") s = '<circle cx="260" cy="262" r="120" fill="url(#halo)" class="breath"/>' + embers(260, 530, 200, 8, "mote");
+    else if (cls === "HUNTER") for (i = 0; i < 11; i++) s += '<g transform="translate(' + (50 + r() * 300).toFixed(0) + " " + (400 + r() * 190).toFixed(0) + ')"><g class="fly"' + late(i, 11, 9) + '><circle r="13" fill="url(#halo)"/><circle r="2.6" fill="#fffbd0"/></g></g>';
+    else if (cls === "PALADIN") { for (i = 0; i < 12; i++) n = (n || "") + '<path transform="rotate(' + i * 30 + ')" d="M-9-118L0-330L9-118Z"/>'; s = '<g transform="translate(260 260)" fill="#fff0c0" opacity=".34"><g class="turn">' + n + "</g></g>"; }
+    else if (cls === "WARLOCK") s = '<g transform="translate(260 588) scale(1 .27)" fill="none" stroke="#b9f58c"><g class="turn"><circle r="205" stroke-width="5" stroke-dasharray="60 14 8 14"/><circle r="172" stroke-width="3"/><path stroke-width="3" d="M0-172L149 86H-149ZM0 172L-149-86H149Z"/></g></g>';
+    else if (cls === "DRUID") for (i = 0; i < 6; i++) s += '<g transform="translate(' + (70 + i * 72) + ' 0)"><image class="leaf"' + late(i, 6, 12) + ' href="art/druid-leaf.webp" width="34" height="34"/></g>';
+    return s && '<svg viewBox="0 0 520 664" width="520" height="664"><defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset=".4" stop-color="#ffc860" stop-opacity=".28"/><stop offset="1" stop-color="#ffb040" stop-opacity="0"/></radialGradient></defs>' + s + "</svg>";
+  }
+
   /* Breaks in a window, from the rim inwards: amount goes from 0 (none) to 1. The same wear always gives the same breaks. */
   //          rim x, y, heading, length, width, and the wear at which it starts
   var BREAKS = [[462, 98, 2.35, 200, 15, 0], [4, 318, .42, 180, 14, .2], [392, 660, -1.85, 170, 14, .4], [516, 392, 2.75, 165, 13, .58], [92, 78, 1.0, 180, 13, .74]];
@@ -310,5 +333,5 @@ window.Glass = (function () {
     if (on) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = 3; g.shadowColor = p.accent; g.shadowBlur = 12; g.stroke(); g.restore(); }
   }
 
-  return { accent: accent, palette: palette, parts: parts, cracks: cracks, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
+  return { accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
 })();

@@ -40,7 +40,13 @@ Open each of your profession windows once in game, so that the Crafting page can
 
 Cracks spread as your gear wears. The quest lantern lights for a hand-in, the chest dims as your bags fill, the forge burns when you can make something, and the sand runs down as you near your next level. All of it is also written as text or a number, so nothing depends on colour.
 
+While you rest at an inn or in a city, each window does something of its own. The glass brightens and dims with the game's day and night.
+
 ## The other pages
+
+- **Map:** where you are, your quests here and the way to anyone you need. On a flight it counts down to the landing. The first time you take a flight that is an estimate, and after that it is timed.
+- **Dungeons:** the bosses, which of them are down, what each one drops, and your dungeon quests. Drops are the ones you have seen, so the list fills as you play. With the AtlasLoot addon, which is optional, its list is shown too.
+- **The camera button** at the top saves a picture of the page you are on in your Pictures folder, under Glasswright.
 
 ![Quests](pictures/edge-3-quests.jpg)
 ![Bags](pictures/edge-4-bags.jpg)
@@ -84,7 +90,7 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 ## Is it safe?
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
-- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. Only your own PC can open the Companion.
+- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. The camera button saves its picture in your Pictures folder and sends it nowhere. Only your own PC can open the Companion.
 - **Phone or tablet** is off until you tick it. Then a device you let in by scanning the code can see the pages too, over your own network. It only shows: from there nothing can be pressed, updated or opened. The code works only while its window is open, and **Remove** in the same window puts a device out at once. What it shows travels your home network unencrypted, and never the internet, so leave it off on a network you share with strangers.
 - **It can also serve my other project**, the [Quill & Compass](https://cloudchaserxi.com/quill-and-compass/) guide. That stays off unless you tick **Use Quill & Compass** in the menu or set it up yourself. While it is on, that one web page may ask your PC for your class, race, sex, side, level, gold, professions and quest numbers, never your name. No other website gets an answer.
 - **Once a day it asks GitHub** whether there is a newer version. If there is, it downloads it from this page's releases and nowhere else, checks it against the checksum published with it, and swaps it in while the game is closed. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. To switch it off, right-click the plane and untick **Keep up to date**.
@@ -105,7 +111,7 @@ The Edge Panel takes its pages from the helper, so it only needs importing once.
 
 Uninstall **Cloudchaser Addons** in Windows' **Settings, Apps, Installed apps**, like any other program. **Remove Cloudchaser Addons** in the plane's menu does the same.
 
-It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the phones and tablets you let in and their firewall rule, the add-ons in the game and the settings the game saved for them. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
+It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the phones and tablets you let in and their firewall rule, the add-ons in the game and the settings the game saved for them. Only pictures you saved with the camera button stay: they are yours, in Pictures, Glasswright. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
 
 Deleted the folder by hand? The same Uninstall in Windows' list clears the rest.
 

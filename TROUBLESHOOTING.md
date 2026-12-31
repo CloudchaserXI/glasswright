@@ -53,6 +53,10 @@ Press the button at the top right of the guide. It says what is in the way.
 - **The set-up window does not find the game.** Press *Choose the game's folder* and pick your World of Warcraft folder.
 - **The add-ons could not be put in the game.** Windows would not let the helper write there. Close the game and choose *Put the add-ons in the game* from the plane's menu, or put `glasswright-addon` in by hand.
 - **Buffs, bags or supplies stop during a fight.** The game hides some of these from addons in combat. They catch up when it ends.
+- **The Dungeons page shows no loot.** It lists what you have seen drop, so it starts empty. With the AtlasLoot addon installed and ticked, its list is there from the start.
+- **A boss is ticked that is back, or not ticked though it is down.** The page goes by what you see happen. It starts afresh in a new copy of the dungeon, or after four hours away.
+- **The flight countdown is a little out.** The first time you take a flight it is an estimate. It is timed on the way, and right from the next one.
+- **"Not saved" on the camera button.** Windows would not let the helper write to your Pictures folder. Controlled folder access, in Windows Security, can do that: allow Cloudchaser Addons there.
 - **Crafting is empty.** Open each profession window once.
 - **The map is slow the first time.** The helper is finding the pictures in your game folder. It keeps them for next time.
 - **Text looks soft on the Edge.** In iCUE, make the widget smaller, then full size again.
