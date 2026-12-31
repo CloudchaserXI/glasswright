@@ -154,7 +154,7 @@ public sealed class Strip
 
     // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
     // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
-    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 }, { 'E', 4 } };
+    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 }, { 'E', 4 }, { 'J', 4 } };
     public bool OnThePanel(string wanted)
     {
         string text;
