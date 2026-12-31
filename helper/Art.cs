@@ -24,7 +24,7 @@ public sealed class Art
 
     public byte[] Png(int file, string game)
     {
-        if (game == null) return null;
+        if (game == null) { Fault = "the game's folder was not found"; return null; }
         lock (gate)
         {
             try

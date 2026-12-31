@@ -70,6 +70,13 @@ end
 -- For a part that cannot work at all without one of the game's calls.
 function LL.Need(call, name) if not call then error("the game has no " .. name, 0) end end
 
+-- XP the next level takes, or 0 at the highest level, where the game can still name a figure.
+function LL.NeedXP()
+  local level, top = LL.Num(LL.Ask(UnitLevel, "player")), LL.Num((LL.Ask(GetMaxPlayerLevel)))
+  if LL.True((LL.Ask(IsPlayerAtEffectiveMaxLevel))) or level and top and top > 0 and level >= top then return 0 end
+  return LL.Num(UnitXPMax("player"))
+end
+
 function LL.InCombat() return InCombatLockdown ~= nil and InCombatLockdown() and true or false end
 
 -- ------------------------------------------------------------------ the strip

@@ -4,6 +4,8 @@
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.
 - The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.
 - Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.
+- Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.
+- At the highest level the bar says so, instead of 0%.
 
 ## 1.1.0 (30 December 2026)
 - Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.

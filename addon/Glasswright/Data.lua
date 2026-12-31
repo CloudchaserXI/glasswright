@@ -137,7 +137,7 @@ local function buildCharacter()
   local started, length = Ask(C_Container and C_Container.GetItemCooldown, 6948)
   started, length = Num(started) or 0, Num(length) or 0
   local wait = length > 0 and max(0, started + length - GetTime()) or 0
-  local out = { row(Text(UnitName("player")), Text(class), Num(UnitLevel("player")), Num(UnitXP("player")), Num(UnitXPMax("player")),
+  local out = { row(Text(UnitName("player")), Text(class), Num(UnitLevel("player")), Num(UnitXP("player")), LL.NeedXP(),
     Num(GetXPExhaustion()) or 0, Text(Ask(GetBindLocation)), floor(wait)) }
   local function stat(key, value) if value and value ~= "" then out[#out + 1] = row(key, value) end end
   stat("health", Num((Ask(UnitHealthMax, "player"))))
@@ -561,7 +561,7 @@ function LL.FillFrame(withText)
   end)
   LL.Try("you", function()
     byte(12, UnitLevel("player"))
-    local xp, need = Num(UnitXP("player")) or 0, Num(UnitXPMax("player")) or 0
+    local xp, need = Num(UnitXP("player")) or 0, LL.NeedXP() or 0
     if need > 0 then
       word(13, xp / need * 10000)
       word(15, (Num(GetXPExhaustion()) or 0) / need * 10000)

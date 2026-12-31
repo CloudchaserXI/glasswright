@@ -18,14 +18,14 @@ end
 local lastXP, lastNeed, lastMoney, lastTick
 
 function LL.SessionStart()
-  lastXP, lastNeed, lastMoney = Num(UnitXP("player")), Num(UnitXPMax("player")), Num(GetMoney())
+  lastXP, lastNeed, lastMoney = Num(UnitXP("player")), LL.NeedXP(), Num(GetMoney())
   lastTick = time()
   store()
 end
 
 -- Gaining a level empties the bar, so what was left of the old bar is added first.
 function LL.SessionXP()
-  local xp, need = Num(UnitXP("player")), Num(UnitXPMax("player"))
+  local xp, need = Num(UnitXP("player")), LL.NeedXP()
   if not (xp and need) then return end
   if lastXP and lastNeed then
     local gain

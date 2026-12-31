@@ -387,6 +387,12 @@
       land.held = !land.ready && !land.none && !(here && !ours) && now - land.since < HOLD;
     }
     id("land").classList.toggle("realmap", !!land.ready);
+    put("nomap", !wanted || land.ready || land.held ? "" : esc(noPicture()));
+  }
+  // Why the plain glass is up although the game's own map was asked for.
+  function noPicture() {
+    var art = feed.pictures || "";
+    return /not on this PC/.test(art) ? "The game hasn't downloaded this map yet" : art ? "The game's map files can't be read: Session, Connection says why" : "";
   }
   function paint(text, A) {
     var map = land.map;
@@ -968,7 +974,7 @@
     list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
     if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
-    list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files"]);
+    list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
     if (helper && feed.newer) list.push(["Update", "note"].concat(feed.waiting && playing ? [feed.newer + " is ready. Close the game and it updates itself"] : feed.waiting ? [feed.newer + " is here", "Update now"] : [feed.newer + " is out", "Download page"]));
     return list;
