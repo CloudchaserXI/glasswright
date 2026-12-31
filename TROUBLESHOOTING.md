@@ -28,6 +28,7 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 ## Touch buttons
 
 - **The buttons are not there.** Look at Connection. The *Guide me to* buttons also need Polestar. A button whose keys you already use for something else is left out.
+- **You use Polestar, and your route is not on the map.** The map follows Polestar's own waypoints, which already use the shortest path. A route set in Shortest Path Forever won't show, so in `/polestar options`, **Integrations**, leave **Hand guiding to Shortest Path Forever** off.
 - **"Click on the game first".** Windows would not bring the game to the front. Click on the game once. If the game runs as administrator, the buttons cannot reach it.
 
 ## The Quill & Compass guide does not follow
