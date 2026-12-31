@@ -8,11 +8,12 @@
 - Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.
 - Campfires: settle by one and its light plays up your class window. The panel counts down the minutes left on your camp benefits.
 - Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.
-- The glass follows the game's own time of day: a light moves across it with the hours, and it dims at night. You can switch it off.
-- Worn gear cracks the glass itself: the panes split and lose pieces inside their leads.
-- A camera button saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
+- Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.
+- Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.
+- Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
 - Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
 - Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
+- What's new: after an update the panel shows these notes once. The last few versions stay on the Session page.
 
 ## 1.1.1 (31 December 2026)
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.

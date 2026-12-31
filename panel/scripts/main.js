@@ -5,6 +5,7 @@
   var VERSION = "1.2.0", PROTOCOL = 2, ADDONS = "1.2.0";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
+  var USED = false; try { USED = Object.keys(localStorage).some(function (k) { return k.indexOf("glasswright:") === 0; }); } catch (e) {}     // has this panel been here before?
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
   function put(n, html) { var e = id(n); if (e.shown !== html) { e.shown = html; e.innerHTML = html; } }     // redraw only what changed
 
@@ -72,7 +73,7 @@
   });
   }
   function panes() {
-    var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
+    var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && !newsOpen && scenes[page];
     var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
     if (lean) { if (whole) { var ww = parseInt(id("stage").style.width, 10), wh = parseInt(id("stage").style.height, 10), past = Math.min(0, (ww - wh * 16 / 9) / 2);      // the glass covers the screen, and what is past its sides is not seen
       painted(wall, [cls, ww, wh].join(), function () { (wall.again = function (c, picture) { Glass.wall(c, ww, wh, cls, picture, ww / 2, false, past, past < 0 ? 0 : (wh - ww * 9 / 16) / 2, null); })(wall, glass); }); } }
@@ -116,7 +117,7 @@
   }
   id("rail").addEventListener("pointerdown", function (e) {
     var b = e.target.closest("button");
-    if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; draw(); }
+    if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; if (newsOpen) read(); draw(); }
   });
 
   // ---------------------------------------------------------------- touch buttons
@@ -1225,6 +1226,35 @@
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
 
+  // ---------------------------------------------------------------- what is new
+  // Comes up by itself once after an update, never in a fight and never for someone who has only just arrived. Under Session it can be opened again.
+  var NEWS = [["1.2.0","",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down the minutes left on your camp benefits.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]],["1.1.1","31 December 2026",["The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.","The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.","Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.","Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.","At the highest level the bar says so, instead of 0%."]],["1.1.0","30 December 2026",["Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.","Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.","Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.","Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.","Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.","The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.","Touch buttons: turning them on adds the add-on they need, if yours came without it.","Add-ons from CurseForge are only called old when there is something new in them.","The helper has a new name and icon: Cloudchaser Addons, the plane by the clock. It can serve my Quill & Compass guide as well. Each has its own tick in the menu, and only the one you came for is on.","Quill & Compass: with its tick on, the guide follows your character while you play. No code to copy and no logging out.","Uninstall it in Windows' Installed apps, or from the plane's menu. It takes everything with it, the add-ons in the game and the start-up entry included."]],["1.0.3","30 December 2026",["One addon download: Touch buttons are now inside glasswright-addon, still off until you turn them on in the helper. They no longer have a download of their own. glasswright-addon-display-only comes without them, as CurseForge does.","Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.","Touch buttons: Guide me to now follows Polestar's own menu of nearby services, both in what the button says and in where the arrow goes. Before, it could send you home with your Hearthstone to save a few seconds, when what you wanted was a minute's walk away. Now it suggests the Hearthstone only for a trip of three minutes or more that it shortens by at least two.","Map: over some rivers and out at sea, where the game names no zone, the last zone's map stays up until the next one. Before, the whole continent could flash up.","Session: zones you only fly over no longer fill the log. The one you land in still goes in."]]];       // from CHANGELOG.md, by tools/news.py
+  var newsOpen = false, newsOf = 0, newsSeen = store("glasswright:news") || (USED ? "0" : VERSION);
+  if (newsSeen === VERSION) store("glasswright:news", VERSION);
+  function read() { newsOpen = false; newsSeen = VERSION; store("glasswright:news", VERSION); }
+  function news(ready) {
+    if (ready && !DEMO && !newsOpen && !statusOpen && !settingsOpen && higher(VERSION, newsSeen)) { newsOf = 0; newsOpen = true; }
+    var up = newsOpen && ready && !feed.combat, box = id("news"), n = NEWS[newsOf];
+    box.style.display = up ? "flex" : "none";
+    if (!up) return false;
+    put("news", "<h2>What's new in " + n[0] + (n[1] ? "<small>" + n[1] + "</small>" : "") + "<span>" + NEWS.map(function (v, i) { return '<button data-version="' + i + '"' + (i === newsOf ? ' class="on"' : "") + ">" + v[0] + "</button>"; }).join("") + "</span><button>Close</button></h2><ul>" +
+      n[2].map(function (t) { var c = /^([A-Z][^:.,]{2,24}): (.)(.*)$/.exec(t); return "<li>" + (c ? "<b>" + esc(c[1]) + "</b> " + esc(c[2].toUpperCase() + c[3]) : esc(t)) + "</li>"; }).join("") + "</ul>");
+    var list = box.lastChild, key = [newsOf, tall, lean, box.clientHeight, !!(document.fonts && document.fonts.check("26px Alegreya"))].join();
+    if (list.localName !== "ul" || list.fitted === key) return true;
+    list.fitted = key; list.style.fontSize = "";
+    // As large as the page has room for.
+    for (var size = tall ? 46 : 36; !lean && size >= 20; size--) { list.style.fontSize = size + "px"; if (list.scrollWidth <= list.clientWidth + 1 && list.scrollHeight <= list.clientHeight + 1) break; }
+    return true;
+  }
+  id("stage").addEventListener(TAP, function (e) {
+    var v = e.target.closest("[data-version]");
+    if (v) newsOf = +v.dataset.version;
+    else if (e.target.closest("[data-news]")) { newsOf = 0; newsOpen = true; }
+    else if (e.target.closest("#news")) read();
+    else return;
+    e.stopPropagation(); draw();
+  }, true);
+
   // ---------------------------------------------------------------- the settings page, for the edition without iCUE
   // Made from the same list in index.html that iCUE makes its own from.
   var settingsOpen = false, words = function (t) { return t.replace(/tr\('([^']*)'\)/g, "$1"); };
@@ -1286,7 +1316,7 @@
         to[n].parentNode.replaceChild(i, to[n]);
       }));
     });
-    [].forEach.call(copy.querySelectorAll(".do,[data-saved],#zoom,.page:not(.on),#setup,#settings" + (lean ? ",nav" : "")), function (e) { if (e.className !== "touch") e.remove(); });
+    [].forEach.call(copy.querySelectorAll(".do,[data-saved],#zoom,.page:not(.on),#setup,#settings,#news" + (lean ? ",nav" : "")), function (e) { if (e.className !== "touch") e.remove(); });
     [].forEach.call(copy.querySelectorAll("img[src],image[href]"), function (e) {
       var name = e.hasAttribute("href") ? "href" : "src", src = e.getAttribute(name);
       if (!/^data:/.test(src)) jobs.push(file(address(src)).then(function (data) { if (data) e.setAttribute(name, data); else e.remove(); }));
@@ -1327,10 +1357,11 @@
     part("Game clock", [], function () { sky(b); });
     rail();
     settingsPage();
-    var pages = ready && !statusOpen;
-    PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && p[0] === page); });
-    id("setup").style.display = pages || settingsOpen ? "none" : "flex";
-    id("head").style.display = pages && !settingsOpen ? "" : "none";
+    var fresh = news(ready), pages = ready && !statusOpen;
+    PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && !fresh && p[0] === page); });
+    id("setup").style.display = pages || settingsOpen || fresh ? "none" : "flex";
+    id("head").style.display = pages && !settingsOpen && !fresh ? "" : "none";
+    if (fresh) return panes();
     if (!pages || settingsOpen) { setup(ready); return panes(); }
     part("Header", [], function () { head(b); });
     part(PAGES.filter(function (p) { return p[0] === page; })[0][1], BOXES[page], function () { DRAW[page](b); });
