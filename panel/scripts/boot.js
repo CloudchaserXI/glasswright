@@ -2,7 +2,7 @@
    If the helper's are newer, the Edge Panel shows those, so it need not be imported again for every update. */
 (function () {
   "use strict";
-  var VERSION = "1.2.1", HELPER = "http://127.0.0.1:47841/", FILES = ["index.html", "styles/main.css", "scripts/glass.js", "scripts/main.js"];
+  var VERSION = "1.2.2", HELPER = "http://127.0.0.1:47841/", FILES = ["index.html", "styles/main.css", "scripts/glass.js", "scripts/main.js"];
   function higher(a, b) {
     a = String(a).split("."); b = String(b).split(".");
     for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];

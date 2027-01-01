@@ -7,7 +7,8 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.2.1"
+LL.VERSION = "1.2.2"
+LL.HELPER = "1.2.2"                        -- the oldest helper this add-on is at home with: raise it only when it needs something new of it
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 

@@ -14,7 +14,7 @@ static class Home
     public const string Exe = "Cloudchaser Addons.exe";
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Cloudchaser Addons");
     public static readonly string Program = Path.Combine(Folder, Exe), Shelf = Path.Combine(Folder, "update"), Fresh = Path.Combine(Shelf, "new.exe"), Before = Path.Combine(Shelf, "before.exe");
-    static readonly string SetUp = Path.Combine(Folder, "set up.txt"), Game = Path.Combine(Folder, "game folder.txt"), Refused = Path.Combine(Folder, "would not start.txt");
+    static readonly string SetUp = Path.Combine(Folder, "set up.txt"), Game = Path.Combine(Folder, "game folder.txt"), Refused = Path.Combine(Folder, "would not start.txt"), SeenNote = Path.Combine(Folder, "game seen.txt");
     public static readonly string Menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Cloudchaser Addons.lnk");
 
     public static bool Here { get { return string.Equals(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\'), Folder, StringComparison.OrdinalIgnoreCase); } }
@@ -40,6 +40,9 @@ static class Home
     // The game's folder, if you asked for the add-ons to be looked after. Null if you did not.
     public static string GameFolder { get { return Note(Game); } }
     public static void Chosen(string game) { Directory.CreateDirectory(Folder); Note(Game, game); Note(SetUp, "Cloudchaser Addons was set up here. To take it off this PC, uninstall it in Windows' Installed apps, or right-click the plane by the clock and choose Remove Cloudchaser Addons."); }
+
+    // Where the folder with this helper's version is (see AddOns.Word). You may have put the add-on in yourself, and then the line above is null.
+    public static string Seen { get { return Note(SeenNote); } set { if (Seen != value) { Note(SeenNote, value); Uninstall.List(); } } }
 
     public static string WouldNotStart { get { return Note(Refused); } }
 

@@ -1,7 +1,7 @@
 // Cloudchaser Addons: the add-ons in the game's own AddOns folder.
 //
-// They are put there when you say so in the set-up window, and brought up to date later while the game is closed. Only four folders are
-// ever written to: Glasswright's three, and the small one that lets the Quill & Compass guide follow you. Only what is switched on is there. A folder you have deleted stays deleted, a newer one is never replaced by an older
+// They are put there when you say so in the set-up window, and brought up to date later while the game is closed. Only five folders are
+// ever written to: Glasswright's three, the small one that lets the Quill & Compass guide follow you, and one that says which helper is here. Only what is switched on is there. A folder you have deleted stays deleted, a newer one is never replaced by an older
 // one, and the Touch add-on is never added to a set that came without it unless you switch Touch buttons on.
 using System;
 using System.Collections.Generic;
@@ -14,11 +14,11 @@ static class AddOns
 {
     // The last version in which the add-ons themselves changed. Anything from here on works with this helper, whatever number it carries,
     // so add-ons that came from CurseForge are left alone until there is something in it for them. In 1.1.1 the strip
-    // became tall enough to be read where Windows draws a border over the edge of the game.  1.2.0 brought flights, dungeons and the clock. 1.2.1 knows the wing you are in.
-    public const string Changed = "1.2.1", ChangedForQuill = "1.2.0";
-    public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live";
+    // became tall enough to be read where Windows draws a border over the edge of the game.  1.2.0 brought flights, dungeons and the clock. 1.2.1 knows the wing you are in. 1.2.2 says so in the game when this helper is too old for it.
+    public const string Changed = "1.2.2", ChangedForQuill = "1.2.0";
+    public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live", Helper = "Glasswright_Helper";
     static readonly string[] Glass = { Main, "Glasswright_Polestar", Touch }, Quill = { Live };
-    public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live };
+    public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live, Helper };
     static string[] Of(string product) { return product == Products.Quill ? Quill : Glass; }
     static List<string> Ours
     {
@@ -170,8 +170,25 @@ static class AddOns
         }
     }
 
+    // A folder beside Glasswright's with nothing in it but this helper's version, which the game reads as it starts: so the add-on can say when
+    // this helper is too old for it. It is a folder of its own because CurseForge replaces Glasswright's. It goes when Glasswright goes.
+    public static void Word(string game)
+    {
+        if (!IsGame(game)) return;
+        string at = Path.Combine(In(game, Helper), Helper + ".toc");
+        if (!Has(game, Main)) { if (File.Exists(at) && !Playing() && !Linked(game, Helper)) Directory.Delete(In(game, Helper), true); return; }
+        var m = Regex.Match(File.ReadAllText(Path.Combine(In(game, Main), Main + ".toc")), @"(?m)^## Interface: ([\d, ]+?)\s*$");
+        string words = (m.Success ? "## Interface: " + m.Groups[1].Value + "\r\n" : "") + "## Title: Glasswright: helper version\r\n## Notes: Tells Glasswright which version of its helper is on this PC. There is nothing else in it. The helper puts it here, and takes it away when you uninstall.\r\n## Author: CloudchaserXI\r\n## Version: "
+            + Strip.Version + "\r\n## IconTexture: Interface\\AddOns\\Glasswright\\Icon.tga\r\n## Dependencies: Glasswright\r\n";
+        if (File.Exists(at) && File.ReadAllText(at) == words) return;
+        Home.Seen = game;                                                  // first, so that uninstalling finds it
+        Directory.CreateDirectory(In(game, Helper));
+        File.WriteAllText(at, words);
+    }
+
     public static void Remove(string game, string product)
     {
+        if (product == Products.Glass) foreach (var one in new[] { game, Home.Seen }) if (IsGame(one) && Has(one, Helper) && !Linked(one, Helper)) Directory.Delete(In(one, Helper), true);
         if (IsGame(game)) foreach (var folder in Of(product)) if (Has(game, folder) && !Linked(game, folder)) Directory.Delete(In(game, folder), true);
     }
 

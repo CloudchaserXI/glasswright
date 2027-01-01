@@ -2,9 +2,10 @@
 local ADDON, LL = ...
 
 -- ------------------------------------------------------------------ what is due
--- Text is rebuilt a moment after something changes, one block at a time, and never in a fight.
-local due = {}
-function LL.Want(kind, delay)
+-- Text is rebuilt a moment after something changes, one block at a time, and not in a fight. Only a boss that falls, or another floor, doesn't wait.
+local due, atOnce = {}, {}
+function LL.Want(kind, delay, now)
+  if now then atOnce[kind] = true end
   local at = GetTime() + (delay or 0.5)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
@@ -27,11 +28,10 @@ end
 
 LL.builders.recipes = function() LL.ReadRecipes() Want("P", 0.2) end      -- not a block: it only writes recipes down
 local function buildDue()
-  if LL.InCombat() then return end
-  local now = GetTime()
+  local fight, now = LL.InCombat(), GetTime()
   for _, kind in ipairs(ORDER) do
-    if due[kind] and due[kind] <= now then
-      due[kind] = nil
+    if due[kind] and due[kind] <= now and (not fight or atOnce[kind]) then
+      due[kind], atOnce[kind] = nil, nil
       if not LL.Try(kind, LL.builders[kind]) and kind ~= "recipes" then LL.SetBlock(kind, {}) end
       return
     end
@@ -54,6 +54,7 @@ local function onUpdate(_, elapsed)
   if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) Want("Y", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
   LL.Try("event flight", LL.WatchFlight)
   LL.Try("event way in", LL.Outside)
+  LL.Try("event floor", LL.WatchFloor)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
   local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
@@ -79,10 +80,29 @@ function LL.Stop()
   LL.strip:Hide()
 end
 
+-- ------------------------------------------------------------------ is the helper new enough
+-- The helper keeps a folder of its own beside this one, with nothing in it but its version. None there means no helper, or one from before 1.2.2.
+-- Said in the chat once a day at most, when you log in, and only if this add-on needs a newer one.
+local function number(v)
+  local a, b, c = LL.Text(v):match("^(%d+)%.(%d+)%.(%d+)$")
+  return a and a * 1000000 + b * 1000 + c
+end
+function LL.HelperWord()
+  local is = LL.Ask(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "Glasswright_Helper", "Version")
+  local has = number(is)
+  if has and has >= number(LL.HELPER) then return nil end
+  return (has and "the helper on this PC is " .. is .. ", and this add-on needs " .. LL.HELPER or "the helper on this PC is older than this add-on, or missing") .. ", so the panel may miss things. "
+    .. "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright."
+end
+local function askAfterHelper()
+  if not LL.Setting("on") or not LL.HelperWord() or time() - (LL.Setting("helperSaid") or 0) < 20 * 3600 then return end
+  C_Timer.After(10, function() local word = LL.HelperWord() if word then LL.SetSetting("helperSaid", time()) print("Glasswright: " .. word) end end)
+end
+
 -- ------------------------------------------------------------------ events
 local events = {
   PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end LL.Try("event minimap", LL.MinimapButton) end,
-  PLAYER_ENTERING_WORLD = function() LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
+  PLAYER_ENTERING_WORLD = function(login) if LL.True(login) then LL.Try("event helper", askAfterHelper) end LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
   PLAYER_REGEN_ENABLED = function() LL.LeaveFight() wantAll(1) end,
   ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
   MAP_EXPLORATION_UPDATED = function() Want("A", 1) end,
@@ -139,6 +159,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
   else
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
+    if LL.HelperWord() then say(LL.HelperWord()) end
     say("/glasswright on, off, minimap (shows or hides the button), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end

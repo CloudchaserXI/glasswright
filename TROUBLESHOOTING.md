@@ -17,6 +17,10 @@ Open **Session**, then **Connection**. It names the piece that needs attention.
 | **Pictures: Cannot read the game's files** | Use the stained-glass map in the settings, and report the message. |
 | **Panel: Not available** | One part has failed and the rest carries on. Please report which. |
 
+## The chat says the helper is older, or missing
+
+The add-on shows nothing without its helper, the plane by the clock. Close the game for a minute, and a helper that is running updates itself. If the line is there again the next time you log in, run **Set up** from [cloudchaserxi.com/glasswright](https://cloudchaserxi.com/glasswright/). It goes in over the old one and keeps your settings. The line comes once a day at most.
+
 ## The addon is not seen
 
 1. Type `/glasswright` in game. If nothing answers, the addon is not installed or not ticked in the AddOns list.
