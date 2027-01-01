@@ -35,9 +35,9 @@ end
 Glasswright.Here = here
 
 local function pointXY(p)
-  if type(p) ~= "table" then return nil end
+  if LL.Hidden(p) or type(p) ~= "table" then return nil end
   local x, y
-  if p.GetXY then x, y = p:GetXY() else x, y = p.x, p.y end
+  if p.GetXY then x, y = Ask(p.GetXY, p) else x, y = p.x, p.y end
   x, y = Num(x), Num(y)
   if x and y then return x, y end
 end
@@ -465,9 +465,10 @@ local function buildMarks()
     local open = not NOT_A_STOP[id] and (not DRUIDS_ONLY[id] or select(2, UnitClass("player")) == "DRUID")
     if (not f or f == 0 or f == side) and not left and open then add("flight", n.name, n.position) end
   end
-  for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
+  local marks = Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map)
+  for _, id in ipairs(not LL.Hidden(marks) and type(marks) == "table" and marks or {}) do
     local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
-    if type(p) == "table" then add("place", p.name, p.position) end
+    if not LL.Hidden(p) and type(p) == "table" then add("place", p.name, p.position) end
   end
   LL.SetBlock("M", out)
 end

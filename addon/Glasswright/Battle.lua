@@ -34,6 +34,18 @@ local function told(what, who, name)      -- what happened last: the newest six
   l[#l + 1] = { time(), what, who, name }
   if #l > 6 then table.remove(l, 1) end
 end
+-- What the game gave in this match and what it kept back, for the record below: "yes" once it has, "hidden" if it only ever hid it.
+local function note(what, v)
+  local g = fight.got
+  if LL.Hidden(v) then g[what] = g[what] or "hidden" elseif v ~= nil and v ~= false and v ~= "" then g[what] = "yes" end
+  return v
+end
+-- Each piece on its own: one that the game refuses is left out, the rest goes on, and the record says what it was.
+local function piece(what, fn, ...)
+  local r = { pcall(fn, ...) }
+  if r[1] then return unpack(r, 2, 4) end
+  if fight then fight.slips[what] = Text(r[2]):sub(1, 120) end
+end
 local function widget(fn, id) return C_UIWidgetManager and Ask(C_UIWidgetManager[fn], id) or nil end
 
 -- ------------------------------------------------------------------ going in and out
@@ -42,46 +54,54 @@ function LL.EnterBattle()
   local name, _, _, _, _, _, _, map = Ask(GetInstanceInfo)
   map = Num(map)
   if Text(kind) ~= "pvp" or not map then
-    if fight then fight = nil book().battle = nil end
+    if fight then LL.KeepBattle() fight = nil book().battle = nil end
     for _, part in ipairs({ "V", "U", "X" }) do LL.Want(part, 0.3) end
     return
   end
   if fight and fight.number == map then return end
   local at, side = PLACES[map] or { kind = "other", take = 60 }, Num((Ask(GetBattlefieldArenaFaction)))
-  fight = { number = map, kind = at.kind, at = at, name = Text(name), late = {}, was = {}, till = {}, free = {}, names = {}, deaths = 0, hk = kills(),
+  fight = { number = map, kind = at.kind, at = at, name = Text(name), late = {}, was = {}, got = {}, slips = {}, odd = {}, most = 0, till = {}, free = {}, names = {}, deaths = 0, hk = kills(),
     side = side == 1 and "A" or side == 0 and "H" or Text((Ask(UnitFactionGroup, "player"))) == "Alliance" and "A" or "H", first = true }
   local kept = book().battle               -- the interface was reloaded in the middle of it
-  if kept and kept.number == map and time() - (kept.seen or 0) < 120 then fight.deaths, fight.hk, fight.start, fight.wave = kept.deaths or 0, kept.hk or fight.hk, kept.start, kept.wave end
+  if kept and kept.number == map and time() - (kept.seen or 0) < 120 then fight.deaths, fight.hk, fight.start, fight.wave = kept.deaths or 0, kept.hk or fight.hk, kept.start, kept.wave
+    fight.got, fight.slips, fight.odd, fight.most, fight.kept = kept.got or {}, kept.slips or {}, kept.odd or {}, kept.most or 0, kept.kept
+  end
   book().battle = { number = map }
   LL.Want("V", 0.3, true) LL.Want("U", 0.5, true)
 end
 
 -- Where the match is: 1 and 2 are before the start, 3 is the match, 5 is over.
 local function stage()
-  local s = Num((Ask(C_PvP and C_PvP.GetActiveMatchState)))
+  local s = Num(note("match state", (Ask(C_PvP and C_PvP.GetActiveMatchState))))
+  if fight.ended then return "over" end
   return (s == 4 or s == 5) and "over" or (s == 1 or s == 2) and "wait" or "live"
 end
 local function begun(now)
   local f = fight
   if f.stage == "live" and not f.start then
-    local gone = Num((Ask(C_PvP and C_PvP.GetActiveMatchDuration)))
+    local gone = Num(note("match clock", (Ask(C_PvP and C_PvP.GetActiveMatchDuration))))
     f.start = f.gates and math.abs(f.gates - now) < 5 and f.gates or gone and now - floor(gone) or nil
   end
 end
 
 -- ------------------------------------------------------------------ who holds what
 local function places(now)
-  local f, out = fight, {}
+  local f, out, odd = fight, {}, 0
   local ids = f.map and Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, f.map)
-  for _, id in ipairs(type(ids) == "table" and ids or {}) do
+  note("places", ids)
+  for _ in pairs(f.odd) do odd = odd + 1 end
+  for _, id in ipairs(type(ids) == "table" and not LL.Hidden(ids) and ids or {}) do
     local p = not LL.Hidden(id) and Ask(C_AreaPoiInfo.GetAreaPOIInfo, f.map, id)
+    if LL.Hidden(p) then p = nil end
     local name = type(p) == "table" and Text(p.name) or ""
     local is = name ~= "" and PICTURES[Num(p.textureIndex) or 0] or nil
     if name ~= "" and FALLEN[id] then is = { "tower", "x" } end
+    local picture = name ~= "" and Num(p.textureIndex)
+    if picture and (not is or is[2] == "0") and not f.odd[name .. " " .. picture] and odd < 12 then f.odd[name .. " " .. picture] = true odd = odd + 1 end      -- to learn the numbers we don't know
     local before = f.was[name]
     if not is and before then is = { before[1], "?" } end        -- one that was there a moment ago: better no word on it than a wrong one
     local x, y
-    if is and type(p.position) == "table" then x, y = Ask(p.position.GetXY, p.position) end
+    if is and not LL.Hidden(p.position) and type(p.position) == "table" then x, y = Ask(p.position.GetXY, p.position) end
     x, y = Num(x), Num(y)
     if x and y then
       local state = is[2]
@@ -113,6 +133,7 @@ local function flag(whose, holder, now)
   if holder then
     local by = f.grab and now - f.grab[1] < 4 and f.grab[2] == holder and f.grab[3] or ""
     f.free[whose] = { holder = holder, since = now, by = by }
+    note("a flag taken", true)
     told("flag", holder, whose == "N" and "N" or "")
   else
     f.free[whose] = {}
@@ -124,25 +145,25 @@ local function score(now)
   local s
   if f.at.bar then
     local w = widget("GetDoubleStatusBarWidgetVisualizationInfo", f.at.bar)
-    local a, h, top = w and Num(w.leftBarValue), w and Num(w.rightBarValue), w and Num(w.leftBarMax)
+    local a, h, top = w and Num(note("score", w.leftBarValue)), w and Num(w.rightBarValue), w and Num(w.leftBarMax)
     if a and h and top and top > 0 then s = { a, h, top } end
   elseif f.at.caps then
     s = {}
     for i, side in ipairs({ "A", "H" }) do
       local w = widget("GetIconAndTextWidgetVisualizationInfo", f.at.caps[side])
-      local n, top = (w and Text(w.text) or ""):match("(%d+)%s*/%s*(%d+)")
+      local n, top = (w and Text(note("score", w.text)) or ""):match("(%d+)%s*/%s*(%d+)")
       if not n then s = nil break end
       s[i], s[3] = tonumber(n), tonumber(top)
-      local state = Num(w.state)
+      local state = Num(note("who has a flag", w.state))
       if state then flag(other(side), state == 2 and side or nil, now) end
     end
   end
   if f.at.row then
     local w, has = widget("GetDoubleStateIconRowVisualizationInfo", f.at.row), nil
     for side, list in pairs({ A = w and w.leftIcons, H = w and w.rightIcons }) do
-      for _, i in ipairs(type(list) == "table" and list or {}) do if Text(i.state2Tooltip) == "" and Num(i.iconState) == 1 then has = side end end      -- the one without a second line is the flag
+      for _, i in ipairs(type(list) == "table" and list or {}) do if not LL.Hidden(i.state2Tooltip) and Text(i.state2Tooltip) == "" and Num(i.iconState) == 1 then has = side end end      -- the one without a second line is the flag
     end
-    if w then flag("N", has, now) end
+    if w then note("who has a flag", w.leftIcons) flag("N", has, now) end
   end
   if s and f.score and not f.first then
     for i, side in ipairs({ "A", "H" }) do if f.at.caps and s[i] > f.score[i] or f.at.row and s[i] - f.score[i] > 50 then told("score", side, "") end end
@@ -159,26 +180,28 @@ end
 function LL.builders.V()
   local f = fight
   if not f then return LL.SetBlock("V", {}) end
-  LL.Need(C_AreaPoiInfo, "C_AreaPoiInfo")
   local now = time()
   f.map = f.at.map or Num((Ask(C_Map and C_Map.GetBestMapForUnit, "player"))) or f.map
-  f.stage = stage()
-  begun(now)
+  f.stage = piece("stage", stage) or "live"
+  piece("clock", begun, now)
   if f.stage == "over" and not f.won then
-    local w = Num((Ask(C_PvP and C_PvP.GetActiveMatchWinner)))
+    local w = Num(note("winner", (Ask(C_PvP and C_PvP.GetActiveMatchWinner))))
+    if w == nil then w = f.ended end
+    if w == 0 or w == 1 then told("won", w == 1 and "A" or "H", "") end
     f.won, f.took = w == 1 and "A" or w == 0 and "H" or w and "draw" or "", f.start and now - f.start or ""
     LL.Want("X", 0.5, true)
   end
-  local all = places(now)
-  score(now)
+  local all = piece("places", places, now) or {}
+  piece("score", score, now)
   local dead = True(Ask(UnitIsDeadOrGhost, "player"))
-  local left = dead and Num((Ask(GetAreaSpiritHealerTime))) or 0
+  local left = dead and Num(note("respawn", (Ask(GetAreaSpiritHealerTime)))) or 0
   if left > 0 then
     local wave = now + left + 0.5                 -- the game counts in whole seconds
     if not f.sure or math.abs(wave - (f.wave or 0)) > 1 then f.wave = wave end
   end
   f.sure = dead and left > 0
   local hk = kills()
+  note("honour kills", hk)
   if hk and not f.hk then f.hk = hk end
   local out = { LL.Row(f.kind, f.name, f.stage, f.side, f.stage == "wait" and (f.gates or "") or f.start or "", f.wave or f.start and f.start + 33 or "", f.sure and 1 or 0,
     hk and f.hk and max(0, hk - f.hk) or "", f.deaths, "", "", f.map or "", f.won or "", f.took or "") }
@@ -194,7 +217,7 @@ function LL.builders.V()
   for _, l in ipairs(f.late) do out[#out + 1] = LL.Row("late", l[1], l[2], l[3], l[4]) end
   f.first = nil
   local keep = book().battle
-  if keep then keep.seen, keep.deaths, keep.hk, keep.start, keep.wave = now, f.deaths, f.hk, f.start, f.wave end
+  if keep then keep.seen, keep.deaths, keep.hk, keep.start, keep.wave, keep.got, keep.slips, keep.odd, keep.most, keep.kept = now, f.deaths, f.hk, f.start, f.wave, f.got, f.slips, f.odd, f.most, f.kept end
   LL.SetBlock("V", out, true)
 end
 
@@ -205,35 +228,41 @@ function LL.builders.U()
   local f = fight
   if not f then return LL.SetBlock("U", {}) end
   local map = f.map or f.at.map
-  local out, alive, all, team = { LL.Row(map) }, 0, 0, {}
-  local s = score(time())
+  local out, alive, all, team, unsure = { LL.Row(map) }, 0, 0, {}, false
+  local s = piece("score", score, time())
   if s then out[#out + 1] = LL.Row("score", s[1], s[2], s[3]) end
-  for i = 1, min(40, Num((Ask(GetNumGroupMembers))) or 0) do
+  piece("team", function() for i = 1, min(40, Num((Ask(GetNumGroupMembers))) or 0) do
     local who = "raid" .. i
     if True(Ask(UnitExists, who)) then
       all = all + 1
-      local dead = True(Ask(UnitIsDeadOrGhost, who))
+      local gone = Ask(UnitIsDeadOrGhost, who)
+      local dead = True(gone)
+      if LL.Hidden(gone) then unsure = true end
       if not dead then alive = alive + 1 end
       if map and not dead and not True(Ask(UnitIsUnit, who, "player")) and f.stage ~= "over" then
         local p = Ask(C_Map and C_Map.GetPlayerMapPosition, map, who)
         local x, y
         if type(p) == "table" then x, y = Ask(p.GetXY, p) end
+        if x ~= nil and LL.Hidden(x) then note("team places", x) end
         x, y = Num(x), Num(y)
-        if x and y and (x ~= 0 or y ~= 0) then team[#team + 1] = two(x) .. two(y) end
+        if x and y and (x ~= 0 or y ~= 0) then note("team places", true) team[#team + 1] = two(x) .. two(y) end
       end
     end
-  end
-  if all > 0 then out[#out + 1] = LL.Row("alive", alive, all) end
+  end end)
+  f.most = max(f.most, #team)
+  if all > 0 and not unsure then note("team alive", true) out[#out + 1] = LL.Row("alive", alive, all) end
   local horde = Num((Ask(GetFileIDFromPath, "Interface\\WorldStateFrame\\HordeFlag")))
-  for i = 1, map and Num((Ask(GetNumBattlefieldFlagPositions))) or 0 do
+  piece("flags", function() for i = 1, map and Num((Ask(GetNumBattlefieldFlagPositions))) or 0 do
     local x, y, picture = Ask(C_PvP and C_PvP.GetBattlefieldFlagPosition, i, map)
+    if LL.Hidden(x) then note("flag places", x) end
     x, y, picture = Num(x), Num(y), Num(picture)
     if x and y and (x ~= 0 or y ~= 0) then
+      note("flag places", true)
       local away = f.free.A and f.free.A.holder and "A" or "H"
       if f.free.A and f.free.A.holder and f.free.H and f.free.H.holder and picture and horde then away = picture == horde and "H" or "A" end
       out[#out + 1] = LL.Row("flag", f.at.caps and away or "N", ("%.4f"):format(x), ("%.4f"):format(y))
     end
-  end
+  end end)
   if #team > 0 then out[#out + 1] = LL.Row("team", table.concat(team)) end
   LL.SetBlock("U", out, true)
 end
@@ -242,7 +271,7 @@ end
 local function everybody(each)
   for i = 1, Num((Ask(GetNumBattlefieldScores))) or 0 do
     local p = Ask(C_PvP and C_PvP.GetScoreInfo, i)
-    if type(p) == "table" and not LL.Hidden(p) then
+    if not LL.Hidden(p) and type(p) == "table" then
       local side = Num(p.faction)
       if side == 0 or side == 1 then each(p, side == 1 and "A" or "H", Text(p.name):gsub("%-.*$", "")) end
     end
@@ -255,7 +284,7 @@ local function roll()
     local class = Text(p.classToken)
     if side ~= fight.side and class ~= "" then foes[class] = (foes[class] or 0) + 1 end
   end)
-  if next(names) then fight.foes, fight.names = foes, names end
+  if next(names) then note("who is against you", next(foes)) fight.foes, fight.names = foes, names end
 end
 
 -- "X": the table at the end. Your honour; then for each player a name, class, side, kills, deaths, honour kills, damage, healing, what they did for the match, and 1 if it is you.
@@ -264,22 +293,25 @@ function LL.builders.X()
   if not f or f.stage ~= "over" then return LL.SetBlock("X", {}) end
   local out, mine, open = { "" }, "", false
   local me = Text((Ask(UnitName, "player")))
-  everybody(function(p, side, name)
+  piece("end table", everybody, function(p, side, name)
     local goals
-    for _, s in ipairs(type(p.stats) == "table" and p.stats or {}) do local v = Num(s.pvpStatValue) if v then goals = (goals or 0) + v end end
+    note("end table", p.killingBlows)
+    for _, s in ipairs(not LL.Hidden(p.stats) and type(p.stats) == "table" and p.stats or {}) do local v = Num(s.pvpStatValue) if v then goals = (goals or 0) + v end end
     local own = name == me and side == f.side
-    if own then mine = Num(p.honorGained) or "" end
+    if own then mine = Num(p.honorGained) or "" f.table = Num(p.honorableKills) end
     if Num(p.killingBlows) then open = true end
     out[#out + 1] = LL.Row(name, Text(p.classToken), side, Num(p.killingBlows) or "", Num(p.deaths) or "", Num(p.honorableKills) or "", Num(p.damageDone) or "", Num(p.healingDone) or "", goals or "", own and 1 or 0)
   end)
   f.asked = (f.asked or 0) + 1
   if not open then                         -- the figures come a moment after the end, if they come at all
+    LL.KeepBattle()
     if f.asked < 40 then Ask(RequestBattlefieldScoreData) LL.Want("X", 1.5, true) end
     return
   end
   if f.asked < 4 then LL.Want("X", 2, true) end      -- the last of them may still be on the way
   out[1] = LL.Row(mine, f.name)
   LL.SetBlock("X", out, true)
+  LL.KeepBattle()
 end
 
 -- ------------------------------------------------------------------ when it is looked at
@@ -290,20 +322,63 @@ function LL.WatchBattle()
   fight.beat = not fight.beat
   LL.Want("V", 0, true)
   if fight.beat then LL.Want("U", 0, true) end
-  if looked - asked >= 10 then asked = looked Ask(RequestBattlefieldScoreData) roll() end
+  if looked - asked >= 10 then asked = looked Ask(RequestBattlefieldScoreData) piece("who is against you", roll) end
 end
 function LL.BattleDeath() if fight and fight.stage ~= "over" then fight.deaths = fight.deaths + 1 LL.Want("V", 0, true) end end
 
 LL.battleEvents = {
   AREA_POIS_UPDATED = function() if fight then LL.Want("V", 0, true) end end,
-  PVP_MATCH_COMPLETE = function() if fight then Ask(RequestBattlefieldScoreData) LL.Want("V", 0, true) end end,
+  PVP_MATCH_COMPLETE = function(won) if fight then fight.ended = Num(won) or -1 Ask(RequestBattlefieldScoreData) LL.Want("V", 0, true) end end,
   START_TIMER = function(kind, left) if fight and Num(kind) == 0 and Num(left) then fight.gates = time() + floor(Num(left) + 0.5) LL.Want("V", 0, true) end end,
 }
+-- The game's "blocked" popup never comes from reading, and this is all reading. Should one ever name this add-on in a match, the record has it.
+local function blocked(who, what) if fight and Text(who) == ADDON then fight.slips.blocked = Text(what):sub(1, 120) end end
+LL.battleEvents.ADDON_ACTION_BLOCKED, LL.battleEvents.ADDON_ACTION_FORBIDDEN = blocked, blocked
 -- Who picked a flag up is only in the announcement, and the game may hide that.
 local function announced(side)
   return function(words)
-    if not fight or Text(words) == "" then return end
-    for name, of in pairs(fight.names) do if of == side and #name > 2 and Text(words):find(name, 1, true) then fight.grab = { time(), side, name } return LL.Want("V", 0.2, true) end end
+    if not fight then return end
+    note("announcements", words)
+    if Text(words) == "" then return end
+    for name, of in pairs(fight.names) do if of == side and #name > 2 and Text(words):find(name, 1, true) then note("carrier's name", true) fight.grab = { time(), side, name } return LL.Want("V", 0.2, true) end end
   end
 end
 LL.battleEvents.CHAT_MSG_BG_SYSTEM_ALLIANCE, LL.battleEvents.CHAT_MSG_BG_SYSTEM_HORDE = announced("A"), announced("H")
+
+-- ------------------------------------------------------------------ the record
+-- What the game gave in each of the last five matches, kept with this add-on's settings on this PC. Nobody's name is in it. /glasswright battle prints the newest.
+local PARTS = { "match state", "match clock", "score", "places", "who has a flag", "flag places", "announcements", "carrier's name", "team places", "team alive", "respawn", "honour kills", "who is against you", "winner", "end table" }
+function LL.KeepBattle()
+  local f, db = fight, book()
+  if not f then return end
+  local got, slips, odd = {}, {}, {}
+  for _, what in ipairs(PARTS) do got[#got + 1] = what .. " " .. (f.got[what] or "no") end
+  for what, err in pairs(f.slips) do slips[#slips + 1] = what .. ": " .. err end
+  for what in pairs(f.odd) do odd[#odd + 1] = what end
+  table.sort(slips) table.sort(odd)
+  local version, build = Ask(GetBuildInfo)
+  local hk = kills()
+  local r = { at = f.kept and f.kept.at or time(), place = f.name, glasswright = LL.VERSION, game = Text(version) .. " " .. Text(build), stage = f.stage or "", minutes = f.start and floor((time() - f.start) / 60) or "", got = got,
+    dots = f.most, kills = { hk and f.hk and hk - f.hk or "", f.table or "" }, slips = slips, pictures = odd }
+  db.battles = type(db.battles) == "table" and db.battles or {}
+  if f.kept and db.battles[#db.battles] and db.battles[#db.battles].at == f.kept.at then db.battles[#db.battles] = r else db.battles[#db.battles + 1] = r end
+  while #db.battles > 5 do table.remove(db.battles, 1) end
+  f.kept = { at = r.at }
+end
+function LL.BattleWords()
+  LL.KeepBattle()
+  local all = book().battles
+  local r = type(all) == "table" and all[#all]
+  if not r then return { "no battleground yet." } end
+  local yes, no, hid = {}, {}, {}
+  for _, line in ipairs(r.got) do
+    local what, how = line:match("^(.*) (%a+)$")
+    local to = how == "yes" and yes or how == "hidden" and hid or no
+    to[#to + 1] = what
+  end
+  local function list(t) return #t > 0 and table.concat(t, ", ") or "nothing" end
+  return { ("%s, %s, version %s, game %s, %s minutes."):format(r.place, date and date("%d %b %Y %H:%M", r.at) or r.at, r.glasswright, r.game, r.minutes),
+    "got " .. list(yes) .. ".", "hidden " .. list(hid) .. ". Not seen " .. list(no) .. ".",
+    ("most team dots %s, honour kills %s counted and %s in the table."):format(r.dots, r.kills[1] == "" and "none" or r.kills[1], r.kills[2] == "" and "none" or r.kills[2]),
+    "picture numbers " .. list(r.pictures) .. ". Faults " .. list(r.slips) .. "." }
+end
