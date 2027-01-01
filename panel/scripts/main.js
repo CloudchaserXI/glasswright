@@ -914,7 +914,7 @@
   // ---------------------------------------------------------------- The map, in a dungeon
   // The dungeon's own map with its bosses on it, the quests for it, and what each boss drops. The drops are the add-on's own list, with
   // those you have seen first.
-  var bossPicked = null, bossPage = null, floorPicked = null, lootPage = 0, lootOf = "", placeOf = "", plans = {}, QUALITY = { 1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary" };
+  var bossPicked = null, bossPage = null, floorPicked = null, lootOf = "", placeOf = "", plans = {}, QUALITY = { 1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary" };
   function plan(floor) {                     // the picture of a floor, once it is here
     var key = floor.from, p = plans[key], now = Date.now();
     if (p && (p.picture || now < p.again)) return p;
@@ -1021,28 +1021,48 @@
       return (lean && o.wing && (!i || all[i - 1].wing !== o.wing) ? "<h3>" + esc(o.wing) + "</h3>" : "") + '<button data-boss="' + esc(o.id) + '" class="' + (o === boss ? "on" : "") + (o.down ? " down" : "") + '"><u>' + (o.down ? "\u2713" : o.n) + '</u><span class="cutoff">' + esc(o.name) + "</span></button>";
     }).join("") + (pages.length > 1 ? '<button data-more><span class="cutoff">' + esc(pages[at][0].wing ? pages[at][0].wing + "  " : "") + (at + 1) + " of " + pages.length + " \u25b8</span></button>" : ""));
 
-    var items = boss ? boss.items : [], whose = boss ? boss.id : "", most = lean ? 99 : tall ? 7 : 10, count = Math.max(1, Math.ceil(items.length / most));
-    if (lootOf !== whose) { lootOf = whose; lootPage = 0; }
-    lootPage %= count;
+    var items = boss ? boss.items : [], whose = boss ? boss.id : "", fresh = lootOf !== whose;
+    lootOf = whose;
     put("lootOf", boss ? esc(boss.name) : "Drops"); put("face", boss && boss.face ? '<img src="' + face(boss) + '">' : "");
     put("lootNote", boss ? beaten(boss) : "");
-    id("moreLoot").style.display = count > 1 ? "block" : ""; id("moreLoot").textContent = lootPage + 1 + " of " + count + " \u25b8";
-    put("loot", items.slice(lootPage * most, lootPage * most + most).map(function (i) {
+    put("loot", items.map(function (i) {
       return '<div class="r">' + pic(i.picture) + '<div class="two"><b>' + esc(i.name || "\u2026") + "</b><small>" + esc([i.shared && "Shared", QUALITY[i.quality], i.what, i.level > 1 ? "level " + i.level : ""].filter(Boolean).join(", ")) + "</small></div>" + (i.seen ? "<b>" + (i.seen > 1 ? "Seen \u00d7" + i.seen : "Seen") + "</b>" : "") + "</div>";
     }).join("") || none(!boss ? "" : head[2] === "1" && !J.length && !DEMO ? "Its drops are on their way" : "No drops known yet", "E"));
 
+    if (fresh) id("loot").scrollTop = 0;
+
     // The quests the log files under this dungeon, and no others. The log can call a place by another name than the game's own.
-    var Q = table(b.Q).filter(function (q) { return q[4] && same(q[3], head); }), box = id("dq"), key = [b.Q, head[1], tall, lean, box.clientWidth, box.clientHeight, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001");
+    var Q = table(b.Q).filter(function (q) { return q[4] && same(q[3], head); });
     Q.sort(function (p, q) { return q[2] - p[2] || p[1] - q[1]; });
     put("dqNote", Q.length || "");
-    if (box.key !== key) {
-      box.key = key;
-      for (var fit = Q.length; fit >= 0; fit--) {
-        put("dq", Q.slice(0, fit).map(function (q) { return card(q, ""); }).join("") + (fit < Q.length ? '<small class="rest">and ' + (Q.length - fit) + " more</small>" : "") || none("None for this dungeon in your log", "Q"));
-        if (lean || box.scrollHeight <= box.clientHeight + 1) break;
-      }
-    }
+    put("dq", Q.map(function (q) { return card(q, ""); }).join("") || none("None for this dungeon in your log", "Q"));
+    further();
   }
+  // Both lists move under a finger. An arrow beside the heading says there is more, and does the same for a tap.
+  var LISTS = { loot: "moreLoot", dq: "moreQuests" };
+  function further() {
+    Object.keys(LISTS).forEach(function (n) {
+      var box = id(n), rest = lean ? 0 : box.scrollHeight - box.clientHeight, end = box.scrollTop >= rest - 4;
+      id(LISTS[n]).style.display = rest > 4 ? "block" : ""; put(LISTS[n], (n === "dq" ? "" : end ? "Top " : "More ") + (end ? "\u25b4" : "\u25be"));
+      box.classList.toggle("below", rest > 4 && !end);
+    });
+  }
+  Object.keys(LISTS).forEach(function (n) {
+    var box = id(n), held = null;
+    id(LISTS[n]).addEventListener(TAP, function () { box.scrollTop = box.classList.contains("below") ? box.scrollTop + box.clientHeight * .9 : 0; further(); });
+    box.addEventListener("scroll", further);
+    box.addEventListener("pointerdown", function (e) {
+      if (lean || e.isPrimary === false) return;
+      held = { y: e.clientY, k: box.getBoundingClientRect().height / box.clientHeight || 1 };
+      try { box.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+    box.addEventListener("pointermove", function (e) {
+      if (!held || e.isPrimary === false) return;
+      var dy = e.clientY - held.y; held.y = e.clientY;
+      if (Math.abs(dy) < 260) box.scrollTop -= dy / held.k;      // a longer jump is a stray reading from the touch layer
+    });
+    ["pointerup", "pointercancel"].forEach(function (k) { box.addEventListener(k, function () { held = null; }); });
+  });
   function same(filed, head) {
     function bare(t) { return String(t || "").toLowerCase().replace(/^the /, "").replace(/[\s'\u2019:-]/g, ""); }
     var a = bare(filed), b = head[0] === "109" ? "sunkentemple" : bare(head[1]), c = bare(head[1]);
@@ -1050,7 +1070,6 @@
   }
   function beaten(o) { return (o.down ? "Down" : "Not yet") + (o.times ? ", beaten " + (o.times === 1 ? "once" : o.times === 2 ? "twice" : o.times + " times") : ""); }
   id("floor").addEventListener(TAP, function (e) { e.stopPropagation(); floorPicked = this.next; draw(); });
-  id("moreLoot").addEventListener(TAP, function () { lootPage++; draw(); });
   id("map").addEventListener(TAP, function (e) {
     if (e.target.closest("[data-more]")) { bossPage = dungeon.at + 1; return draw(); }
     var r = e.target.closest("[data-boss]"), pin = r && r.closest("#pins");

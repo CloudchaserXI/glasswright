@@ -183,16 +183,16 @@ nav,.head{z-index:2}
 #pins .no{font:800 24px Alegreya,"Segoe UI",sans-serif;fill:#fff;text-anchor:middle}#pins .tick{fill:none;stroke:#14181f;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}#pins .name{font:800 27px Alegreya,"Segoe UI",sans-serif;fill:#fff;stroke:#0b0c0e;stroke-width:7;paint-order:stroke;stroke-linejoin:round}
 #floor{position:absolute;left:18px;bottom:16px;height:52px;padding:0 18px;font-size:24px;z-index:3;white-space:pre}
 #where.right,#floor.right{left:auto;right:18px}.inside #nomap{top:auto;bottom:16px}
-.inside #bosses{position:absolute;inset:84px 20px 14px;display:grid;grid-auto-flow:column;grid-template:repeat(6,minmax(0,1fr))/repeat(2,minmax(0,1fr));column-gap:28px}#bosses>.empty,#loot>.empty{grid-area:1/1/-1/-1}
+.inside #bosses{position:absolute;inset:84px 20px 14px;display:grid;grid-auto-flow:column;grid-template:repeat(6,minmax(0,1fr))/repeat(2,minmax(0,1fr));column-gap:28px}#bosses>.empty{grid-area:1/1/-1/-1}#loot>.empty{grid-area:1/1/span 5/-1}
 #names{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:none;margin-bottom:16px}#names h3{grid-column:1/-1;font:700 27px/1 Almendra,Alegreya,Georgia,serif;color:var(--a);padding-top:8px}
 #names button{display:flex;align-items:center;gap:9px;height:46px;padding:0 10px 0 7px;min-width:0;background:linear-gradient(#2d333c,#1b1f26);border:2px solid #07080b;outline:1px solid #828a92;border-radius:5px;color:#fffaf0;font:700 23px Alegreya,"Segoe UI",sans-serif;text-align:left}
 #names .cutoff{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}#names u{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #fff6da;font:800 19px/27px Alegreya,"Segoe UI",sans-serif;text-align:center;text-decoration:none}
 #names .down u{background:#fff6da;color:#14181f}#names .down .cutoff{opacity:.72}#names .on{outline:3px solid var(--a)}#names [data-more]{justify-content:center;text-align:center;white-space:pre}
-#moreLoot{display:none}#lootNote+button{margin-left:16px}
-#loot{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+#moreLoot,#moreQuests{display:none}h2 small+button{margin-left:16px}
+#loot{flex:1;min-height:0;display:grid;grid-auto-rows:20%;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}#loot,#dq{overflow:hidden auto;scrollbar-width:none;touch-action:none}#loot.below,#dq.below{-webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent)}
 #bosses .r,#loot .r{max-height:78px;background:none;border-top:1px solid rgba(190,200,210,.16)}#bosses .r.on{background:linear-gradient(90deg,color-mix(in srgb,var(--a) 40%,transparent),transparent)}#bosses .down b{opacity:.72}
 #loot .r{gap:14px}#loot .r>b{font-size:24px}#loot .two small,#bosses .two small{font-size:22px}
-#dq{flex:1;min-height:0;overflow:hidden}#dq .rest{font-size:24px}
+#dq{flex:1;min-height:0}
 
 /* on a screen of the usual shape, 2560 by 1440 */
 #stage.tall{height:1440px}
@@ -211,7 +211,7 @@ nav,.head{z-index:2}
 .tall .glow{--k:1.7}.tall #quests .glow{--x:1996px;--y:679px}.tall #bags .glow{--x:1665px;--y:792px}.tall #crafting .glow{--x:2305px;--y:718px}
 .tall #hourglass{left:1245px;top:351px;width:369px;height:600px}
 .tall #settings{height:840px;top:300px}
-.tall .inside #mapBox{width:1780px}.tall #dq-box{left:1980px;width:556px;height:470px}.tall #names button{font-size:21px;gap:7px;padding:0 5px 0 6px}.tall #loot-box h2{font-size:32px}.tall #loot-box{left:1980px;top:608px;width:556px;height:808px}.tall #names{grid-template-columns:repeat(2,minmax(0,1fr))}.tall #loot{grid-template:repeat(7,minmax(0,1fr))/minmax(0,1fr)}
+.tall .inside #mapBox{width:1780px}.tall #dq-box{left:1980px;width:556px;height:470px}.tall #names button{font-size:21px;gap:7px;padding:0 5px 0 6px}.tall #loot-box h2{font-size:32px}.tall #loot-box{left:1980px;top:608px;width:556px;height:808px}.tall #names{grid-template-columns:repeat(2,minmax(0,1fr))}.tall #loot{grid-auto-rows:14.28%;grid-template-columns:minmax(0,1fr)}
 .tall #bosses{grid-template-rows:repeat(12,minmax(0,1fr))}.tall #bosses .two b{font-size:34px}.tall #bosses .two small{font-size:28px}.tall #dq .q{--q:1}
 .tall #guide .air b{font-size:52px}
 #setup .step button{white-space:nowrap;flex:none}
@@ -252,7 +252,7 @@ nav,.head{z-index:2}
 .wide #setup .step{flex-wrap:nowrap}
 #stage.lean #news{order:2;flex:1;min-height:0;margin:12px;padding:30px 30px;overflow:hidden auto;background:rgba(8,10,15,.78);border:3px solid #07080b;outline:1px solid #828a92;border-radius:8px}#stage.lean #news>canvas{display:none}
 .lean #news h2{font-size:42px;flex-wrap:wrap}.lean #news h2 span{order:3;width:100%;margin:0}.lean #news h2 button,.lean #news h2 span+button{height:64px;margin-left:auto}.lean #news h2 span button{margin:0;flex:1;padding:0}.lean #news ul{flex:none;columns:1;font-size:31px}.wide #news ul{columns:2;column-fill:balance}.wide #news h2 span{order:0;width:auto;margin-left:auto}.wide #news h2 span button{flex:none;padding:0 26px}.wide #news h2 span+button{margin-left:20px}
-.lean #loot,.lean #dq{flex:none;display:block}.lean .inside #bosses{position:static;display:block;padding:78px 12px 8px}.lean #loot-box{order:1}.lean #dq-box{order:2}#stage.lean.wide .inside #mapBox{grid-row:1/4}
+.lean #loot,.lean #dq{flex:none;display:block;overflow:visible;touch-action:auto}.lean .inside #bosses{position:static;display:block;padding:78px 12px 8px}.lean #loot-box{order:1}.lean #dq-box{order:2}#stage.lean.wide .inside #mapBox{grid-row:1/4}
 .lean #names{grid-template-columns:repeat(2,minmax(0,1fr))}.lean #names button{height:60px}.lean #floor{height:60px}
 .lean .air{min-height:60px}
 .lean #settings .all{flex:none;columns:1}.wide #settings .all{columns:2}.lean #settings .set{min-height:76px}
