@@ -157,6 +157,19 @@ local function dropped(id, link)
   LL.Want("E", 0.5)
 end
 
+-- With auto-loot the body can be empty before its window is ever seen, and then only the chat says what came of it. It counts for the
+-- boss that has just fallen, if it is a thing that boss drops.
+local function came(link)
+  if not (lastDown and GetTime() - lastDown.at < 120) or LL.Hidden(link) or type(link) ~= "string" then return end
+  local item = link:match("item:(%d+)")
+  if not item then return end
+  local function holds(list) return ("," .. list .. ","):find("," .. item .. ",", 1, true) end
+  if holds((LL.DROPS or {})[lastDown.id] or "") then return dropped(lastDown.id, "item:" .. item) end
+  for _, s in ipairs(LL.SHARED or {}) do
+    for _, id in ipairs(s[2]) do if id == lastDown.id and holds(s[1]) then return dropped(lastDown.id, "item:" .. item) end end
+  end
+end
+
 -- Any creature whose number can be read tells which copy of the dungeon this is. In a new one nobody is down yet, but whoever fell since
 -- you came in fell here.
 local function look(guid)
@@ -218,9 +231,11 @@ events.LOOT_OPENED = function()
       if boss then down(boss)
       elseif lastDown and type(lastDown.id) == "string" and GetTime() - lastDown.at < 90 and Num((select(5, Ask(GetLootSlotInfo, slot)))) and select(5, Ask(GetLootSlotInfo, slot)) >= 3 then boss = lastDown end
       if boss then dropped(boss.id, Ask(GetLootSlotLink, slot)) end
-    end
+    else came(Ask(GetLootSlotLink, slot)) end
   end
 end
+events.LOOT_READY = events.LOOT_OPENED
+events.CHAT_MSG_LOOT = function(text) came(text) end
 events.START_LOOT_ROLL = function(roll) if lastDown and GetTime() - lastDown.at < 120 then dropped(lastDown.id, Ask(GetLootRollItemLink, roll)) end end
 events.CHAT_MSG_COMBAT_XP_GAIN = function(text)            -- "Rhahk'Zor dies, you gain 100 experience."
   local r = run()
