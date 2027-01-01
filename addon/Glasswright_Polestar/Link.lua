@@ -356,13 +356,15 @@ local function ways()                                          -- the next quest
     if shout then tell() end
   end }, choose, pick)
 end
+local seen, lookIn = nil, 0                                    -- the map you are on, looked up four times a second
 local function turn(elapsed)
-  waitFor = waitFor - elapsed
+  waitFor, lookIn = waitFor - elapsed, lookIn - elapsed
   if not told or InCombatLockdown() then
     if job and job.what then asked[job.what] = nil job = nil end                 -- who is where can wait; a question asked before the fight cannot
     return
   end
-  local map = here()
+  if lookIn <= 0 then seen, lookIn = here(), 0.25 end
+  local map = seen
   if job and job.map and job.map ~= map then job = nil end      -- already in the next zone
   if map and map ~= placesFor and not (job and job.map) then
     if job and job.what then asked[job.what] = nil end

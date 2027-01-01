@@ -33,7 +33,11 @@ public sealed class Art
                 string kept = Path.Combine(folder, file + ".png");
                 if (File.Exists(kept)) return File.ReadAllBytes(kept);
                 // The game fetches some files as it goes, so what was missing is looked for again every minute.
-                if ((DateTime.UtcNow - missingSince).TotalSeconds > 60) { missing.Clear(); files.Forget(); missingSince = DateTime.UtcNow; }
+                if ((DateTime.UtcNow - missingSince).TotalSeconds > 60)
+                {
+                    missing.Clear(); files.Forget(); missingSince = DateTime.UtcNow;
+                    if (files.Old) files = new GameFiles(game, folder);
+                }
                 if (missing.Contains(file)) return null;
                 var raw = files.Read(file);
                 if (raw == null) { missing.Add(file); Fault = "a picture is not on this PC yet"; return null; }

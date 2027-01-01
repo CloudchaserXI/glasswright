@@ -21,12 +21,12 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.2.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 static class Program
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Cloudchaser Addons", RunBefore = "Glasswright helper";
-    static readonly string[] Games = { "Wow", "WowClassic", "WowT", "WowB" };
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Cloudchaser Addons", RunBefore = "Glasswright helper",
+        AllowedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     static readonly object Lock = new object();
     static readonly Strip Reader = new Strip();
     static readonly Art Pictures = new Art(System.IO.Path.Combine(Application.StartupPath, "game pictures"));
@@ -73,7 +73,7 @@ static class Program
             Products.Folder = Home.Folder;
             if (Said("/uninstall")) { Application.EnableVisualStyles(); if (Home.Here) Uninstall.Asked(Said("/quiet"), PlaceOf, () => StartWithWindows(false)); return; }
             if (Home.Here) Environment.CurrentDirectory = System.IO.Path.GetTempPath();       // or a browser opened from here would hold on to the folder
-            if (!Home.Here) { Application.EnableVisualStyles(); Setup.Run(Said("/quiet"), Setup.Came(Said("/quill")), PlaceOf, StartupPlace(), StartWithWindows); return; }
+            if (!Home.Here) { Application.EnableVisualStyles(); Setup.Run(Said("/quiet"), Setup.Came(Said("/quill")), PlaceOf, StartupPlace(), (program, on) => StartWithWindows(program, on, !Said("/quiet"))); return; }
         }
         // Opened from inside the zip, Windows unpacks this one file and leaves the rest behind.
         if (!Server.HasPanel && System.Text.RegularExpressions.Regex.IsMatch(Application.StartupPath, @"\.zip([\\. ]|$)|\\(7z|Rar\$)[^\\]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
@@ -242,7 +242,7 @@ static class Program
                 else icon.ShowBalloonTip(15000, "Cloudchaser Addons " + version + " is out", "Click here for the download page.", ToolTipIcon.None);
             };
             // It is up, so now the older one's place in "Start with Windows" can move here.
-            if (moved) try { StartWithWindows(true); } catch (Exception e) { if (!(e is UnauthorizedAccessException || e is System.Security.SecurityException || e is System.IO.IOException)) throw; }
+            if (moved) try { StartWithWindows(Application.ExecutablePath, true, false); } catch (Exception e) { if (!(e is UnauthorizedAccessException || e is System.Security.SecurityException || e is System.IO.IOException)) throw; }
             closed = null;
             Application.Run();
             icon.Visible = false;
@@ -282,17 +282,27 @@ static class Program
         catch (System.ComponentModel.Win32Exception) { Process.Start(address); }       // no Edge: the usual browser will do
     }
 
-    static bool StartsWithWindows() { return StartupPlace() != null; }
+    // The entry is there, and nobody has switched it off in Task Manager or Settings. Windows keeps that switch apart from the entry.
+    static bool StartsWithWindows()
+    {
+        if (StartupPlace() == null) return false;
+        using (var k = Registry.CurrentUser.OpenSubKey(AllowedKey)) return k == null || Allows(k.GetValue(RunName) as byte[]);
+    }
+    public static bool Allows(byte[] word) { return word == null || word.Length == 0 || (word[0] & 1) == 0; }      // an odd first byte means off
     static string StartupPlace()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k == null ? null : (k.GetValue(RunName) ?? k.GetValue(RunBefore)) as string;
     }
-    static void StartWithWindows(bool on) { StartWithWindows(Application.ExecutablePath, on); }
-    static void StartWithWindows(string program, bool on)
+    static void StartWithWindows(bool on) { StartWithWindows(Application.ExecutablePath, on, true); }
+    static void StartWithWindows(string program, bool on, bool allow)      // allow: the player has just asked for it, so Windows' own switch goes back on too
     {
         using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
         {
-            if (on) k.SetValue(RunName, "\"" + program + "\"");
+            if (on)
+            {
+                k.SetValue(RunName, "\"" + program + "\"");
+                if (allow) using (var a = Registry.CurrentUser.OpenSubKey(AllowedKey, true)) if (a != null) a.DeleteValue(RunName, false);
+            }
             else k.DeleteValue(RunName, false);
             k.DeleteValue(RunBefore, false);                               // the older name for the same entry
         }
@@ -301,10 +311,21 @@ static class Program
     // ---------------------------------------------------------------- watching the strip
     static IntPtr FindGame()
     {
-        foreach (var name in Games)
+        IntPtr found = IntPtr.Zero;                        // with two Warcrafts open, Forever's own window comes first
+        string folder = null;
+        foreach (var name in AddOns.Games)
             foreach (var p in Process.GetProcessesByName(name))
-                using (p) if (p.MainWindowHandle != IntPtr.Zero) { gameFolder = FolderOf(p.Id); return window = p.MainWindowHandle; }
-        return IntPtr.Zero;
+                using (p)
+                {
+                    if (p.MainWindowHandle == IntPtr.Zero) continue;
+                    string at = FolderOf(p.Id);
+                    bool forever = AddOns.Forever(at);
+                    if (found != IntPtr.Zero && !forever) continue;
+                    found = p.MainWindowHandle; folder = at;
+                    if (forever) { gameFolder = folder; return window = found; }
+                }
+        if (found != IntPtr.Zero) { gameFolder = folder; window = found; }
+        return found;
     }
 
     // Asks Windows only for the program's place on disk, which is the least a program can ask about another.

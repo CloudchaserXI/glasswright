@@ -19,7 +19,8 @@ public sealed class GameFiles
     const int Row = 13;                       // in our own index: a file number (4 bytes) and the start of its encoded key (9)
     const int KeySize = 9;
 
-    readonly string data, indexPath, buildKey, language;
+    readonly string data, indexPath, buildKey, language, buildInfo;
+    readonly DateTime written;
     readonly Dictionary<int, byte[]> buckets = new Dictionary<int, byte[]>();
     readonly object gate = new object();
     readonly Timer rest;
@@ -33,6 +34,8 @@ public sealed class GameFiles
         while (top != null && !File.Exists(Path.Combine(top, ".build.info"))) top = Path.GetDirectoryName(top);
         if (top == null) throw new FileNotFoundException("No .build.info above " + gameFolder);
         data = Path.Combine(top, "Data");
+        buildInfo = Path.Combine(top, ".build.info");
+        written = File.GetLastWriteTimeUtc(buildInfo);
 
         string product = null, flavor = Path.Combine(gameFolder, ".flavor.info");
         if (File.Exists(flavor)) { var lines = Lines(flavor); if (lines.Length > 1) product = lines[1].Trim(); }
@@ -263,6 +266,8 @@ public sealed class GameFiles
     }
     // Called when a picture was not found: the game may have fetched it since the lists were read.
     public void Forget() { lock (gate) buckets.Clear(); }
+    // The game has been updated since this was made: the list of its files is another one now.
+    public bool Old { get { return File.GetLastWriteTimeUtc(buildInfo) != written; } }
 
     static byte[] Unpack(byte[] b)
     {

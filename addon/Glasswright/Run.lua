@@ -89,11 +89,12 @@ local function number(v)
   return a and a * 1000000 + b * 1000 + c
 end
 function LL.HelperWord()
-  local is = LL.Ask(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "Glasswright_Helper", "Version")
+  local ask = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+  local is, store = LL.Ask(ask, "Glasswright_Helper", "Version"), LL.Text((LL.Ask(ask, "Glasswright_Helper", "X-From"))) == "Microsoft Store"
   local has = number(is)
   if has and has >= number(LL.HELPER) then return nil end
   return (has and "the helper on this PC is " .. is .. ", and this add-on needs " .. LL.HELPER or "the helper on this PC is older than this add-on, or missing") .. ", so the panel may miss things. "
-    .. "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright."
+    .. (store and "Update Cloudchaser Addons in the Microsoft Store, under Library, then start the game again." or "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright.")
 end
 local function askAfterHelper()
   if not LL.Setting("on") or not LL.HelperWord() or time() - (LL.Setting("helperSaid") or 0) < 20 * 3600 then return end
@@ -128,7 +129,7 @@ local events = {
   UNIT_PET = function() Want("T", 1) end,
   UPDATE_SHAPESHIFT_FORM = function() Want("T", 0.2) end,
   WEAPON_ENCHANT_CHANGED = function() Want("T", 0.5) end,
-  UNIT_AURA = function(unit) if unit == "player" then Want("T", 0.5) end end,
+  UNIT_AURA = function() Want("T", 0.5) end,
   HEARTHSTONE_BOUND = function() Want("I") end,
   DIEL_CYCLE_CHANGED = function() Want("Y", 0) end,
   TAXIMAP_OPENED = function() LL.ReadNodes() end,
@@ -137,7 +138,9 @@ for name, fn in pairs(LL.dungeonEvents) do events[name] = fn end
 for name, fn in pairs(LL.battleEvents) do events[name] = fn end
 LL.events = events
 local listener = CreateFrame("Frame")
-for name in pairs(events) do pcall(listener.RegisterEvent, listener, name) end     -- an event the game lacks is skipped
+for name in pairs(events) do                                                       -- an event the game lacks is skipped
+  if name == "UNIT_AURA" then pcall(listener.RegisterUnitEvent, listener, name, "player") else pcall(listener.RegisterEvent, listener, name) end
+end
 listener:SetScript("OnEvent", function(_, name, ...)
   LL.Try("event " .. name, events[name], ...)
 end)
