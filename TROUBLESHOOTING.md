@@ -60,6 +60,7 @@ Press the button at the top right of the guide. It says what is in the way.
 - **Buffs, bags or supplies stop during a fight.** The game hides some of these from addons in combat. They catch up when it ends.
 - **A boss is missing something it drops.** The lists come with Glasswright and are refreshed with each version. Forever is new, so some drops are not known yet. Anything you see drop is added on your PC.
 - **A dungeon has no map, or a boss has no number on it.** The game has no maps of the dungeons that are new in Forever. Dungeon Journal does, and with it installed they show here. A boss whose place nobody has written down is only in the names across the top.
+- **Something is blank or wrong in a battleground.** That page is a beta and has not been played in a real match yet. What the game won't tell stays blank. After a match, type `/glasswright battle` and [send me](../../issues/new/choose) what it prints, with a picture of the page if you can.
 - **A boss is ticked that is back, or not ticked though it is down.** It goes by what you see happen. It starts afresh in a new copy of the dungeon, or after four hours away.
 - **The flight countdown is a little out.** The first time you take a flight it is an estimate. It is timed on the way, and right from the next one.
 - **"Not saved" on the camera button.** Windows would not let the helper write to your Pictures folder. Controlled folder access, in Windows Security, can do that: allow Cloudchaser Addons there.

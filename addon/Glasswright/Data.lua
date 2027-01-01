@@ -35,9 +35,9 @@ end
 Glasswright.Here = here
 
 local function pointXY(p)
-  if type(p) ~= "table" then return nil end
+  if LL.Hidden(p) or type(p) ~= "table" then return nil end
   local x, y
-  if p.GetXY then x, y = p:GetXY() else x, y = p.x, p.y end
+  if p.GetXY then x, y = Ask(p.GetXY, p) else x, y = p.x, p.y end
   x, y = Num(x), Num(y)
   if x and y then return x, y end
 end
@@ -231,6 +231,16 @@ local function anyOf(up, ids)
   end
 end
 
+-- Is there something on the blade in this hand (0 main, 1 off)? The game answers with a list for each weapon; an older one gives
+-- both hands in one row.
+local function coated(hand)
+  local now = C_Item and C_Item.GetWeaponEnchantInfo
+  if not now then return True((select(hand * 4 + 1, Ask(GetWeaponEnchantInfo)))) end
+  local list = Ask(now, hand)
+  for _, e in ipairs(type(list) == "table" and list or {}) do if type(e) == "table" and True(e.hasEnchant) then return true end end
+  return false
+end
+
 -- "T": "key value" rows, already in the order to show them; "item" rows carry a name and a count. Where the game has a
 -- picture for a row it is the last cell, as "i:" and its number.
 local function picture(v) v = Num(v) return v and "i:" .. v or "" end
@@ -275,8 +285,7 @@ local function buildTile()
        end
     end
   elseif class == "ROGUE" then
-    local main, _, _, _, off = Ask(GetWeaponEnchantInfo)
-    add("poison", (True(main) or True(off)) and 1 or 0)
+    add("poison", (coated(0) or coated(1)) and 1 or 0)
   end
   local up = buffNames()
   local near, sitting, camp = anyOf(up, NEAR), anyOf(up, SITTING), anyOf(up, CAMP)
@@ -465,9 +474,10 @@ local function buildMarks()
     local open = not NOT_A_STOP[id] and (not DRUIDS_ONLY[id] or select(2, UnitClass("player")) == "DRUID")
     if (not f or f == 0 or f == side) and not left and open then add("flight", n.name, n.position) end
   end
-  for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
+  local marks = Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map)
+  for _, id in ipairs(not LL.Hidden(marks) and type(marks) == "table" and marks or {}) do
     local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
-    if type(p) == "table" then add("place", p.name, p.position) end
+    if not LL.Hidden(p) and type(p) == "table" then add("place", p.name, p.position) end
   end
   LL.SetBlock("M", out)
 end

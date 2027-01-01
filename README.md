@@ -47,6 +47,7 @@ While you rest at an inn or in a city, or settle by a campfire, each window does
 - **Map:** where you are, your quests here and the way to anyone you need. On a flight it counts down to the landing. The first time you take a flight that is an estimate, and after that it is timed.
 - **In a dungeon:** the map becomes the dungeon's own, with each boss numbered and ticked off as it falls, your quests for it, and what each boss drops, beside the boss's portrait where the game has one. What you have seen drop yourself is marked. The game has no maps of the dungeons that are new in Forever; the Dungeon Journal addon does, and with it installed they show here.
 ![A dungeon on a Xeneon Edge](pictures/edge-7-dungeon.jpg)
+- **In a battleground (beta):** the map becomes the match, with who holds what, the score and how it is likely to end, the flags, your team's places and the next respawn. At the end, both teams' table. The game hides everybody's kills, damage and healing until then, and never shows where the enemy is. This page has not been played in a real match yet, so a part of it may stay blank or be wrong. After a match, `/glasswright battle` prints what it could read: please [send me that](../../issues/new/choose).
 
 - **The camera button** at the top saves a picture of the page you are on in your Pictures folder, under Glasswright.
 

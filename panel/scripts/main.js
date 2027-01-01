@@ -2,7 +2,7 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.2.2", PROTOCOL = 2, ADDONS = "1.2.2";       // the last version in which the add-ons themselves changed
+  var VERSION = "1.3.0", PROTOCOL = 2, ADDONS = "1.3.0";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
   var USED = false; try { USED = Object.keys(localStorage).some(function (k) { return k.indexOf("glasswright:") === 0; }); } catch (e) {}     // has this panel been here before?
@@ -103,7 +103,7 @@
     if (!open.length) open = [PAGES[0]];
     function has(k) { return open.some(function (p) { return p[0] === k; }); }
     // once on arriving and once on leaving, so a page picked by hand stays put
-    var now = !feed || !feed.live ? "" : (feed.vendor || feed.bank) && on("bagsAtVendor") ? "bags" : feed.taxi && on("mapInFlight") || inDungeon() && on("dungeonInside") ? "map" : "";
+    var now = !feed || !feed.live ? "" : (feed.vendor || feed.bank) && on("bagsAtVendor") ? "bags" : feed.taxi && on("mapInFlight") || inDungeon() && on("dungeonInside") || inBattle() && on("battleInside") ? "map" : "";
     if (now !== was) { was = now; page = now && has(now) ? now : chosen; }
     if (!has(page)) page = has(setting("firstPage", "character")) ? setting("firstPage", "character") : open[0][0];
     if (!has(chosen)) chosen = page;
@@ -569,7 +569,7 @@
   });
   id("world").addEventListener("pointerdown", function () { this.classList.toggle("big"); draw(); });
   id("view").addEventListener("pointerdown", function (e) {
-    if (inDungeon()) return;
+    if (inDungeon() || inBattle()) return;
     if (e.target.closest("button,#world") || e.isPrimary === false) return;
     // A town opens on a finger put down and lifted in one place, never on the first touch alone: that may be the start of a drag, or of a swipe between iCUE's pages.
     var t = e.target.closest("[data-town]");
@@ -652,9 +652,11 @@
   }
 
   function map(b) {
-    var inside = inDungeon();
+    var fight = inBattle(), inside = fight || inDungeon();
+    if (id("map").classList.contains("battle") !== fight) { id("map").classList.toggle("battle", fight); id("map").classList.remove("over"); id("plan").firstChild.key = ""; }
     if (!inside) id("where").classList.remove("right");
     if (id("map").classList.contains("inside") !== inside) { id("map").classList.toggle("inside", inside); id("mapBox").style.height = ""; id("mapBox").key = ""; }
+    if (fight) return battle(b);
     if (inside) return dungeon(b);
     if (!lean) { VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522; }
     var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", placed = feed.hasPosition && !!feed.map;
@@ -978,7 +980,7 @@
     return p;
   }
   function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".png" : ""); }
-  function pins(list, picked, w, h) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
+  function pins(list, picked, w, h, plates) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
     var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
     for (n = 0; n < 30; n++) for (i = 0; i < at.length; i++) for (k = i + 1; k < at.length; k++) {      // no two on top of each other
       var dx = at[k].x - at[i].x, dy = at[k].y - at[i].y, far = Math.hypot(dx, dy), push = (size * 2 + 3 - far) / 2;
@@ -991,11 +993,16 @@
     var over = "";                            // numbers and names go on last, so that no neighbour's portrait hides one
     return '<svg width="' + w + '" height="' + h + '">' + at.map(function (p) {
       p.x = Math.max(size + 4, Math.min(w - size - 4, p.x)); p.y = Math.max(size + 4, Math.min(h - size - 4, p.y));
-      var on = p.o === picked, wide = pen.measureText(p.o.name).width, side = p.x + size + 14 + wide > w ? -1 : 1, mid = p.x - size - 14 - wide < 0 && side < 0;
+      var on = p.o === picked, wide = pen.measureText(p.o.name).width, at = size + 13;
+      // The name goes to the first side of its mark where it fits and no plate covers it: right, left, above, below.
+      var spot = [[at, 9, "start", 0], [-at, 9, "end", -wide], [0, -size - 14, "middle", -wide / 2], [0, size + 32, "middle", -wide / 2]], clear = on && spot.filter(function (t) {
+        var l = p.x + t[3] + (t[2] === "middle" ? 0 : t[0]), y = p.y + t[1];
+        return l > 2 && l + wide < w - 2 && y > 24 && y < h - 6 && !(plates || []).some(function (q) { return l < q[2] && l + wide > q[0] && y - 24 < q[3] && y + 6 > q[1]; });
+      })[0] || spot[2];
       var is = (on ? " on" : "") + (p.o.down ? " down" : "") + '" data-boss="' + esc(p.o.id) + '" transform="translate(' + p.x.toFixed(1) + " " + p.y.toFixed(1) + ')">';
       over += '<g class="over' + is + (faces ? '<g class="tag" transform="translate(' + (size * .72).toFixed(1) + " " + (size * .72).toFixed(1) + ') scale(.62)"><circle r="' + size + '" class="disc"/>' : "") +
         (p.o.down ? '<path class="tick" transform="scale(' + size / 20 + ')" d="M-9 0L-3 7L10 -8"/>' : '<text y="' + (size * .42).toFixed(1) + '" class="no"' + (faces ? ' style="font-size:' + size * 1.2 + 'px"' : "") + ">" + p.o.n + "</text>") + (faces ? "</g>" : "") +
-        (on ? '<text class="name" x="' + (mid ? 0 : side * (size + 13)) + '" y="' + (mid ? -size - 14 : 9) + '" text-anchor="' + (mid ? "middle" : side < 0 ? "end" : "start") + '">' + esc(p.o.name) + "</text>" : "") + "</g>";
+        (on ? '<text class="name" x="' + clear[0] + '" y="' + clear[1] + '" text-anchor="' + clear[2] + '">' + esc(p.o.name) + "</text>" : "") + "</g>";
       return '<g class="pin' + is + '<circle r="' + (size + 8) + '" class="reach"/>' + (on ? '<circle r="' + (size + 6) + '" class="ring"/>' : "") + '<circle r="' + size + '" class="disc"/>' +
         (p.o.face ? '<image href="' + face(p.o) + '" x="' + (-1.81 * size).toFixed(1) + '" y="' + -size + '" width="' + 4 * size + '" height="' + 2 * size + '" preserveAspectRatio="none"/><circle r="' + size + '" class="edge"/>' : faces ? '<image class="plain" href="art/mark-fight.webp" x="' + -size + '" y="' + -size + '" width="' + 2 * size + '" height="' + 2 * size + '"/><circle r="' + size + '" class="edge"/>' : "") + "</g>";
     }).join("") + over + "</svg>";
@@ -1069,7 +1076,7 @@
         function hid(right) { return list.filter(function (o) { var x = o.x * w + left, y = o.y * h + top; return o.floor === n && (right ? view.clientWidth - x : x) < wide && (e[1] ? view.clientHeight - y : y) < high; }).length; }
         box.classList.toggle("right", hid(false) > hid(true));
       });
-      put("pins", pins(list.filter(function (o) { return o.floor === n && o.x >= 0; }), boss, w, h));
+      put("pins", pins(list.filter(function (o) { return o.floor === n && o.x >= 0; }), boss, w, h, [id("where"), id("floor")].map(function (e) { var l = e.offsetLeft - (view.clientWidth - w) / 2, t = e.offsetTop - (view.clientHeight - h) / 2; return [l - 4, t - 4, l + e.offsetWidth + 4, t + e.offsetHeight + 4]; })));
     } else {                                 // the game has no map of the dungeons that are new in Forever
       put("bosses", list.slice(0, lean ? 99 : tall ? 24 : 12).map(function (o) {
         return '<div class="r' + (o === boss ? " on" : "") + (o.down ? " down" : "") + '" data-boss="' + esc(o.id) + '">' + icon(o.down ? "done" : "fight") + '<div class="two"><b>' + esc(o.name) + "</b><small>" + beaten(o) + "</small></div></div>";
@@ -1108,7 +1115,7 @@
     further();
   }
   // Both lists move under a finger. An arrow beside the heading says there is more, and does the same for a tap.
-  var LISTS = { loot: "moreLoot", dq: "moreQuests" };
+  var LISTS = { loot: "moreLoot", dq: "moreQuests", endUs: "moreUs", endThem: "moreThem" };
   function further() {
     Object.keys(LISTS).forEach(function (n) {
       var box = id(n), rest = lean ? 0 : box.scrollHeight - box.clientHeight, end = box.scrollTop >= rest - 4;
@@ -1147,6 +1154,196 @@
     draw();
     if (pin && lean && !wide) id("loot-box").scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
+
+  // ---------------------------------------------------------------- The map, in a battleground
+  // The game's own map with who holds what, where your team is, and the score. Ours is always a pale disc with a dark letter, theirs a dark
+  // square with a pale one, and the words say it too. Nobody's kills are known until the match is over, for the game hides them: then the whole table shows.
+  var VIEWS = { ab: [.48, .435, 1.2], dk: [.515, .527, 1.5] };      // what part of the map the fight is on: its middle, and how much larger
+  var RATE = { ab: [0, 10 / 12, 10 / 9, 10 / 6, 10 / 3, 30], dk: [0, 1, 1.5, 2, 25] };      // points a second for each number of bases held
+  var FLAG_WORTH = [75, 75, 85, 100, 200], SIDE = { A: "Alliance", H: "Horde" };
+  function battleRow() { return feed && feed.blocks && table(feed.blocks.V)[0] || []; }
+  function inBattle() { return !!battleRow()[0]; }
+  function countdown(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function shield(state, letter, size) {     // the mark of a place, of any size
+    var L = function (fill, big) { return letter ? '<text x="24" y="' + (24 + big * .345).toFixed(1) + '" style="font-size:' + big + "px;fill:" + fill + '">' + esc(letter) + "</text>" : ""; };
+    var s = state === "us" ? '<circle cx="24" cy="24" r="20" class="pale"/>' + L("#14181f", 27)
+      : state === "them" ? '<rect x="5" y="5" width="38" height="38" class="dark"/>' + L("#fffaf0", 27)
+      : state === "down" ? '<rect x="6" y="6" width="36" height="36" class="dark gone"/><path d="M13 13L35 35M35 13L13 35" class="cross"/>'
+      : state === "taking" || state === "losing" ? '<path d="M24 1L47 24L24 47L1 24Z" class="dark"/><path d="M24 4L44 24L24 44Z" class="half"/><circle cx="24" cy="24" r="14.500" class="dark thin"/>' + L("#fffaf0", 21)
+      : '<circle cx="24" cy="24" r="19" class="dark nobody"/>' + L("#fffaf0", 24);
+    return '<svg class="shield" viewBox="0 0 48 48" width="' + size + '" height="' + size + '">' + s + "</svg>";
+  }
+  var BANNER = '<path d="M9 3V49" stroke="#0b0c0e" stroke-width="9"/><path d="M9 3V49" stroke="#fff6da" stroke-width="4"/><path d="M11 5H38L30 15L38 25H11Z" ';
+  function banner(us) { return BANNER + (us ? 'fill="#fff6da" stroke="#0b0c0e" stroke-width="3"' : 'fill="#14181f" stroke="#fff6da" stroke-width="3"') + ' stroke-linejoin="round"/>'; }
+  // How it ends if everything stays as it is: who gets there first, when, and what the other has by then.
+  function course(kind, us, them, max, mine, theirs) {
+    var rate = RATE[kind], a = rate[mine] || 0, h = rate[theirs] || 0, ta = a ? (max - us) / a : Infinity, th = h ? (max - them) / h : Infinity, left = Math.min(ta, th);
+    if (!isFinite(left)) return null;
+    return { win: ta < th, even: ta === th, left: left, other: Math.min(max, Math.floor((ta < th ? them + h * left : us + a * left) / (kind === "ab" ? 10 : 1)) * (kind === "ab" ? 10 : 1)) };
+  }
+  // What changed, in words. The add-on sends what, who and where, because the game's own announcements are hidden in a match.
+  function happened(r, side) {
+    var us = r[3] === side, we = us ? "We" : "They", flag = r[4] === "N";
+    return { attack: we + " attacked " + r[4], took: we + " took " + r[4], kept: we + " kept " + r[4], won: we + " won", down: r[4] + " destroyed", score: we + " scored",
+      flag: flag ? we + " have the flag" : us ? "We took their flag" : "They took our flag", free: flag ? we + " lost the flag" : us ? "We no longer have their flag" : "They no longer have our flag" }[r[2]] || "";
+  }
+  function ranked(list, at, me) { return list.filter(function (r) { return +r[at] > +me[at]; }).length + 1; }
+  function nth(n) { return n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
+  function battle(b) {
+    var V = table(b.V), head = V[0], kind = head[0], side = head[3] === "A" ? "A" : "H", other = side === "A" ? "H" : "A", U = table(b.U), now = feed.clock || Date.now() / 1000;
+    var state = head[2], began = +head[4] || 0, alive = null, points = [], flags = [], foes = [], late = [], score = null, letters = {};
+    V.slice(1).forEach(function (r) {
+      if (r[0] === "point") points.push({ name: r[1], x: +r[2], y: +r[3], held: r[4], until: +r[5] || 0, what: r[6], home: r[7] });
+      else if (r[0] === "flag") flags.push({ whose: r[1], state: r[2], by: r[3], holder: r[4], since: +r[5] || 0 });
+      else if (r[0] === "foe") foes.push([r[1], +r[2]]);
+      else if (r[0] === "late") late.push([+r[1], happened(r, side)]);
+    });
+    var live = +(U[0] || [])[0] === +head[11] ? U.slice(1) : [], mates = [], carried = [];
+    live.forEach(function (r) {
+      if (r[0] === "score") score = { us: +r[side === "A" ? 1 : 2], them: +r[side === "A" ? 2 : 1], max: +r[3] };
+      else if (r[0] === "alive") alive = r[1] + " of " + r[2];
+      else if (r[0] === "flag") carried.push([r[1], +r[2], +r[3]]);
+      else if (r[0] === "team") for (var i = 0; i + 3 < r[1].length; i += 4) { var n = [0, 1, 2, 3].map(function (k) { return r[1].charCodeAt(i + k) - 35; }); mates.push([(n[0] * 90 + n[1]) / 8099, (n[2] * 90 + n[3]) / 8099]); }
+    });
+    // Where there are many, the towers are numbered and the graveyards lettered, from north to south; otherwise a place goes by its first letter.
+    var many = points.length > 6, count = { tower: 0, grave: 0 };
+    if (many) points.sort(function (p, q) { return p.y - q.y; });
+    points.forEach(function (p) {
+      p.state = p.held === side ? "us" : p.held === other ? "them" : p.held === side.toLowerCase() ? "taking" : p.held === other.toLowerCase() ? "losing" : p.held === "x" ? "down" : p.held === "0" ? "nobody" : "unknown";
+      if (many && p.what in count) p.letter = p.what === "tower" ? String(++count.tower) : String.fromCharCode(65 + count.grave++);
+      var all = p.name.toUpperCase().replace(/[^0-9A-Z\u00c0-\uffff]/g, "");
+      for (var i = 0; i < all.length && !p.letter; i++) if (!letters[all[i]]) p.letter = all[i];
+      p.letter = p.letter || "\u2022"; letters[p.letter] = true;
+      p.left = p.until ? p.until - now : 0;
+      p.hot = p.state === "taking" || p.state === "losing";
+      p.short = many && p.name.replace(/ (Graveyard|Bunker)$/, "").replace(/^(Stormpike|Frostwolf) (?=Aid |Relief )/, "").replace(/^(Dun Baldar|Iceblood|West Frostwolf|East Frostwolf) Tower$/, "$1") || p.name;
+    });
+    id("map").classList.toggle("over", state === "over" && !!b.X);
+    if (state === "over" && b.X) { part("Battlegrounds", ["endUs", "endThem", "foes"], function () { ending(b, head, side, score); }); return further(); }
+
+    // ------------------------------------------------ the map
+    var view = id("view"), w, h;
+    if (lean) id("mapBox").style.height = Math.round((id("mapBox").clientWidth - 48) / 1.5) + 48 + "px";
+    w = view.clientWidth; h = view.clientHeight;
+    if (w > h * 1.5) w = Math.round(h * 1.5); else h = Math.round(w / 1.5);
+    put("where", esc(head[1]) + "<small>" + (state === "wait" ? "" : began ? countdown(now - began) : "") + '</small><em class="tag beta">BETA</em>');
+    id("plan").style.display = ""; id("bosses").style.display = "none"; id("floor").style.display = "";
+    var fresh = feed.map === +head[11];
+    if (fresh) realMap(b.A, true, (table(b.Z)[0] || [])[1]);
+    var c = id("plan").firstChild, me = feed.hasPosition && fresh ? [feed.x, feed.y] : null, v = VIEWS[kind] || [.5, .5, 1], picture = fresh && land.ready && land.picture;
+    function px(x) { return (x - v[0]) * w * v[2] + w / 2; }
+    function py(y) { return (y - v[1]) * h * v[2] + h / 2; }
+    if (me && (px(me[0]) < 10 || px(me[0]) > w - 10 || py(me[1]) < 10 || py(me[1]) > h - 10)) v = [.5, .5, 1];      // further out than that: the whole map
+    var k = (+id("stage").style.zoom || 1) * (window.devicePixelRatio || 1), key = ["battle", feed.map, w, h, v.join(), k, land.ready].join();
+    id("plan").style.width = w + "px"; id("plan").style.height = h + "px";
+    if (c.key !== key) {
+      c.key = key; c.width = Math.round(w * k); c.height = Math.round(h * k);
+      var g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+      if (picture) g.drawImage(picture, px(0) * k, py(0) * k, w * v[2] * k, h * v[2] * k);
+    }
+    var plate = id("where"), wide = plate.offsetWidth + 46;      // the name keeps to whichever side hides nobody
+    function hid(right) { return points.filter(function (p) { var x = px(p.x); return (right ? w - x : x) < wide && py(p.y) < 96; }).length; }
+    plate.classList.toggle("right", hid(false) > hid(true));
+    put("pins", grounds(points, carried, flags, side, px, py, w, h, many, me));
+    // Everybody keeps a dot of their own, which glides from one reading to the next.
+    var box = id("mates");
+    while (box.children.length > mates.length) box.removeChild(box.lastChild);
+    while (box.children.length < mates.length) box.appendChild(document.createElement("i"));
+    mates.forEach(function (m, i) { var e = box.children[i], jump = !e.at || Math.hypot(e.at[0] - m[0], e.at[1] - m[1]) > .1; e.at = m; e.style.transition = jump ? "none" : ""; e.style.transform = "translate(" + px(m[0]).toFixed(1) + "px," + py(m[1]).toFixed(1) + "px)"; e.style.visibility = px(m[0]) < 0 || px(m[0]) > w || py(m[1]) < 0 || py(m[1]) > h ? "hidden" : ""; });
+    var you = id("me");
+    you.style.display = me ? "" : "none";
+    if (me) { you.style.transform = "translate(" + px(me[0]).toFixed(1) + "px," + py(me[1]).toFixed(1) + "px)"; put("me", '<svg viewBox="-40 -40 80 80" width="64" height="64"><g fill="#fff" stroke="#101215" stroke-width="7" stroke-linejoin="round">' + (feed.hasFacing ? '<path transform="rotate(' + (-feed.facing).toFixed(0) + ')" d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g></svg>"); }
+
+    // ------------------------------------------------ the score and who holds what
+    var WORDS = { us: "Ours", them: "Theirs", taking: "Being taken by us", losing: "Being taken by them", down: "Destroyed", nobody: "Nobody's", unknown: "\u2013" }, SHORT = { taking: "Taking it", losing: "Losing it" };
+    function tile(p, size, small) { return '<div class="held' + (p.hot ? " hot" : "") + '">' + shield(p.state, p.letter, size) + '<div class="two"><b>' + esc(p.short) + "</b><small>" + (small && SHORT[p.state] || WORDS[p.state]) + "</small></div>" + (p.hot && p.until ? "<b>" + countdown(p.left) + "</b>" : "") + "</div>"; }
+    function bar(name, who, n) {
+      return '<div class="side"><div><b>' + name + "</b><small>" + SIDE[who] + "</small></div>" + (score.max <= 5 ? '<div class="caps">' + [0, 1, 2, 3, 4].slice(0, score.max).map(function (i) { return "<i" + (i < n ? ' class="on">\u2713' : ">") + "</i>"; }).join("") + "</div>" : '<canvas data-v="' + Math.min(1, n / score.max) + '" data-n="20"></canvas>') +
+        (score.max <= 5 && n === score.max - 1 ? '<em class="tag">ONE MORE WINS</em>' : score.max > 5 ? "<strong>" + number(n) + "</strong>" : "") + "</div>";
+    }
+    var html = "", held = { us: 0, them: 0 };
+    points.forEach(function (p) { if (held[p.state] !== undefined) held[p.state]++; });
+    if (score && score.max) {
+      html += bar("Us", side, score.us) + bar("Them", other, score.them);
+      if (RATE[kind]) {
+        var c1 = state === "live" && !points.some(function (p) { return p.state === "unknown"; }) && course(kind, score.us, score.them, score.max, held.us, held.them), need = 0, all = points.length, top = number(score.max);
+        for (var i = 1; i <= all && !need; i++) { var t = course(kind, score.us, score.them, score.max, i, all - i); if (t && t.win) need = i; }
+        html += '<div class="facts">' + [["On course", !c1 ? "\u2013" : c1.even ? "Level" : c1.win ? "Win " + top + " to " + number(c1.other) : "Lose " + number(c1.other) + " to " + top], ["Ends in", c1 ? countdown(c1.left) : "\u2013"], ["To win", need ? "Hold " + need + (need > 1 ? " bases" : " base") : "\u2013"]]
+          .map(function (f) { return "<div><small>" + f[0] + "</small><b>" + f[1] + "</b></div>"; }).join("") + "</div>";
+      }
+    }
+    if (kind === "wsg") html += '<div class="flags">' + [side, other].map(function (whose) {
+      var f = flags.filter(function (o) { return o.whose === whose; })[0] || { state: "", by: "" }, mine = whose === side;
+      return '<div class="held' + (mine && f.state === "away" ? " hot" : "") + '"><svg viewBox="-4 0 48 52" width="74" height="80">' + banner(mine) + '</svg><div class="two"><b>' + (mine ? "Our flag" : "Their flag") + "</b><small>" + (f.state === "away" ? (mine ? "Taken" : "Carried") + (f.by ? " by " + esc(f.by) : mine ? " by them" : " by us") : f.state === "free" ? "Not taken" : "\u2013") + "</small></div>" + (f.state === "away" && f.since ? "<b>" + countdown(now - f.since) + "</b>" : "") + "</div>"; }).join("") + "</div>";
+    else if (points.some(function (p) { return p.what === "tower"; })) {
+      var towers = points.filter(function (p) { return p.what === "tower"; }), graves = points.filter(function (p) { return p.what === "grave"; });
+      html += [[other, "Their towers"], [side, "Our towers"]].map(function (s) {
+        var t = towers.filter(function (p) { return p.home === s[0]; }).sort(function (p, q) { return p.y - q.y; });
+        return t.length ? "<h3>" + s[1] + "<small>" + t.filter(function (p) { return p.state !== "down"; }).length + " of " + t.length + ' standing</small></h3><div class="holds small">' + t.map(function (p) { return tile(p, 40, true); }).join("") + "</div>" : ""; }).join("");
+      if (graves.length) html += "<h3>Graveyards<small>" + graves.filter(function (p) { return p.state === "us"; }).length + " ours, " + graves.filter(function (p) { return p.state === "them"; }).length + ' theirs</small></h3><div class="holds small four">' + graves.sort(function (p, q) { return p.y - q.y; }).map(function (p) { return tile(p, 40, true); }).join("") + "</div>";
+    } else if (points.length) {
+      html += '<div class="holds">' + points.slice().sort(function (p, q) { return q.hot - p.hot; }).map(function (p) { return tile(p, 56); }).join("");
+      flags.filter(function (f) { return f.whose === "N"; }).forEach(function (f) {
+        var us = f.holder === side, worth = f.state === "away" && FLAG_WORTH[held[us ? "us" : "them"]];
+        html += '<div class="held"><svg viewBox="-4 0 48 52" width="56" height="58">' + banner(f.state !== "away" || us) + '</svg><div class="two"><b>Flag</b><small>' + (f.state === "away" ? (us ? "Ours" : "Theirs") + (f.by ? ", " + esc(f.by) : "") : "Nobody has it") + "</small></div>" + (worth ? "<b>+" + worth + "</b>" : "") + "</div>"; });
+      html += "</div>";
+    }
+    put("score", html || none("The match is being read", "V"));
+    bars(id("score"));
+
+    // ------------------------------------------------ you, them, and what happened last
+    // The dead come back in waves, 31.5 seconds apart. Counted on from the last one known, that holds for a few minutes.
+    var due = head[5] ? +head[5] - now : null, sure = head[6] === "1" && due > -1, dead = !!feed.dead;
+    if (due !== null && !sure) due = due < -180 || state !== "live" ? null : due < 0 ? 31.5 - -due % 31.5 : due;
+    html = state === "wait" && began > now ? '<div class="big"><b>' + countdown(began - now) + "</b><span>to the start</span></div>" : dead && sure ? '<div class="big"><b>' + countdown(due) + "</b><span>to your respawn</span></div>" : "";
+    html += '<div class="facts four">' + [["Next respawn", due === null ? "\u2013" : (sure ? "" : "~") + countdown(due)], ["Team alive", alive || "\u2013"], ["Honour kills", head[7] === "" ? "\u2013" : head[7]], ["Your deaths", head[8] === "" ? "\u2013" : head[8]]].slice(html ? 1 : 0).map(function (f) { return "<div><b>" + f[1] + "</b><small>" + f[0] + "</small></div>"; }).join("") + "</div>";
+    foes.sort(function (p, q) { return q[1] - p[1] || (p[0] < q[0] ? -1 : 1); });
+    html += "<h3>Against you<small>" + (foes.reduce(function (n, f) { return n + f[1]; }, 0) || "") + '</small></h3><div class="foes">' + (foes.map(function (f) { return "<div><b>" + f[1] + "</b>" + esc(title(f[0])) + "</div>"; }).join("") || none("Nobody seen yet")) + "</div>";
+    html += '<h3>Latest</h3><div class="late">' + (late.sort(function (p, q) { return q[0] - p[0]; }).slice(0, lean ? 8 : tall ? 5 : 4).map(function (l) { return "<div><time>" + (began && l[0] >= began ? countdown(l[0] - began) : "") + '</time><span class="cutoff">' + esc(l[1]) + "</span></div>"; }).join("") || none("Nothing yet")) + "</div>";
+    put("foes", html);
+  }
+  // The places on the map. A name goes to whichever side of its mark is free, and is left off if none is.
+  function grounds(points, carried, flags, side, px, py, w, h, many, me) {
+    var size = (many ? 32 : 46) * (tall ? 1.4 : 1), letters = Math.round((many ? 21 : 25) * (tall ? 1.3 : 1)), over = "", s = "", plate = id("where"), turned = plate.classList.contains("right"), taken = [[turned ? w - plate.offsetWidth - 24 : 0, 0, turned ? w : plate.offsetWidth + 24, 66]];
+    pen.font = "800 " + letters + "px Alegreya, 'Segoe UI', sans-serif";
+    points.forEach(function (p) { p.px = px(p.x); p.py = py(p.y); var r = size / 2 + (p.hot ? 7 : 1); taken.push([p.px - r, p.py - r, p.px + r, p.py + r]); });
+    if (me) taken.push([px(me[0]) - 20, py(me[1]) - 20, px(me[0]) + 20, py(me[1]) + 20]);
+    var poles = carried.map(function (f) { var p = [px(f[1]), py(f[2])]; taken.push([p[0] - 8, p[1] - 46, p[0] + 34, p[1] + 4]); return p; });
+    function label(x, y, off, text, soft) {
+      var wide = pen.measureText(text).width, tries = [[off, 0], [-off - wide, 0], [-wide / 2, off + 9], [-wide / 2, -off - 9]];
+      tries.some(function (t) {
+        var l = x + t[0], m = y + t[1], box = [l - 3, m - 13, l + wide + 3, m + 13];
+        if (box[0] < 4 || box[2] > w - 4 || box[1] < 4 || box[3] > h - 4 || taken.some(function (o) { return box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]; })) return false;
+        taken.push(box); over += '<text class="name" x="' + l.toFixed(1) + '" y="' + (m + 8).toFixed(1) + '"' + ' style="font-size:' + letters + 'px">' + esc(text) + "</text>"; return true;
+      });
+    }
+    points.slice().sort(function (p, q) { return p.hot - q.hot; }).forEach(function (p) {
+      s += '<g transform="translate(' + p.px.toFixed(1) + " " + p.py.toFixed(1) + ')">' + (p.hot ? '<circle r="' + (size / 2 + 6) + '" class="alarm"/>' : "") + '<g transform="translate(' + -size / 2 + " " + -size / 2 + ')">' + shield(p.state, p.letter, size) + "</g></g>";
+    });
+    points.slice().sort(function (p, q) { return q.hot - p.hot; }).forEach(function (p) { var left = p.hot && p.until ? countdown(p.left) : ""; if (!many || left) label(p.px, p.py, size / 2 + (p.hot ? 12 : 6), many ? left : p.name + (left ? "  " + left : "")); });
+    carried.forEach(function (f, i) {
+      var p = poles[i], of = flags.filter(function (o) { return o.whose === f[0]; })[0], mine = f[0] === "N" ? of && of.holder === side : f[0] === side;
+      s += '<g transform="translate(' + (p[0] - 9).toFixed(1) + " " + (p[1] - 46).toFixed(1) + ')">' + banner(mine) + "</g>";
+      if (of && of.by) label(p[0], p[1] - 24, 36, of.by);
+    });
+    return '<svg width="' + w + '" height="' + h + '">' + s + over + "</svg>";
+  }
+  // Everybody, once the match is over: both teams, yours on the left, and how you did beside them.
+  function ending(b, head, side, score) {
+    var X = table(b.X), other = side === "A" ? "H" : "A", info = X[0] || [], goals = { wsg: "Flags", ab: "Bases" }[head[0]] || "Goals", all = X.slice(1), me = all.filter(function (r) { return r[9] === "1"; })[0];
+    function team(box, name, who, n) {
+      var list = all.filter(function (r) { return r[2] === who; }).sort(function (p, q) { return q[3] - p[3] || q[6] - p[6]; });
+      put(box + "Name", name + "<small>" + SIDE[who] + (n === null ? "" : ", " + number(n)) + "</small>");
+      put(box, list.map(function (r) { return '<div class="line' + (r === me ? " me" : "") + '"><span class="cutoff">' + (r === me ? "\u25b6 " : "") + esc(r[0]) + "</span><small>" + esc(title(r[1])) + "</small>" + r.slice(3, 9).map(function (v) { return "<b>" + (v === "" ? "\u2013" : number(+v)) + "</b>"; }).join("") + "</div>"; }).join("") || none("The game gave no table", "X"));
+      put(box + "Top", ["Player", "", "Kills", "Deaths", "Hon. kills", "Damage", "Healing", goals].map(function (t) { return "<span>" + t + "</span>"; }).join(""));
+    }
+    team("endUs", "Us", side, score && score.us); team("endThem", "Them", other, score && score.them);
+    var won = head[12], word = won === side ? "Victory" : won === other ? "Defeat" : won === "draw" ? "Draw" : "Over", mine = all.filter(function (r) { return r[2] === side; }), rows = [["Match time", head[13] ? countdown(+head[13]) : "\u2013"]];
+    function rank(at, text) { rows.push([text, number(+me[at]) + ", " + nth(ranked(mine, at, me)) + " of " + mine.length]); }
+    if (me) { if (me[3] !== "") rank(3, "Your kills"); if (me[4] !== "") rows.push(["Your deaths", me[4]]); if (+me[7] > +me[6]) rank(7, "Your healing"); else if (me[6] !== "") rank(6, "Your damage"); }
+    if (info[0]) rows.push(["Honour earned", number(+info[0])]);
+    put("foes", '<div class="big"><b class="word">' + word + "</b><span>" + esc(head[1]) + '</span><em class="tag beta">BETA</em></div>' + (score ? '<div class="final"><b>' + number(score.us) + "</b> to <b>" + number(score.them) + "</b></div>" : "") + '<div class="rows">' + rows.map(function (r) { return row(null, r[0], r[1]); }).join("") + "</div>");
+  }
 
   // ---------------------------------------------------------------- Bags
   var picked = null, KINDS = { 0: "Food and potions", 1: "Bags", 2: "Weapons", 3: "Gems", 4: "Armour", 5: "Reagents", 6: "Ammunition", 7: "Materials", 8: "Enhancements", 9: "Recipes", 11: "Quivers", 12: "Quest items", 13: "Keys" };
@@ -1276,7 +1473,7 @@
   // ---------------------------------------------------------------- how each piece is doing
   // The same page waits for the first reading and, later, opens from the header when something needs a look.
   var statusOpen = false;
-  var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", E: "Dungeons", F: "Flight", Y: "Game clock", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
+  var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", E: "Dungeons", V: "Battlegrounds", U: "Team positions", X: "Final table", F: "Flight", Y: "Game clock", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
   function higher(a, b) {                               // is version a the higher one?
     a = String(a).split("."); b = String(b).split(".");
     for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];
@@ -1323,7 +1520,7 @@
 
   // ---------------------------------------------------------------- what is new
   // Comes up by itself once after an update, never in a fight and never for someone who has only just arrived. Under Session it can be opened again.
-  var NEWS = [["1.2.2","1 January 2027",["Updates: the add-on tells you in the game's chat when the helper on your PC is missing or too old for it, and what to do. It says so once a day at most, when you log in. For this the helper keeps one small folder in the game, Glasswright_Helper, with nothing in it but its version number. Uninstalling takes it away.","Dungeons: Gyth gets his tick when Warchief Rend Blackhand falls. Before, he was ticked only if you looted him or had his body targeted.","Dungeons: a boss you tapped lets go when another one falls or you come to another floor. Before, the map stayed on his floor until you left.","Dungeons: where the game says which floor you are on, the map follows you there.","Dungeons: a boss that falls is ticked at once, even if the fight goes on."]],["1.2.1","1 January 2027",["Dungeons: Stratholme's Undead side opens as the Undead side when you go in by the Service Gate. Before, it could show you the Live side. Dire Maul and Scarlet Monastery open on the wing you walked into as well, and Blackrock Spire on Upper or Lower.","Dungeons: the page comes up sooner when you walk in. Before, one missed moment could leave \"Inside Stratholme\" over an empty map for a minute or more.","Dungeons: seven more bosses in Stratholme, and more in Blackfathom Deeps, Razorfen Kraul, Razorfen Downs, Uldaman, Blackrock Depths and Blackrock Spire, each with its drops. A boss that isn't on the list joins its own wing when it falls, with its drops.","Dungeons: more bosses have their number on the map, in Upper Blackrock Spire, Stratholme and Sunken Temple.","Dungeons: the next boss is the one after the last that fell, so a rare one that isn't there today no longer holds it up.","Updates: Check for updates in the plane's menu looks at once and tells you. Otherwise it still looks once a day.","Updates: when CurseForge has updated the add-on before the helper, the helper fetches its own update at once instead of within a day, and an empty map says so."]],["1.2.0","1 January 2027",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","New mail: a badge with an envelope at the top while something waits in your mailbox.","Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.","Map: near the edge of a map, your arrow stays clear of the buttons and the small map.","Diary: going in and out of a dungeon writes one line each way.","In the game, Glasswright has its own icon in the AddOn List and a button by the minimap. Point at it to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on. /glasswright minimap hides the button.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]],["1.1.1","31 December 2026",["The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.","The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.","Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.","Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.","At the highest level the bar says so, instead of 0%."]]];       // from CHANGELOG.md, by tools/news.py
+  var NEWS = [["1.3.0","1 January 2027",["Battlegrounds (beta): walk into one and the Map page becomes the match, as it does in a dungeon. It shows who holds what, the score and how it is likely to end, the flags, where your team is, and the next respawn. When it is over, both teams' table comes up. It opens by itself, unless you switch that off. It has not been played in a real match yet, so a part may stay blank or be wrong. Tell me what you see: after a match, type /glasswright battle and send me what it prints.","Dungeons: on a phone, the name of the boss you picked no longer hides behind the dungeon's name or the floor button.","Helper: with two World of Warcraft games open, it reads Forever's.","Helper: Start with Windows in the plane's menu shows no tick when you have switched it off in Task Manager or Windows' settings. Ticking it there switches it back on.","Helper: Check for updates answers in a small window of its own. Before, the answer was a Windows pop-up, which Windows can keep quiet.","Helper: after a game update, new pictures come up without closing and opening the helper."]],["1.2.2","1 January 2027",["Updates: the add-on tells you in the game's chat when the helper on your PC is missing or too old for it, and what to do. It says so once a day at most, when you log in. For this the helper keeps one small folder in the game, Glasswright_Helper, with nothing in it but its version number. Uninstalling takes it away.","Dungeons: Gyth gets his tick when Warchief Rend Blackhand falls. Before, he was ticked only if you looted him or had his body targeted.","Dungeons: a boss you tapped lets go when another one falls or you come to another floor. Before, the map stayed on his floor until you left.","Dungeons: where the game says which floor you are on, the map follows you there.","Dungeons: a boss that falls is ticked at once, even if the fight goes on."]],["1.2.1","1 January 2027",["Dungeons: Stratholme's Undead side opens as the Undead side when you go in by the Service Gate. Before, it could show you the Live side. Dire Maul and Scarlet Monastery open on the wing you walked into as well, and Blackrock Spire on Upper or Lower.","Dungeons: the page comes up sooner when you walk in. Before, one missed moment could leave \"Inside Stratholme\" over an empty map for a minute or more.","Dungeons: seven more bosses in Stratholme, and more in Blackfathom Deeps, Razorfen Kraul, Razorfen Downs, Uldaman, Blackrock Depths and Blackrock Spire, each with its drops. A boss that isn't on the list joins its own wing when it falls, with its drops.","Dungeons: more bosses have their number on the map, in Upper Blackrock Spire, Stratholme and Sunken Temple.","Dungeons: the next boss is the one after the last that fell, so a rare one that isn't there today no longer holds it up.","Updates: Check for updates in the plane's menu looks at once and tells you. Otherwise it still looks once a day.","Updates: when CurseForge has updated the add-on before the helper, the helper fetches its own update at once instead of within a day, and an empty map says so."]],["1.2.0","1 January 2027",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","New mail: a badge with an envelope at the top while something waits in your mailbox.","Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.","Map: near the edge of a map, your arrow stays clear of the buttons and the small map.","Diary: going in and out of a dungeon writes one line each way.","In the game, Glasswright has its own icon in the AddOn List and a button by the minimap. Point at it to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on. /glasswright minimap hides the button.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]]];       // from CHANGELOG.md, by tools/news.py
   var newsOpen = false, newsOf = 0, newsSeen = store("glasswright:news") || (USED ? "0" : VERSION);
   if (newsSeen === VERSION) store("glasswright:news", VERSION);
   function read() { newsOpen = false; newsSeen = VERSION; store("glasswright:news", VERSION); }
@@ -1441,7 +1638,7 @@
   });
 
   var DRAW = { character: character, map: map, quests: quests, bags: bags, crafting: crafting, session: session };
-  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town", "loot", "dq"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
+  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town", "loot", "dq", "score", "foes"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
   function draw() {
     var b = feed && feed.blocks, ready;
     faults = {};

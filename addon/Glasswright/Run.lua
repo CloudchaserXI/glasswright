@@ -2,7 +2,7 @@
 local ADDON, LL = ...
 
 -- ------------------------------------------------------------------ what is due
--- Text is rebuilt a moment after something changes, one block at a time, and not in a fight. Only a boss that falls, or another floor, doesn't wait.
+-- Text is rebuilt a moment after something changes, one block at a time, and not in a fight. Only a boss that falls, another floor, or a battleground doesn't wait.
 local due, atOnce = {}, {}
 function LL.Want(kind, delay, now)
   if now then atOnce[kind] = true end
@@ -10,7 +10,7 @@ function LL.Want(kind, delay, now)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
 local Want = LL.Want
-local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "J", "recipes" }       -- bags first: others count from them
+local ORDER = { "H", "V", "U", "X", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "J", "recipes" }       -- bags first: others count from them
 local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
 
 -- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
@@ -55,6 +55,7 @@ local function onUpdate(_, elapsed)
   LL.Try("event flight", LL.WatchFlight)
   LL.Try("event way in", LL.Outside)
   LL.Try("event floor", LL.WatchFloor)
+  LL.Try("event battle", LL.WatchBattle)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
   local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
@@ -88,11 +89,12 @@ local function number(v)
   return a and a * 1000000 + b * 1000 + c
 end
 function LL.HelperWord()
-  local is = LL.Ask(C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata, "Glasswright_Helper", "Version")
+  local ask = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+  local is, store = LL.Ask(ask, "Glasswright_Helper", "Version"), LL.Text((LL.Ask(ask, "Glasswright_Helper", "X-From"))) == "Microsoft Store"
   local has = number(is)
   if has and has >= number(LL.HELPER) then return nil end
   return (has and "the helper on this PC is " .. is .. ", and this add-on needs " .. LL.HELPER or "the helper on this PC is older than this add-on, or missing") .. ", so the panel may miss things. "
-    .. "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright."
+    .. (store and "Update Cloudchaser Addons in the Microsoft Store, under Library, then start the game again." or "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright.")
 end
 local function askAfterHelper()
   if not LL.Setting("on") or not LL.HelperWord() or time() - (LL.Setting("helperSaid") or 0) < 20 * 3600 then return end
@@ -102,7 +104,7 @@ end
 -- ------------------------------------------------------------------ events
 local events = {
   PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end LL.Try("event minimap", LL.MinimapButton) end,
-  PLAYER_ENTERING_WORLD = function(login) if LL.True(login) then LL.Try("event helper", askAfterHelper) end LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
+  PLAYER_ENTERING_WORLD = function(login) if LL.True(login) then LL.Try("event helper", askAfterHelper) end LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() LL.EnterBattle() wantAll(2) end,
   PLAYER_REGEN_ENABLED = function() LL.LeaveFight() wantAll(1) end,
   ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
   MAP_EXPLORATION_UPDATED = function() Want("A", 1) end,
@@ -117,7 +119,7 @@ local events = {
   MERCHANT_CLOSED = function() Want("B", 0.3) end,
   PLAYER_EQUIPMENT_CHANGED = function() Want("G", 1) Want("I", 1) Want("T", 1) end,
   PLAYER_LEVEL_UP = function(level) LL.Log("level", LL.Num(level) or UnitLevel("player")) Want("L") Want("I", 1) end,
-  PLAYER_DEAD = function() LL.SessionDeath() Want("N") Want("L") end,
+  PLAYER_DEAD = function() LL.SessionDeath() LL.BattleDeath() Want("N") Want("L") end,
   SKILL_LINES_CHANGED = function() Want("P", 1) end,
   TRADE_SKILL_SHOW = function() Want("recipes", 1) end,
   TRADE_SKILL_LIST_UPDATE = function() Want("recipes", 1) end,
@@ -127,15 +129,18 @@ local events = {
   UNIT_PET = function() Want("T", 1) end,
   UPDATE_SHAPESHIFT_FORM = function() Want("T", 0.2) end,
   WEAPON_ENCHANT_CHANGED = function() Want("T", 0.5) end,
-  UNIT_AURA = function(unit) if unit == "player" then Want("T", 0.5) end end,
+  UNIT_AURA = function() Want("T", 0.5) end,
   HEARTHSTONE_BOUND = function() Want("I") end,
   DIEL_CYCLE_CHANGED = function() Want("Y", 0) end,
   TAXIMAP_OPENED = function() LL.ReadNodes() end,
 }
 for name, fn in pairs(LL.dungeonEvents) do events[name] = fn end
+for name, fn in pairs(LL.battleEvents) do events[name] = fn end
 LL.events = events
 local listener = CreateFrame("Frame")
-for name in pairs(events) do pcall(listener.RegisterEvent, listener, name) end     -- an event the game lacks is skipped
+for name in pairs(events) do                                                       -- an event the game lacks is skipped
+  if name == "UNIT_AURA" then pcall(listener.RegisterUnitEvent, listener, name, "player") else pcall(listener.RegisterEvent, listener, name) end
+end
 listener:SetScript("OnEvent", function(_, name, ...)
   LL.Try("event " .. name, events[name], ...)
 end)
@@ -152,6 +157,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
   if word == "on" then LL.SetSetting("on", true) LL.Start() say("on.")
   elseif word == "off" then LL.SetSetting("on", false) LL.Stop() say("off.")
   elseif word == "corner" and CORNER[value] then LL.SetSetting("corner", value) apply() say("strip is now " .. CORNER[value] .. ".")
+  elseif word == "battle" then for _, line in ipairs(LL.BattleWords()) do say(line) end
   elseif word == "minimap" and LL.ShowButton then say("its button by the minimap is " .. (LL.ShowButton() and "shown." or "hidden."))
   elseif RANGE[word] and tonumber(value) then
     local v = math.floor(math.max(RANGE[word][1], math.min(RANGE[word][2], tonumber(value))))
@@ -160,7 +166,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
     if LL.HelperWord() then say(LL.HelperWord()) end
-    say("/glasswright on, off, minimap (shows or hides the button), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
+    say("/glasswright on, off, minimap (shows or hides the button), battle (what the game gave in your last battleground), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end
 

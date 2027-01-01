@@ -59,10 +59,13 @@ jobs:
       - name: Let a phone in
         shell: cmd
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-phone.ps1 "helper\Cloudchaser Addons.exe" "%CD%\phone-window.png"
+      - name: Ask for an update
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-update-window.ps1 "helper\Cloudchaser Addons.exe" "%CD%\update-window.png"
       - uses: actions/upload-artifact@v4
         with:
           name: phone-window
-          path: phone-window*.png
+          path: "*-window*.png"
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
