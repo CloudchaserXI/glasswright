@@ -108,7 +108,9 @@ sealed class PhoneWindow : Form
         if (MessageBox.Show(this, "First check that the phone or tablet is on this PC's Wi-Fi, not on mobile data or a guest network, and that no VPN is on.\n\nStill nothing? Windows' firewall may be in the way. Press OK to let devices on your home network reach Glasswright. Windows asks whether you allow the change.",
             Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK) return;
         string me = Application.ExecutablePath;
-        if (Run("cmd.exe", "/d /s /c \"netsh advfirewall firewall delete rule name=all dir=in program=\"" + me + "\" & netsh advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow program=\"" + me + "\" protocol=TCP localport=" + Phone.Port + " remoteip=localsubnet profile=any\"", true))
+        // The Store's copy moves to a new folder with each version, so there the rule is for the port alone: it would stop working at the first update.
+        string whose = Home.ByStore ? "" : " program=\"" + me + "\"";
+        if (Run("cmd.exe", "/d /s /c \"netsh advfirewall firewall delete rule name=\"" + Rule + "\" & netsh advfirewall firewall delete rule name=all dir=in program=\"" + me + "\" & netsh advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow" + whose + " protocol=TCP localport=" + Phone.Port + " remoteip=localsubnet profile=any\"", true))
             MessageBox.Show(this, "Done. Scan the code again.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
     // For the uninstaller: takes away whatever Windows' firewall noted about this program. Windows asks for that, but only if there is something; with nobody there to ask, it is done only if it may be.
@@ -120,8 +122,10 @@ sealed class PhoneWindow : Form
             foreach (var name in k.GetValueNames())
             {
                 var rule = k.GetValue(name) as string;
-                if (rule == null || Environment.ExpandEnvironmentVariables(rule).IndexOf("|App=" + program + "|", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                Run("netsh.exe", "advfirewall firewall delete rule name=all program=\"" + program + "\"", !quiet);
+                if (rule == null) continue;
+                bool ours = Home.ByStore && rule.IndexOf("|Name=" + Rule + "|", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!ours && Environment.ExpandEnvironmentVariables(rule).IndexOf("|App=" + program + "|", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                Run("cmd.exe", "/d /s /c \"netsh advfirewall firewall delete rule name=\"" + Rule + "\" & netsh advfirewall firewall delete rule name=all program=\"" + program + "\"\"", !quiet);
                 return;
             }
         }

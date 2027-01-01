@@ -72,9 +72,13 @@ static class Setup
             if (right && problem == null && game != null) problem = Afresh(game);
             if (!quiet && (new_ || problem != null)) Tell(came, game, problem);
         }
-        if (edge)
-            using (var above = new Form { TopMost = true, ShowInTaskbar = false })
-                MessageBox.Show(above, "One step is left, in the folder that has just opened.\n\nDrag the selected file into the iCUE window. Then put Glasswright on a page of your Edge.", "Glasswright", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (edge) LastStep();
+    }
+
+    public static void LastStep()
+    {
+        using (var above = new Form { TopMost = true, ShowInTaskbar = false })
+            MessageBox.Show(above, "One step is left, in the folder that has just opened.\n\nDrag the selected file into the iCUE window. Then put Glasswright on a page of your Edge.", "Glasswright", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     static bool Same(string a, string b)
@@ -127,16 +131,18 @@ static class Setup
     // ---------------------------------------------------------------- the window
     public sealed class Question : Form
     {
-        readonly CheckBox addons, update, start;
+        readonly CheckBox addons, update, start, glass, quillToo;
+        public bool Glass { get { return glass != null && glass.Checked; } }
+        public bool Quill { get { return quillToo != null && quillToo.Checked; } }
         readonly RadioButton onEdge;
-        public bool Edge { get { return onEdge.Checked; } }
+        public bool Edge { get { return onEdge.Checked && (glass == null || glass.Checked); } }
         string game;
         public string Game { get { return addons.Checked ? game : null; } }
         public new bool Update { get { return update.Checked; } }
         public bool Start { get { return start.Checked; } }
 
         // For the one you came for, or, from the menu, for whatever is switched on (name is null).
-        public Question(string name, string found, bool look, bool updates, bool starts, string go)
+        public Question(string name, string found, bool look, bool updates, bool starts, string go, bool which = false)
         {
             game = found;
             Text = "Cloudchaser Addons " + Strip.Version; Font = new Font("Segoe UI", 10.5f); AutoScaleMode = AutoScaleMode.Dpi; TopMost = true;
@@ -146,20 +152,30 @@ static class Setup
             var top = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 14) };
             var picture = name == null ? null : Parts.Picture(quill ? "quill" : "glasswright");
             if (picture != null) top.Controls.Add(new PictureBox { Image = picture, Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 12, 0) });
-            top.Controls.Add(new Label { Text = name == null ? "Add-ons and updates" : "Set up " + name, UseMnemonic = false, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
+            top.Controls.Add(new Label { Text = which ? "What would you like to use?" : name == null ? "Add-ons and updates" : "Set up " + name, UseMnemonic = false, Font = new Font("Segoe UI", 17f, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 6, 0, 0) });
             all.Controls.Add(top);
+            onEdge = new RadioButton { Text = "On a Corsair Xeneon Edge, as a widget in iCUE", AutoSize = true, Margin = new Padding(22, 0, 0, 14) };
+            foreach (var s in Screen.AllScreens) if (Math.Min(s.Bounds.Width, s.Bounds.Height) <= 800 && Math.Abs(Math.Max(s.Bounds.Width, s.Bounds.Height) / (double)Math.Min(s.Bounds.Width, s.Bounds.Height) - 3.556) < .05) onEdge.Checked = true;      // there is one
+            var window = new RadioButton { Text = "In a window, on a second monitor", Checked = !onEdge.Checked, AutoSize = true, Margin = new Padding(22, 0, 0, 0) };
+            if (which)
+            {
+                glass = Box(Products.Glass, false); quillToo = Box(Products.Quill, false);
+                all.Controls.AddRange(new Control[] { glass, Words("Your character, maps, bags and professions on a second screen while you play."), window, onEdge, quillToo, Words("The levelling guide on cloudchaserxi.com follows your character by itself.") });
+            }
             addons = Box(quill ? "Put its add-on in the game" : "Put the add-ons in the game", look);
             var place = Words("");
             var choose = new Button { Text = "Choose the game's folder", AutoSize = true, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(22, 0, 0, 14) };
-            update = Box("Keep " + (name == null ? "everything" : quill ? name : "Glasswright and its add-ons") + " up to date", updates);
+            update = Box("Keep " + (Home.ByStore ? "the add-ons" : name == null ? "everything" : quill ? name : "Glasswright and its add-ons") + " up to date", updates);
             start = Box("Start with Windows", starts);
             var yes = new Button { Text = go, DialogResult = DialogResult.OK, Size = new Size(130, 36) };
             var no = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Size = new Size(130, 36) };
             Action show = delegate
             {
                 place.Text = game ?? "World of Warcraft: Forever was not found. Choose its folder, named _forever_, or untick this.";
-                yes.Enabled = !addons.Checked || game != null;
+                if (which) window.Enabled = onEdge.Enabled = Glass;
+                yes.Enabled = (!addons.Checked || game != null) && (!which || Glass || Quill);
             };
+            if (which) { glass.CheckedChanged += delegate { show(); }; quillToo.CheckedChanged += delegate { show(); }; }
             addons.CheckedChanged += delegate { show(); };
             choose.Click += delegate
             {
@@ -173,16 +189,13 @@ static class Setup
             };
             var buttons = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 6, 0, 0) };
             buttons.Controls.Add(yes); buttons.Controls.Add(no);
-            onEdge = new RadioButton { Text = "On a Corsair Xeneon Edge, as a widget in iCUE", AutoSize = true, Margin = new Padding(22, 0, 0, 14) };
             if (name == Products.Glass)
             {
-                foreach (var s in Screen.AllScreens) if (Math.Min(s.Bounds.Width, s.Bounds.Height) <= 800 && Math.Abs(Math.Max(s.Bounds.Width, s.Bounds.Height) / (double)Math.Min(s.Bounds.Width, s.Bounds.Height) - 3.556) < .05) onEdge.Checked = true;      // there is one
                 all.Controls.Add(new Label { Text = "Where will you see it?", Font = new Font(Font, FontStyle.Bold), AutoSize = true, Margin = new Padding(0, 0, 0, 2) });
-                all.Controls.Add(new RadioButton { Text = "In a window, on a second monitor", Checked = !onEdge.Checked, AutoSize = true, Margin = new Padding(22, 0, 0, 0) });
-                all.Controls.Add(onEdge);
+                all.Controls.AddRange(new Control[] { window, onEdge });
             }
-            all.Controls.AddRange(new Control[] { addons, place, choose, update, Words("New versions come from GitHub and go in once the game is closed."),
-                start, Words("It runs as Cloudchaser Addons, the plane by the clock.\nTo remove it all, uninstall it in Windows' Installed apps."), buttons });
+            all.Controls.AddRange(new Control[] { addons, place, choose, update, Words(Home.ByStore ? "They go in once the game is closed. The app itself is updated by the Microsoft Store." : "New versions come from GitHub and go in once the game is closed."),
+                start, Words("It runs as Cloudchaser Addons, the plane by the clock.\n" + (Home.ByStore ? "To remove it all, choose Remove Cloudchaser Addons in its menu." : "To remove it all, uninstall it in Windows' Installed apps.")), buttons });
             Controls.Add(all);
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; AcceptButton = yes; CancelButton = no;
             show();

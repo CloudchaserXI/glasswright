@@ -29,7 +29,7 @@ static class Program
     static readonly string[] Games = { "Wow", "WowClassic", "WowT", "WowB" };
     static readonly object Lock = new object();
     static readonly Strip Reader = new Strip();
-    static readonly Art Pictures = new Art(System.IO.Path.Combine(Application.StartupPath, "game pictures"));
+    static readonly Art Pictures = new Art(System.IO.Path.Combine(Home.Data, "game pictures"));
     static string status = "Starting", gameFolder;
     static IntPtr window;
 
@@ -73,7 +73,12 @@ static class Program
             Products.Folder = Home.Folder;
             if (Said("/uninstall")) { Application.EnableVisualStyles(); if (Home.Here) Uninstall.Asked(Said("/quiet"), PlaceOf, () => StartWithWindows(false)); return; }
             if (Home.Here) Environment.CurrentDirectory = System.IO.Path.GetTempPath();       // or a browser opened from here would hold on to the folder
+#if STORE
+            Application.EnableVisualStyles();
+            if (Store.Another(PlaceOf) || !Home.Ready && !Store.First(Said("/quiet"))) return;
+#else
             if (!Home.Here) { Application.EnableVisualStyles(); Setup.Run(Said("/quiet"), Setup.Came(Said("/quill")), PlaceOf, StartupPlace(), StartWithWindows); return; }
+#endif
         }
         // Opened from inside the zip, Windows unpacks this one file and leaves the rest behind.
         if (!Server.HasPanel && System.Text.RegularExpressions.Regex.IsMatch(Application.StartupPath, @"\.zip([\\. ]|$)|\\(7z|Rar\$)[^\\]*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
@@ -84,17 +89,21 @@ static class Program
         bool first;
         using (var only = new Mutex(true, "GlasswrightHelper", out first))       // the name the older ones use too, so there is never one of each
         {
+#if STORE
+            string old = null, from = null, was = null;
+#else
             string old = StartupPlace(), from = null, was = first ? null : Takeover.From(PlaceOf, out from);
+#endif
             closed = from;
             if (was != null) try { first = only.WaitOne(5000); } catch (AbandonedMutexException) { first = true; }
             if (!first) { if (Server.HasPanel) Open(Said("/quill")); return; }      // started twice: show the window instead
             // Whichever older one there was, running or waiting for Windows to start: this one has its switches and its place now.
             string asleep = Takeover.Startup(old);
-            Takeover.Settings(from ?? asleep, Application.StartupPath);
+            Takeover.Settings(from ?? asleep, Home.Data);
             Touch.Read(); Update.Read();
             try { Server.Start(() => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, Touch.On, Update.Told, DateTime.UtcNow, Update.Waiting, Parts.Here, off); } }, Picture, Press, () => { if (Update.Waiting != null) now = true; else Update.Open(); }, EdgePanel, () => { lock (Lock) return Reader.GuideJson(Products.On(Products.Quill), status, DateTime.UtcNow); }); }
             catch (System.Net.Sockets.SocketException e) { throw new InvalidOperationException("another program is using port " + Server.Port + ".", e); }
-            Phone.Start(Application.StartupPath, () => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, false, null, DateTime.UtcNow, null, false, off); } }, Picture);
+            Phone.Start(Home.Data, () => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, false, null, DateTime.UtcNow, null, false, off); } }, Picture);
             var watch = new Thread(Watch);
             watch.IsBackground = true;
             watch.Start();
@@ -148,10 +157,10 @@ static class Program
             string problem = Setup.Put(game, true);
             MessageBox.Show(problem ?? "The Touch add-on is in the game's folder." + (AddOns.Playing() ? " Close the game and open it again to load it." : ""), "Glasswright", MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
-        var look = new ToolStripMenuItem(Home.Here ? "Keep up to date" : "Look for new versions");
+        var look = new ToolStripMenuItem(Home.ByStore ? "Keep the add-ons up to date" : Home.Here ? "Keep up to date" : "Look for new versions");
         look.Click += delegate { Update.Switch(); };
         var check = new ToolStripMenuItem("");
-        check.Click += delegate { Update.Ask(); };
+        check.Visible = !Home.ByStore; check.Click += delegate { Update.Ask(); };
         var fresh = new ToolStripMenuItem("");
         fresh.Click += delegate { if (Update.Waiting != null) now = true; else Update.Open(); };
         var edge = new ToolStripMenuItem("Xeneon Edge: show the panel file");
@@ -188,11 +197,15 @@ static class Program
             if (was != null) icon.ShowBalloonTip(8000, "Now Cloudchaser Addons " + Strip.Version, "It has replaced Glasswright helper " + was + ". You can delete the old folder.", ToolTipIcon.None);
             else if (Said("/new")) icon.ShowBalloonTip(8000, "Cloudchaser Addons is now " + Strip.Version, Products.Said + " is up to date, and you can start the game again.", ToolTipIcon.None);
             else if (Said("/back")) icon.ShowBalloonTip(15000, "Still Cloudchaser Addons " + Strip.Version, "Version " + Home.WouldNotStart + " would not run on this PC, so this one is back.", ToolTipIcon.None);
-            else if (Said("/open") || !StartsWithWindows())        // started by hand: say where it went
+            else if (Said("/open") || !Started())        // started by hand: say where it went
                 icon.ShowBalloonTip(8000, "Cloudchaser Addons is running", Server.HasPanel ? "Double-click the plane by the clock to open " + (Products.On(Products.Glass) ? Products.Glass : Products.Quill) + "." : "Exit is in this icon's menu.", ToolTipIcon.None);
             // Until it has worked with the game once, it opens Glasswright by itself: that page says what is still missing.
-            if (Said("/open") || was == null && !Said("/new") && !Said("/back") && Server.HasPanel && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Application.StartupPath, "game pictures"))) { if (Said("/edge")) EdgePanel(); else Open(Said("/quill")); }
+            if (Said("/open") || was == null && !Said("/new") && !Said("/back") && Server.HasPanel && !Home.ByStore && !StartsWithWindows() && !System.IO.Directory.Exists(System.IO.Path.Combine(Home.Data, "game pictures"))) { if (Said("/edge")) EdgePanel(); else Open(Said("/quill")); }
             // Said once each time the helper runs, and not during a fight.
+#if STORE
+            if (Store.Edge) { EdgePanel(); var last = new Thread(Setup.LastStep); last.SetApartmentState(ApartmentState.STA); last.IsBackground = true; last.Start(); }
+            else if (!Said("/open") && !Started()) Open(Said("/quill"));
+#endif
             string told = null;
             icon.BalloonTipClicked += delegate { if (told != null && Update.Waiting == null) Update.Open(); };
             bool looked = false; int beat = 0;
@@ -282,6 +295,12 @@ static class Program
         catch (System.ComponentModel.Win32Exception) { Process.Start(address); }       // no Edge: the usual browser will do
     }
 
+#if STORE
+    static bool Started() { return Store.ByWindows; }                      // by Windows, so it stays quiet
+    static bool StartsWithWindows() { return Store.Starts; }
+    static void StartWithWindows(bool on) { if (on != Store.Starts) Store.Start(on); }
+#else
+    static bool Started() { return StartsWithWindows(); }
     static bool StartsWithWindows() { return StartupPlace() != null; }
     static string StartupPlace()
     {
@@ -297,6 +316,7 @@ static class Program
             k.DeleteValue(RunBefore, false);                               // the older name for the same entry
         }
     }
+#endif
 
     // ---------------------------------------------------------------- watching the strip
     static IntPtr FindGame()

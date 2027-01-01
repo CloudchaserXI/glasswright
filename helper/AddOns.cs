@@ -179,7 +179,7 @@ static class AddOns
         if (!Has(game, Main)) { if (File.Exists(at) && !Playing() && !Linked(game, Helper)) Directory.Delete(In(game, Helper), true); return; }
         var m = Regex.Match(File.ReadAllText(Path.Combine(In(game, Main), Main + ".toc")), @"(?m)^## Interface: ([\d, ]+?)\s*$");
         string words = (m.Success ? "## Interface: " + m.Groups[1].Value + "\r\n" : "") + "## Title: Glasswright: helper version\r\n## Notes: Tells Glasswright which version of its helper is on this PC. There is nothing else in it. The helper puts it here, and takes it away when you uninstall.\r\n## Author: CloudchaserXI\r\n## Version: "
-            + Strip.Version + "\r\n## IconTexture: Interface\\AddOns\\Glasswright\\Icon.tga\r\n## Dependencies: Glasswright\r\n";
+            + Strip.Version + (Home.ByStore ? "\r\n## X-From: Microsoft Store" : "") + "\r\n## IconTexture: Interface\\AddOns\\Glasswright\\Icon.tga\r\n## Dependencies: Glasswright\r\n";
         if (File.Exists(at) && File.ReadAllText(at) == words) return;
         Home.Seen = game;                                                  // first, so that uninstalling finds it
         Directory.CreateDirectory(In(game, Helper));

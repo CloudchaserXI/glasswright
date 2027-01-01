@@ -44,7 +44,11 @@ static class Takeover
     }
 
     // Up to 1.0.3 this program was called Glasswright helper, for Glasswright was all it did.
+#if STORE
+    static readonly string[] Names = { "CloudchaserAddons" };                 // the copy from the website is left alone
+#else
     static readonly string[] Names = { "Cloudchaser Addons", "Glasswright helper" };
+#endif
     public static string Program(string folder)
     {
         foreach (var name in Names) if (folder != null && File.Exists(Path.Combine(folder, name + ".exe"))) return Path.Combine(folder, name + ".exe");

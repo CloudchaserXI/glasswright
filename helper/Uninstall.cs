@@ -15,11 +15,15 @@ static class Uninstall
 {
     const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cloudchaser Addons", Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Allowed = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Name = "Cloudchaser Addons";
     static readonly string[] Kept = { AddOns.Main, AddOns.Live };                    // the add-ons for which the game keeps a file of settings
-    static readonly string PanelNote = Path.Combine(Home.Folder, "panel file.txt"), Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+    static readonly string PanelNote = Path.Combine(Home.Folder, "panel file.txt");
+#if !STORE
+    static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+#endif
 
     // Its line in Windows' list. Written each time the program starts, so the version and the game's folder in it are the right ones.
     public static void List()
     {
+#if !STORE
         if (!Home.Here || !Home.Ready) return;
         try
         {
@@ -36,9 +40,11 @@ static class Uninstall
             }
         }
         catch (Exception e) { if (!AddOns.Usual(e)) throw; }
+#endif
     }
     public static void Unlist() { try { Registry.CurrentUser.DeleteSubKeyTree(Key, false); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
 
+#if !STORE
     // Opens the uninstaller. Only if the program is gone does Windows' own command line clear what was left behind, so that nobody is stuck with it.
     static string Words(string game)
     {
@@ -55,7 +61,7 @@ static class Uninstall
         if (seen != null && seen != game && AddOns.IsGame(seen)) s.Append("rd /s /q \"" + Path.Combine(seen, "Interface", "AddOns", AddOns.Helper) + "\" & ");
         return s.Append("reg delete \"HKCU\\" + Key + "\" /f)").ToString();
     }
-
+#endif
     // From Windows' list: another copy of this program may still be running.
     public static void Asked(bool quiet, Func<int, string> placeOf, Action forget)
     {
@@ -63,10 +69,17 @@ static class Uninstall
         using (var setup = new Mutex(false, "GlasswrightSetup"))                      // a set-up that is still at work finishes first
         {
             bool mine; try { mine = setup.WaitOne(10000); } catch (AbandonedMutexException) { mine = true; }
-            try { Takeover.Close(placeOf, Home.Program); if (Done(quiet, forget)) Vanish(); }
+            try { Takeover.Close(placeOf, Home.Program); if (Done(quiet, forget)) Last(quiet); }
             finally { if (mine) setup.ReleaseMutex(); }
         }
     }
+
+#if STORE
+    // Windows runs nothing of ours when it takes a Store app off, so the clearing comes first, and then it is asked to take the program too.
+    static void Last(bool quiet) { Store.Leave(quiet); }
+#else
+    static void Last(bool quiet) { Vanish(); }
+#endif
 
     // True if there is nothing in the way, and the person says yes.
     static bool Agreed(bool quiet)
@@ -91,7 +104,9 @@ static class Uninstall
             }
             forget();
             if (i == 0) PhoneWindow.Forget(Home.Program, quiet);
+#if !STORE
             using (var k = Registry.CurrentUser.OpenSubKey(Allowed, true)) if (k != null) k.DeleteValue(Name, false);       // Windows' note of whether you had switched that entry off
+#endif
             Home.Clear();
             break;
         }
@@ -102,7 +117,7 @@ static class Uninstall
             if (!quiet) Say("Some of it is still here:\n" + e.Message + "\n\nTry once more from Windows' Installed apps.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
-        if (!quiet) Say("Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!quiet) Say(Home.ByStore ? "Its add-ons and settings are gone. Press OK and the program goes too." : "Cloudchaser Addons is off this PC.", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return true;
     }
 
@@ -119,6 +134,7 @@ static class Uninstall
     // The panel file, if it was not in Downloads already: that one is taken away again as well.
     public static void Panel(string at, bool ours) { if (ours && Home.Here) try { File.AppendAllText(PanelNote, at + "\r\n"); } catch (Exception e) { if (!AddOns.Usual(e)) throw; } }
 
+#if !STORE
     // A program cannot delete itself while it runs, so Windows' own command line takes this one file and its empty folder a moment later.
     static void Vanish()
     {
@@ -127,7 +143,7 @@ static class Uninstall
         last.EnvironmentVariables["GONE"] = Home.Folder;
         using (Process.Start(last)) { }
     }
-
+#endif
     static DialogResult Say(string words, MessageBoxButtons buttons, MessageBoxIcon icon)
     {
         using (var above = new Form { TopMost = true, ShowInTaskbar = false }) return MessageBox.Show(above, words, Name, buttons, icon);
