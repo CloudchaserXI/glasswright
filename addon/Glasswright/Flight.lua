@@ -90,11 +90,12 @@ end
 function LL.FlightStarts() first = true end
 
 -- "F", empty unless you fly: when you left (the PC's clock), how long it takes, 1 if that was timed, where you land, and where that is on the
--- map of the continent.
+-- map of the continent, and how many yards that map is across and down.
 function LL.builders.F()
   local f = GlasswrightDB and GlasswrightDB.flight
   if not f or f.who ~= me() then return LL.SetBlock("F", {}) end
   local x, y = f.x, f.y
   if x and y then x, y = LL.Onto(f.map, x, y, LL.Continent()) end
-  LL.SetBlock("F", { LL.Row(f.left, LL.Round(f.seconds), f.sure and 1 or 0, f.name or "", LL.Round(x, 4), LL.Round(y, 4)) }, true)
+  local across, down = LL.Yards(LL.Continent())
+  LL.SetBlock("F", { LL.Row(f.left, LL.Round(f.seconds), f.sure and 1 or 0, f.name or "", LL.Round(x, 4), LL.Round(y, 4), LL.Round(across), LL.Round(down)) }, true)
 end

@@ -188,6 +188,9 @@
     var F = feed.taxi && table(b.F)[0];
     if (!F || !F[3]) return feed.taxi ? { place: "", zone: "", say: "In flight", done: 0 } : null;
     var all = +F[1], gone = (feed.clock || Date.now() / 1000) - F[0], left = Math.max(0, Math.round(all - gone)), at = F[3].split(/,\s*/), sure = F[2] === "1";
+    // A way not flown before is a guess, so what is left of it may never be less than the yards still to go.
+    if (all && !sure && F[4] && +F[6] && (feed.worldX || feed.worldY)) left = Math.max(left, Math.round(Math.hypot((F[4] - feed.worldX) * F[6], (F[5] - feed.worldY) * F[7]) / 30));
+    if (all && !sure) all = gone + left;
     return { place: at[0], zone: at[1] || "", names: at, x: F[4], y: F[5], known: !!all, done: all ? Math.max(0, Math.min(1, gone / all)) : 0,
       say: !all ? "In flight" : left < 3 ? "Any moment" : sure ? Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) : left > 50 ? "About " + Math.round(left / 60 + .2) + " min" : "Under a minute" };
   }
