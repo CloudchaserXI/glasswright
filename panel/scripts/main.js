@@ -1031,17 +1031,22 @@
       return '<div class="r">' + pic(i.picture) + '<div class="two"><b>' + esc(i.name || "\u2026") + "</b><small>" + esc([i.shared && "Shared", QUALITY[i.quality], i.what, i.level > 1 ? "level " + i.level : ""].filter(Boolean).join(", ")) + "</small></div>" + (i.seen ? "<b>" + (i.seen > 1 ? "Seen \u00d7" + i.seen : "Seen") + "</b>" : "") + "</div>";
     }).join("") || none(!boss ? "" : head[2] === "1" && !J.length && !DEMO ? "Its drops are on their way" : "No drops known yet", "E"));
 
-    // The quests for this dungeon first, then any for others; the game says which quests those are.
-    var Q = table(b.Q).filter(function (q) { return q[4] && (q[11] === "81" || q[8] === "Dungeon" || head[1] && q[3] === head[1]); }), box = id("dq"), key = [b.Q, head[1], tall, lean, box.clientWidth, box.clientHeight, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001");
-    Q.sort(function (p, q) { return (q[3] === head[1]) - (p[3] === head[1]) || q[2] - p[2] || p[1] - q[1]; });
+    // The quests the log files under this dungeon, and no others. The log can call a place by another name than the game's own.
+    var Q = table(b.Q).filter(function (q) { return q[4] && same(q[3], head); }), box = id("dq"), key = [b.Q, head[1], tall, lean, box.clientWidth, box.clientHeight, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001");
+    Q.sort(function (p, q) { return q[2] - p[2] || p[1] - q[1]; });
     put("dqNote", Q.length || "");
     if (box.key !== key) {
       box.key = key;
       for (var fit = Q.length; fit >= 0; fit--) {
-        put("dq", Q.slice(0, fit).map(function (q) { return card(q, q[3] !== head[1] ? q[3] : ""); }).join("") + (fit < Q.length ? '<small class="rest">and ' + (Q.length - fit) + " more</small>" : "") || none("None in your log", "Q"));
+        put("dq", Q.slice(0, fit).map(function (q) { return card(q, ""); }).join("") + (fit < Q.length ? '<small class="rest">and ' + (Q.length - fit) + " more</small>" : "") || none("None for this dungeon in your log", "Q"));
         if (lean || box.scrollHeight <= box.clientHeight + 1) break;
       }
     }
+  }
+  function same(filed, head) {
+    function bare(t) { return String(t || "").toLowerCase().replace(/^the /, "").replace(/[\s'\u2019:-]/g, ""); }
+    var a = bare(filed), b = head[0] === "109" ? "sunkentemple" : bare(head[1]), c = bare(head[1]);
+    return !!a && [b, c].some(function (d) { return d && (a.indexOf(d) >= 0 || d.indexOf(a) >= 0); });
   }
   function beaten(o) { return (o.down ? "Down" : "Not yet") + (o.times ? ", beaten " + (o.times === 1 ? "once" : o.times === 2 ? "twice" : o.times + " times") : ""); }
   id("floor").addEventListener(TAP, function (e) { e.stopPropagation(); floorPicked = this.next; draw(); });
