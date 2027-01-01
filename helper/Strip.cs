@@ -164,6 +164,7 @@ public sealed class Strip
             {
                 var cells = line.Split('\t');
                 if (cells[0] == "floor" && cells.Length > 2 && Array.IndexOf(cells[2].Split(','), wanted.StartsWith("AddOns/") ? "Interface/" + wanted : wanted) >= 0) return true;
+                if (cells[0] == "boss" && cells.Length > 8 && cells[8] == wanted) return true;      // its portrait
             }
         foreach (char map in "AW")
             if (blocks.TryGetValue(map, out text))

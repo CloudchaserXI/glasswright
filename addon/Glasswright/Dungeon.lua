@@ -243,6 +243,12 @@ local function item(id, seen)
   local worn = Text(place) ~= "" and Text(_G[Text(place)]) or ""
   return LL.Row("item", id, name, Num(quality), Num(picture), worn ~= "" and worn ~= Text(sort) and worn .. ", " .. Text(sort) or Text(sort), Num(needs), seen)
 end
+-- The game's own portrait of a boss, if it has one: the number of its file.
+local faces = {}
+local function face(name)
+  if faces[name] == nil then faces[name] = Num((Ask(GetFileIDFromPath, "Interface\\EncounterJournal\\UI-EJ-BOSS-" .. ((LL.FACES or {})[name] or name)))) or false end
+  return faces[name] or nil
+end
 local asks = {}
 local function again(kind, waiting)
   if waiting and (asks[kind] or 0) < 6 then asks[kind] = (asks[kind] or 0) + 1 LL.Want(kind, 3) elseif not waiting then asks[kind] = nil end
@@ -250,7 +256,7 @@ end
 
 -- "E": the dungeon you are in, or were in last: its number, its name, and 1 if you are in it. Then "floor" for each picture of its map:
 -- a name and the numbers of its pieces, or the file and how much of it is used, across and down; "wing", a name; "boss", its number, name,
--- 1 if it is down, how often you have beaten it, and its place on the map: which floor, across, down. Under each boss "item", for what you
+-- 1 if it is down, how often you have beaten it, its place on the map: which floor, across, down; and the number of its portrait. Under each boss "item", for what you
 -- have seen it drop: its number, name, quality, picture, what it is, the level it asks for, and how often.
 function LL.builders.E()
   local r = run()
@@ -263,7 +269,7 @@ function LL.builders.E()
     if b.wing then out[#out + 1] = LL.Row("wing", b.wing)
     else
       local d = book("drops")[b.id] or { n = 0, items = {} }
-      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n, b.at and b.at[1], b.at and ("%.4f"):format(b.at[2]), b.at and ("%.4f"):format(b.at[3]))
+      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n, b.at and b.at[1], b.at and ("%.4f"):format(b.at[2]), b.at and ("%.4f"):format(b.at[3]), face(b.name))
       local ids = {}
       for id in pairs(d.items) do ids[#ids + 1] = id end
       table.sort(ids, function(x, y) if d.items[x] ~= d.items[y] then return d.items[x] > d.items[y] end return x < y end)
