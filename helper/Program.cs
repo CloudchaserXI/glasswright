@@ -98,6 +98,7 @@ static class Program
             var watch = new Thread(Watch);
             watch.IsBackground = true;
             watch.Start();
+            Reader.AddOnIs = Update.AddOnIs;
             Update.Start();
             Uninstall.List();
             Tray(was, old != null && (asleep != null || was != null));
