@@ -67,6 +67,46 @@ local function journal(map, name)
   return out
 end
 
+-- ------------------------------------------------------------------ which wing
+-- The game gives a dungeon with several wings one number, and no position inside. So the wing comes from the group finder, from the way in
+-- you took, and after that from the last of its bosses you met.
+local wingOf, leaderOf                   -- a boss's wing, and who stands for the several creatures of one fight
+local function wings()
+  if wingOf then return end
+  wingOf, leaderOf = {}, {}
+  for _, list in pairs(LL.BOSSES or {}) do
+    local wing
+    for _, b in ipairs(list) do if type(b) == "string" then wing = b else wingOf[b[1]] = wing end end
+  end
+  for _, who in pairs(LL.FIGHTS or {}) do for _, id in ipairs(who) do leaderOf[id] = leaderOf[id] or who[1] end end
+  for _, s in ipairs(LL.SHARED or {}) do     -- one that is not listed belongs where those are that it shares its drops with
+    local wing
+    for _, id in ipairs(s[2]) do wing = wing or wingOf[id] end
+    for _, id in ipairs(s[2]) do wingOf[id] = wingOf[id] or wing end
+  end
+end
+local function met(id)                       -- a boss of some wing: that is where you are
+  wings()
+  local r, wing = run(), wingOf[id]
+  if r and r.inside and wing and r.wing ~= wing then r.wing = wing LL.Want("E", 0.2) end
+end
+local outside = {}                           -- where you last stood in the open: continent, north, west, and when
+local looked = 0
+function LL.Outside()
+  if GetTime() - looked < 1 then return end
+  looked = GetTime()
+  local a, b, _, land = Ask(UnitPosition, "player")
+  a, b, land = Num(a), Num(b), Num(land)
+  if a and b and land and not True((Ask(IsInInstance))) then outside[1], outside[2], outside[3], outside[4] = land, a, b, GetTime() end
+end
+local function wayIn(map, finder)
+  local wing = LL.FINDER and LL.FINDER[finder or 0]
+  if wing or not outside[4] or GetTime() - outside[4] > 180 then return wing end
+  for _, w in ipairs(LL.WAYS_IN and LL.WAYS_IN[map] or {}) do
+    if w[1] == outside[1] and (w[2] - outside[2]) ^ 2 + (w[3] - outside[3]) ^ 2 <= w[4] ^ 2 then return w[5] end
+  end
+end
+
 -- ------------------------------------------------------------------ who is here
 -- The list for one place: ours, or else what Dungeon Journal says, then those met here before that nobody knew.
 local function dropsOf(id)
@@ -76,6 +116,7 @@ local function dropsOf(id)
 end
 local function bossesOf(map)
   local out, have = {}, {}
+  wings()
   local function add(id, name)
     if have[id] or have[plain(name)] then return end
     out[#out + 1] = { id = id, name = name, items = dropsOf(id) }
@@ -89,7 +130,16 @@ local function bossesOf(map)
   if not LL.BOSSES[map] then
     for _, b in ipairs(J.bosses) do add(b.id or "j" .. plain(b.name), b.name) end
   end
-  for _, b in ipairs(book("bosses")[map] or {}) do add(b[1], b[2]) end
+  for _, b in ipairs(book("bosses")[map] or {}) do
+    local n = #out
+    add(b[1], b[2])
+    local wing = #out > n and wingOf[b[1]]
+    if wing then                                -- into its own wing, after the others there
+      local one, at, here = table.remove(out), nil, nil
+      for i, o in ipairs(out) do if o.wing then here = o.wing end if here == wing then at = i end end
+      table.insert(out, (at or #out) + 1, one)
+    end
+  end
   local places = {}
   for name, at in pairs(LL.PLACES[map] or {}) do places[plain(name)] = at end
   for _, b in ipairs(out) do
@@ -115,7 +165,11 @@ local function bossesOf(map)
   end
   return out, floors
 end
-local function byId(list, id) for _, b in ipairs(list) do if b.id and (b.id == id or b.id == "n" .. tostring(id)) then return b end end end
+local function byId(list, id)
+  for _, b in ipairs(list) do if b.id and (b.id == id or b.id == "n" .. tostring(id)) then return b end end
+  local leader = leaderOf and leaderOf[id]
+  if leader and leader ~= id then for _, b in ipairs(list) do if b.id == leader then return b end end end
+end
 -- The one a fight was with. Several creatures can share a fight, and any of them will do.
 local function byFight(list, fight)
   for _, id in ipairs((LL.FIGHTS or {})[fight] or {}) do local b = byId(list, id) if b then return b end end
@@ -136,6 +190,7 @@ local lastDown                        -- the boss that fell last, when, and the 
 local function down(boss)
   local r = run()
   if not (r and boss and boss.id) then return end
+  met(boss.id)
   if r.done[boss.id] then return end
   r.done[boss.id] = time()
   local d = book("drops")
@@ -183,15 +238,31 @@ local function look(guid)
   return id
 end
 
+-- Version 1.2.0 wrote a boss it didn't list down by the number of the fight, which has no drops to its name. Those get the creature's number.
+local function rename(map)
+  local d, r = book("drops"), run()
+  for _, b in ipairs(book("bosses")[map] or {}) do
+    local old = b[1]
+    local id = type(old) == "string" and ((LL.FIGHTS or {})[tonumber(old:match("^e(%d+)$") or "") or 0] or {})[1]
+    if id then
+      b[1] = id
+      if d[old] and not d[id] then d[id] = d[old] end
+      d[old] = nil
+      if r and r.map == map and r.done[old] then r.done[id], r.done[old] = r.done[id] or r.done[old], nil end
+    end
+  end
+end
+
 function LL.EnterDungeon()
   local inside, kind = Ask(IsInInstance)
-  local name, _, _, _, _, _, _, map = Ask(GetInstanceInfo)
+  local name, _, _, _, _, _, _, map, _, finder = Ask(GetInstanceInfo)
   name, map = Text(name), Num(map)
   local all, r = book("dungeon"), run()
   if True(inside) and (kind == "party" or kind == "raid") and map then
     if not r or r.map ~= map or time() - (r.seen or 0) > AGAIN then r = { map = map, done = {} } all[me()] = r end
-    if not r.inside then r.since = time() end
+    if not r.inside then r.since = time() r.wing = wayIn(map, Num(finder)) or r.wing end
     r.name, r.inside, r.seen, r.copyRead = name, true, time(), nil
+    rename(map)
   elseif r then
     if r.inside then r.seen = time() end
     r.inside = nil
@@ -212,10 +283,11 @@ events.ENCOUNTER_END = function(id, name, _, _, won)
     -- Where the names are known in English only, another language would list everybody twice.
     local language = Text(Ask(GetLocale))
     if LL.BOSSES[r.map] and language ~= "enUS" and language ~= "enGB" then return end
-    local met = book("bosses")
-    met[r.map] = met[r.map] or {}
-    boss = { id = "e" .. id, name = name }
-    table.insert(met[r.map], { boss.id, name })
+    local known = book("bosses")
+    known[r.map] = known[r.map] or {}
+    boss = { id = ((LL.FIGHTS or {})[id] or {})[1] or "e" .. id, name = name }      -- by the creature's number, if the fight is known: then its drops are too
+    table.insert(known[r.map], { boss.id, name })
+    LL.Want("J", 0.5)
   end
   down(boss)
 end
@@ -245,6 +317,7 @@ events.PLAYER_TARGET_CHANGED = function()
   local r = run()
   if not (r and r.inside) then return end
   local id = look(Ask(UnitGUID, "target"))
+  if id then met(id) end
   if id and True(Ask(UnitIsDead, "target")) then down(byId(bossesOf(r.map), id)) end
 end
 events.NAME_PLATE_UNIT_ADDED = function(unit) local r = run() if r and r.inside and not r.copyRead then if look(Ask(UnitGUID, unit)) then r.copyRead = true end end end
@@ -269,7 +342,7 @@ local function again(kind, waiting)
   if waiting and (asks[kind] or 0) < 6 then asks[kind] = (asks[kind] or 0) + 1 LL.Want(kind, 3) elseif not waiting then asks[kind] = nil end
 end
 
--- "E": the dungeon you are in, or were in last: its number, its name, and 1 if you are in it. Then "floor" for each picture of its map:
+-- "E": the dungeon you are in, or were in last: its number, its name, 1 if you are in it, and the wing. Then "floor" for each picture of its map:
 -- a name and the numbers of its pieces, or the file and how much of it is used, across and down; "wing", a name; "boss", its number, name,
 -- 1 if it is down, how often you have beaten it, its place on the map: which floor, across, down; and the number of its portrait. Under each boss "item", for what you
 -- have seen it drop: its number, name, quality, picture, what it is, the level it asks for, and how often.
@@ -278,7 +351,7 @@ function LL.builders.E()
   if not r then return LL.SetBlock("E", {}) end
   if not LL.BOSSES then return end
   local list, floors = bossesOf(r.map)
-  local out, waiting = { LL.Row(r.map, r.name, r.inside and 1 or 0) }, false
+  local out, waiting = { LL.Row(r.map, r.name, r.inside and 1 or 0, r.wing) }, false
   for _, f in ipairs(floors) do out[#out + 1] = LL.Row("floor", f[1], f[2], f[3], f[4]) end
   for _, b in ipairs(list) do
     if b.wing then out[#out + 1] = LL.Row("wing", b.wing)

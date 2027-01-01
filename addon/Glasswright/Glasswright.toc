@@ -2,7 +2,7 @@
 ## Title: Glasswright
 ## Notes: Shows your character, map, quests, bags, crafting and session on a Corsair Xeneon Edge, any second screen, or a phone or tablet at home. Display only.
 ## Author: CloudchaserXI
-## Version: 1.2.0
+## Version: 1.2.1
 ## IconTexture: Interface\AddOns\Glasswright\Icon.tga
 ## AddonCompartmentFunc: Glasswright_MenuClick
 ## AddonCompartmentFuncOnEnter: Glasswright_MenuEnter

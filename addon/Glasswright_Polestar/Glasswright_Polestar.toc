@@ -2,7 +2,7 @@
 ## Title: Glasswright: Polestar link
 ## Notes: Optional. Shows where Polestar is pointing on Glasswright's map.
 ## Author: CloudchaserXI
-## Version: 1.2.0
+## Version: 1.2.1
 ## IconTexture: Interface\AddOns\Glasswright\Icon.tga
 ## Dependencies: Glasswright, Polestar
 ## X-License: GPL-3.0-only
