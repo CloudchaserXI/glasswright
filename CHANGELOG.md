@@ -3,6 +3,9 @@
 ## 1.3.0 (1 January 2027)
 - Battlegrounds (beta): walk into one and the Map page becomes the match, as it does in a dungeon. It shows who holds what, the score and how it is likely to end, the flags, where your team is, and the next respawn. When it is over, both teams' table comes up. It opens by itself, unless you switch that off. **It has not been played in a real match yet**, so a part may stay blank or be wrong. Tell me what you see: after a match, type `/glasswright battle` and send me what it prints.
 - Dungeons: on a phone, the name of the boss you picked no longer hides behind the dungeon's name or the floor button.
+- Helper: with two World of Warcraft games open, it reads Forever's.
+- Helper: **Start with Windows** in the plane's menu shows no tick when you have switched it off in Task Manager or Windows' settings. Ticking it there switches it back on.
+- Helper: after a game update, new pictures come up without closing and opening the helper.
 
 ## 1.2.2 (1 January 2027)
 - Updates: the add-on tells you in the game's chat when the helper on your PC is missing or too old for it, and what to do. It says so once a day at most, when you log in. For this the helper keeps one small folder in the game, `Glasswright_Helper`, with nothing in it but its version number. Uninstalling takes it away.
