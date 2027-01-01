@@ -140,3 +140,23 @@ SlashCmdList.GLASSWRIGHT = function(message)
     say("/glasswright on, off, corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end
+
+-- ------------------------------------------------------------------ the game's add-on menu, by the minimap
+-- The game calls these by the names in the .toc: pointed at, it says how things stand; a click does what /glasswright corner, on and off do.
+local NEXT = { tr = "tl", tl = "bl", bl = "br", br = "tr" }
+function Glasswright_MenuEnter(_, button)
+  if not (GameTooltip and button) then return end
+  GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+  GameTooltip:SetText("Glasswright " .. LL.VERSION, 1, 0.82, 0)
+  local on = LL.Setting("on")
+  GameTooltip:AddLine(on and "On, with its strip at the " .. (CORNER[LL.Setting("corner")] or CORNER.tr) or "Switched off", 1, 1, 1)
+  if on then GameTooltip:AddLine("Click: move the strip to the next corner", 0.8, 0.8, 0.8) end
+  GameTooltip:AddLine("Right-click: switch it " .. (on and "off" or "on"), 0.8, 0.8, 0.8)
+  GameTooltip:Show()
+end
+function Glasswright_MenuLeave() if GameTooltip then GameTooltip:Hide() end end
+function Glasswright_MenuClick(_, mouse)
+  Glasswright_MenuLeave()
+  if mouse == "RightButton" then SlashCmdList.GLASSWRIGHT(LL.Setting("on") and "off" or "on")
+  elseif LL.Setting("on") then SlashCmdList.GLASSWRIGHT("corner " .. (NEXT[LL.Setting("corner")] or "tl")) end
+end

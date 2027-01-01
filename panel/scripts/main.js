@@ -138,6 +138,7 @@
     if (!n) return;
     e.stopPropagation();
     if (Date.now() - asking < 1000) return;            // one touch, one key
+    if (n > 2) aim = null;                             // led somewhere else now, or back to the guide
     asking = Date.now(); answer[n] = "\u2026"; draw();
     fetch(FEED + "/press/" + n, { method: "POST", headers: { "X-Glasswright": "1" } }).then(function (r) { return r.json(); })
       .then(function (d) { return d.said === "ok" ? "\u2713" : d.said; }, function () { return "No answer"; })
@@ -171,14 +172,26 @@
     function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
     var short = page === "character", pause = stopped(), flying = flight(b);
     id("head").classList.toggle("short", short);
-    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : ": " + esc(flying.place)) : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
+    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : '<span class="more"> ' + esc(title(cls)) + "</span>") + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : '<span class="more">: ' + esc(flying.place) + "</span>") : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + fact("Hearth" + (short || !who[6] ? "" : '<span class="more">: ' + esc(who[6]) + "</span>"), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
-    box.className = "in";
-    if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
+    if (box.shown !== html) { box.shown = html; box.innerHTML = html; box.fits = null; }
+    snug(box);
     var xp = feed.xp / 100, words = need ? Math.floor(feed.xp) + "%" + (feed.rested > 0 ? ", rested " + Math.round(feed.rested) + "%" : "") : "Highest level", say = box.querySelector(".xp span");
     if (say.textContent !== words) say.textContent = words;
     glassBar(box.querySelector(".xp canvas"), need ? xp : 1, need ? Math.min(1, xp + feed.rested / 100) : 1, 20);
+  }
+
+  // On a phone or tablet with room for two columns the header is one row. Where that is too much, the lesser words go first, then the bar
+  // gets shorter, and only then do the figures take a row of their own. The buttons never leave the first row.
+  function snug(box) {
+    var two = lean && wide, key = two + id("stage").style.width, last = box.lastElementChild;
+    if (box.fits === key) return;
+    box.fits = key;
+    ["in", "in trim", "in trim tight", "in split"].some(function (c) {
+      box.className = c;
+      return !two || last.offsetTop < box.firstChild.offsetTop + box.firstChild.offsetHeight;
+    });
   }
 
   // ---------------------------------------------------------------- the flight you are on
@@ -473,14 +486,36 @@
     g.drawImage(land.picture, left * k, top * k, MAP_W * z * k, MAP_H * z * k);
   }
   // ---------------------------------------------------------------- where the map is looked at from
-  var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
+  var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0, aside: [0, 0] }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
   var aim = null, town = null, townNear = false, townTouched = 0, pressed = null, mapSince = 0, mapDrawn = 0, townZone = null, moving = null, middle = 0;
+  // Near the edge of a map you would be under a button, a name or the small map. The map then moves a little past its own edge, by degrees,
+  // so that nothing jumps: how far to move for someone at this place on the screen.
+  function aside(x, y) {
+    var ROOM = 34, EASE = 60, dx = 0, dy = 0;
+    function near(v, from, to) { return Math.max(0, 1 - Math.max(0, from - ROOM - v, v - to - ROOM) / EASE); }
+    plates.forEach(function (p) {
+      if (p[0] === "world") dx -= Math.max(0, x + ROOM - p[1]) * near(y, p[2], p[4]);
+      if (p[0] === "zoom") dx += Math.max(0, p[3] + ROOM - x) * near(y, p[2], p[4]);
+    });
+    plates.forEach(function (p) {
+      if (p[0] === "where" || p[0] === "spot") dy = Math.max(dy, Math.max(0, p[4] + ROOM - y) * near(x + dx, p[1], p[3]));
+      if (p[0] === "layers") dy -= Math.max(0, y + ROOM - p[2]) * near(x + dx, p[1], p[3]);
+    });
+    return [dx, dy];
+  }
+  var plates = [];
+  function lay() {                           // where those lie, looked up once for each full drawing
+    plates = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [n, e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]; })
+      .filter(function (p) { return p[3] > p[1] && !(p[0] === "world" && id("world").classList.contains("big")); });
+  }
   function fitView(x, y) {
     var z = look.zoom = Math.max(look.zoom, tall || lean ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
     if (look.follow) { look.x = x; look.y = y; }
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
     look.y = h * 2 > MAP_H ? MAP_H / 2 : Math.max(middle / z, Math.min(MAP_H - (VIEW_H - middle) / z, look.y));
+    if (look.follow) look.aside = aside(VIEW_W / 2 + (x - look.x) * z, middle + (y - look.y) * z);
+    look.x -= look.aside[0] / z; look.y -= look.aside[1] / z;
     var left = look.left = +(VIEW_W / 2 - look.x * z).toFixed(2), top = look.top = +(middle - look.y * z).toFixed(2), glass = id("glass").firstChild;
     id("land").style.transform = "translate(" + left + "px," + top + "px)";
     if (glass.wide !== z) { glass.wide = z; glass.setAttribute("width", MAP_W * z); glass.setAttribute("height", MAP_H * z); }
@@ -668,7 +703,7 @@
       var place = fresh && Z[1] || (atlas[feed.map] || {}).n || "";
       realMap(b.A, setting("mapStyle", "real") === "real", fresh ? Z[1] : "");
       if (!seen) sight();
-      fitView(seen.x * MAP_W, seen.y * MAP_H);
+      lay(); fitView(seen.x * MAP_W, seen.y * MAP_H);
       put("marks", marks(spots, guide, near, afar, landing(b, M))); id("marks").base = [look.left, look.top];
       put("arrive", land.held ? esc(place) : "");
     } else { put("marks", ""); id("marks").base = null; land.held = false; }
@@ -690,6 +725,8 @@
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
+    function aimed(s) { return !!aim && aim.x === s.x && aim.y === s.y && aim.name === s.name; }
+    if (aim && away(aim.x, aim.y).far < 12) aim = null;      // you are there
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
     spots.forEach(function (s) { s.away = away(s.x, s.y); });
     // the list closes by itself once you have left that town, or a minute after the last touch unless it is showing you the way
@@ -702,7 +739,7 @@
     else {
       spots.forEach(function (s) {
         (s.role === "Repairs" ? ["Repairs", "Vendor"] : [s.role]).forEach(function (role) {        // whoever repairs also buys and sells
-          if (!best[role] || s.away.far < best[role].away.far) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : role === "Repairs" ? "repair" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
+          if (!best[role] || aimed(s) || s.away.far < best[role].away.far && !aimed(best[role])) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : role === "Repairs" ? "repair" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
         });
       });
       list = Object.keys(best).map(function (role) { return best[role]; });
@@ -713,10 +750,11 @@
     spots.forEach(function (s) { if (s.kind === "trainer" && s.note.toLowerCase().indexOf(cls.toLowerCase()) >= 0 && (!best.mine || s.away.far < best.mine.away.far)) best.mine = s; });
     var older = b.D === undefined, ways = here.length || !polestar ? [] : WAYS.filter(function (w) { return touchable(w[0]); });
 
+    if (ways.length) aim = null;      // the list that could take the line away again is not there
     if (ways.length) put("town", "<h2>Guide me to</h2><div class=\"ways\">" + ways.map(function (w) {
       return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + button(11, "Back to the guide"));
     else put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
-      return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
+      return '<div class="r' + (aimed(s) ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
     }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : ""));
   }
   id("town").addEventListener(TAP, function (e) {
@@ -1104,7 +1142,7 @@
     });
     // The free and total figures are for the ordinary bags. The add-on lists a reagent bag's things too, so whatever is over is in there.
     var over = tiles.length - (feed.slots - feed.free);
-    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + " more in your reagent bag</small>" : ""));
+    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + (over > 1 ? " items" : " item") + " in your reagent bag</small>" : ""));
     tiles = tiles.slice(0, most);
     var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
     // the largest squares that let everything fit
@@ -1264,7 +1302,7 @@
 
   // ---------------------------------------------------------------- what is new
   // Comes up by itself once after an update, never in a fight and never for someone who has only just arrived. Under Session it can be opened again.
-  var NEWS = [["1.2.0","",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","New mail: a badge with an envelope at the top while something waits in your mailbox.","Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]],["1.1.1","31 December 2026",["The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.","The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.","Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.","Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.","At the highest level the bar says so, instead of 0%."]],["1.1.0","30 December 2026",["Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.","Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.","Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.","Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.","Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.","The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.","Touch buttons: turning them on adds the add-on they need, if yours came without it.","Add-ons from CurseForge are only called old when there is something new in them.","The helper has a new name and icon: Cloudchaser Addons, the plane by the clock. It can serve my Quill & Compass guide as well. Each has its own tick in the menu, and only the one you came for is on.","Quill & Compass: with its tick on, the guide follows your character while you play. No code to copy and no logging out.","Uninstall it in Windows' Installed apps, or from the plane's menu. It takes everything with it, the add-ons in the game and the start-up entry included."]],["1.0.3","30 December 2026",["One addon download: Touch buttons are now inside glasswright-addon, still off until you turn them on in the helper. They no longer have a download of their own. glasswright-addon-display-only comes without them, as CurseForge does.","Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.","Touch buttons: Guide me to now follows Polestar's own menu of nearby services, both in what the button says and in where the arrow goes. Before, it could send you home with your Hearthstone to save a few seconds, when what you wanted was a minute's walk away. Now it suggests the Hearthstone only for a trip of three minutes or more that it shortens by at least two.","Map: over some rivers and out at sea, where the game names no zone, the last zone's map stays up until the next one. Before, the whole continent could flash up.","Session: zones you only fly over no longer fill the log. The one you land in still goes in."]]];       // from CHANGELOG.md, by tools/news.py
+  var NEWS = [["1.2.0","",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","New mail: a badge with an envelope at the top while something waits in your mailbox.","Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.","Map: near the edge of a map, your arrow stays clear of the buttons and the small map.","Diary: going in and out of a dungeon writes one line each way.","In the game, Glasswright has its own icon in the AddOn List and in the add-on menu by the minimap. Point at it there to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]],["1.1.1","31 December 2026",["The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.","The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.","Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.","Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.","At the highest level the bar says so, instead of 0%."]],["1.1.0","30 December 2026",["Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.","Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.","Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.","Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.","Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.","The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.","Touch buttons: turning them on adds the add-on they need, if yours came without it.","Add-ons from CurseForge are only called old when there is something new in them.","The helper has a new name and icon: Cloudchaser Addons, the plane by the clock. It can serve my Quill & Compass guide as well. Each has its own tick in the menu, and only the one you came for is on.","Quill & Compass: with its tick on, the guide follows your character while you play. No code to copy and no logging out.","Uninstall it in Windows' Installed apps, or from the plane's menu. It takes everything with it, the add-ons in the game and the start-up entry included."]],["1.0.3","30 December 2026",["One addon download: Touch buttons are now inside glasswright-addon, still off until you turn them on in the helper. They no longer have a download of their own. glasswright-addon-display-only comes without them, as CurseForge does.","Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.","Touch buttons: Guide me to now follows Polestar's own menu of nearby services, both in what the button says and in where the arrow goes. Before, it could send you home with your Hearthstone to save a few seconds, when what you wanted was a minute's walk away. Now it suggests the Hearthstone only for a trip of three minutes or more that it shortens by at least two.","Map: over some rivers and out at sea, where the game names no zone, the last zone's map stays up until the next one. Before, the whole continent could flash up.","Session: zones you only fly over no longer fill the log. The one you land in still goes in."]]];       // from CHANGELOG.md, by tools/news.py
   var newsOpen = false, newsOf = 0, newsSeen = store("glasswright:news") || (USED ? "0" : VERSION);
   if (newsSeen === VERSION) store("glasswright:news", VERSION);
   function read() { newsOpen = false; newsSeen = VERSION; store("glasswright:news", VERSION); }
@@ -1414,7 +1452,7 @@
       st.fontSize = st.whiteSpace = st.lineHeight = st.display = st.webkitLineClamp = st.webkitBoxOrient = "";
       if (e.scrollWidth <= e.clientWidth) return;
       var size = parseFloat(getComputedStyle(e).fontSize), fits = e.clientWidth / e.scrollWidth;
-      st.fontSize = size * Math.max(.78, fits * .985) + "px";
+      st.fontSize = size * Math.max(.78, fits * .96) + "px";      // a little to spare: the widths are told in whole pixels
       if (fits > .79 || e.closest("h2")) return;
       st.whiteSpace = "normal"; st.lineHeight = "1"; st.display = "-webkit-box"; st.webkitLineClamp = 2; st.webkitBoxOrient = "vertical";
       var row = e.closest("#near .r"), roomy = Math.min(size * .92, row ? (row.clientHeight - e.previousSibling.offsetHeight - 5) / 2 : e.parentNode.clientHeight / 2.15);       // larger again where the row is tall enough for two lines of it
@@ -1426,20 +1464,33 @@
   // iCUE gives a panel a little less height than the Edge has, so the room is a touch wider than the panel's own shape: the glass fills it.
   var side = 0, above = 0;
   // At its own size nothing is scaled at all, which keeps the text sharp. Some Edges run one row short, at 2560 by 719: that counts as full size.
+  // A phone's camera cut-out, round corners and home bar: the glass runs under them, everything else keeps clear.
+  var rim = null;
+  function rims() {
+    if (DEMO || !PHONE) return [0, 0, 0, 0];
+    if (!rim) {
+      rim = document.body.appendChild(document.createElement("div"));
+      rim.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      if (window.ResizeObserver) new ResizeObserver(function () { fit(); draw(); }).observe(rim, { box: "border-box" });
+    }
+    var s = getComputedStyle(rim);
+    return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(function (v) { return parseFloat(v) || 0; });
+  }
   function fit() {
-    var w = DEMO ? DEMO.room.clientWidth : window.innerWidth, h = DEMO ? DEMO.room.clientHeight : window.innerHeight, flows = DEMO ? DEMO.shape === "phone" : !!PHONE && (w < 1280 || h > w), shape = !flows && (DEMO ? DEMO.shape === "monitor" : ALONE && w / h < 2.6);
+    var edge = rims(), w = DEMO ? DEMO.room.clientWidth : window.innerWidth, h = DEMO ? DEMO.room.clientHeight : window.innerHeight, flows = DEMO ? DEMO.shape === "phone" : !!PHONE && (w < 1280 || h > w), shape = !flows && (DEMO ? DEMO.shape === "monitor" : ALONE && w / h < 2.6);
     if (shape !== tall || flows !== lean) {
       tall = shape; lean = flows; id("mapBox").style.height = ""; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
       id("stage").classList.toggle("tall", tall); id("stage").classList.toggle("lean", lean); pictures();
     }
     if (lean) {                              // the words at a size to read in the hand, and as many columns as there is room for
-      var small = Math.min(.54, w / 640), st = id("stage").style;
-      wide = w / small >= 1300; id("stage").classList.toggle("wide", wide);
+      var clear = w - edge[1] - edge[3], small = Math.min(.54, clear / 640), st = id("stage").style;
+      wide = clear / small >= 1300; st.padding = edge.map(function (v) { return Math.ceil(v / small) + "px"; }).join(" "); id("stage").classList.toggle("wide", wide);
       side = above = 0; st.zoom = small; st.width = Math.round(w / small) + "px"; st.height = Math.round(h / small) + "px"; st.left = st.top = "0";
       st.setProperty("--side", "0px"); st.setProperty("--above", "0px");
       return;
     }
-    var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
+    var H = tall ? 1440 : 720, s = Math.min((w - 2 * Math.max(edge[1], edge[3])) / 2560, (h - 2 * Math.max(edge[0], edge[2])) / H) || 1, stage = id("stage").style;
+    stage.padding = "";
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
     var over = Math.max(0, (w / s - 2560) / 2), under = Math.max(0, (h / s - H) / 2);
     side = Math.min(2560, Math.ceil(over)); above = Math.min(2 * H, Math.ceil(under));

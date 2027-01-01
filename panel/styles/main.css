@@ -232,6 +232,8 @@ nav,.head{z-index:2}
 .lean .head .do{order:1;width:60px;height:56px}.lean .head .who{margin-right:auto}.lean .head .do+.do{margin-left:-8px}
 .lean .head .xp,.lean .head.short .xp{order:2;flex:1 0 100%;min-width:0}.lean .head .tag,.lean .head .post,.lean .head .fact{order:3}.lean .head .fact{display:none}.lean .post i{width:34px;height:34px}.lean .post img{width:26px;height:26px}.lean .post{font-size:18px}.lean .head.short .fact{display:flex;gap:10px;align-items:baseline}
 .wide .head .xp,.wide .head.short .xp{order:0;flex:1;min-width:300px}.lean.wide .head .fact{display:block}.wide .head .do,.wide .head .tag,.wide .head .post,.lean.wide .head .fact{order:0}
+.wide .trim .more{display:none}.wide .head .in.tight{gap:8px 14px}.wide .head .tight .xp,.wide .head.short .tight .xp{min-width:200px}
+.wide .head .split::after{content:"";order:2;flex:0 0 100%}.wide .head .split .do{order:1}.lean.wide .head .split .fact,.wide .head .split .post,.wide .head .split .tag{order:3}.wide .head .split .fact{margin-right:24px}
 #stage.lean .page{order:2;left:0;top:0;width:auto;height:auto;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;gap:12px;align-content:start;align-items:start;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
 #stage.lean .page.on{display:grid}#stage.lean.wide .page{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lean .glow,.lean #hourglass{display:none}

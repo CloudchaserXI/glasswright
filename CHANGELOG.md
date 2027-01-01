@@ -16,6 +16,9 @@
 - Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
 - Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
 - Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.
+- Map: near the edge of a map, your arrow stays clear of the buttons and the small map.
+- Diary: going in and out of a dungeon writes one line each way.
+- In the game, Glasswright has its own icon in the AddOn List and in the add-on menu by the minimap. Point at it there to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on.
 - What's new: after an update the panel shows these notes once. The last few versions stay on the Session page.
 
 ## 1.1.1 (31 December 2026)

@@ -133,6 +133,22 @@ SlashCmdList.QUILLCOMPASSLIVE = function(said)
   else print("Quill & Compass Live: " .. (glass() and "Glasswright's strip carries it." or "/qclive corner tl, tr, bl or br moves the strip to another corner.")) end
 end
 
+-- The game's add-on menu, by the minimap: it calls these by the names in the .toc.
+local NEXT = { TOPRIGHT = "tl", TOPLEFT = "bl", BOTTOMLEFT = "br", BOTTOMRIGHT = "tr" }
+function QuillCompassLive_MenuEnter(_, button)
+  if not (GameTooltip and button) then return end
+  GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+  GameTooltip:SetText("Quill & Compass Live", 1, 0.82, 0)
+  GameTooltip:AddLine(glass() and "On, carried by Glasswright's strip" or "On, with a strip of its own", 1, 1, 1)
+  if not glass() then GameTooltip:AddLine("Click: move the strip to the next corner", 0.8, 0.8, 0.8) end
+  GameTooltip:Show()
+end
+function QuillCompassLive_MenuLeave() if GameTooltip then GameTooltip:Hide() end end
+function QuillCompassLive_MenuClick()
+  QuillCompassLive_MenuLeave()
+  SlashCmdList.QUILLCOMPASSLIVE(glass() and "" or "corner " .. NEXT[CORNERS[QuillCompassLiveCorner] or "TOPRIGHT"])
+end
+
 -- ------------------------------------------------------------------ when it reads
 -- Not while you log out or a loading screen is up: the game then answers "no gold" and "no professions". And never in a fight.
 local listener = CreateFrame("Frame")

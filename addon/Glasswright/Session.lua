@@ -60,17 +60,26 @@ end
 function LL.SessionDeath() local s = store() s.deaths = (s.deaths or 0) + 1 LL.Log("death", LL.Ask(GetRealZoneText)) end
 
 -- A new zone, or a dungeon entered or left. Zones you only fly over are left out; the one you land in goes in.
+-- Right after a loading screen the game can still give the name of the place you came from: inside, the dungeon's own name is asked for
+-- instead, and outside nothing is written until the dungeon's name has gone. The game says so once it has.
+local behind, since
 function LL.LogPlace()
   local s = store()
-  local inside, kind = LL.Ask(IsInInstance)
+  local inside = LL.Ask(IsInInstance)
   local name = LL.Text(LL.Ask(GetRealZoneText))
-  if name == "" then return end
   if LL.True(inside) then
+    local own = LL.Text((LL.Ask(GetInstanceInfo)))
+    if own ~= "" then name = own end
+    if name == "" then return end
     if not s.inside or s.inside[1] ~= name then s.inside = { name, time() } LL.Log("enter", name) end
   else
-    if s.inside then LL.Log("leave", s.inside[1], math.floor((time() - s.inside[2]) / 60)) s.inside = nil end
+    if s.inside then
+      behind, since = s.inside[1], GetTime()
+      LL.Log("leave", s.inside[1], math.floor((time() - s.inside[2]) / 60)) s.inside = nil
+      if C_Timer then C_Timer.After(5, function() LL.Try("place", LL.LogPlace) LL.Want("L", 0) end) end
+    end
     LL.flying = LL.True(LL.Ask(UnitOnTaxi, "player"))
-    if LL.flying then return end
+    if LL.flying or name == "" or behind == name and GetTime() - since < 30 then return end
     if s.zone ~= name then s.zone = name LL.Log("zone", name) end
   end
 end
