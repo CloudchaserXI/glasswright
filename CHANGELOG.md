@@ -2,6 +2,7 @@
 
 ## 1.2.1 (1 January 2027)
 - Dungeons: Stratholme's Undead side opens as the Undead side when you go in by the Service Gate. Before, it could show you the Live side. Dire Maul and Scarlet Monastery open on the wing you walked into as well.
+- Dungeons: the page comes up sooner when you walk in. Before, one missed moment could leave "Inside Stratholme" over an empty map for a minute or more.
 - Dungeons: seven more bosses in Stratholme, and more in Blackfathom Deeps, Razorfen Kraul, Razorfen Downs, Uldaman, Blackrock Depths and Blackrock Spire, each with its drops. A boss that isn't on the list joins its own wing when it falls, with its drops.
 - Dungeons: the next boss is the one after the last that fell, so a rare one that isn't there today no longer holds it up.
 - Updates: when CurseForge has updated the add-on before the helper, the helper fetches its own update at once instead of within a day, and an empty map says so.

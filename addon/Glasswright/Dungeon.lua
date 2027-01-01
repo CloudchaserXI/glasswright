@@ -348,6 +348,7 @@ end
 -- have seen it drop: its number, name, quality, picture, what it is, the level it asks for, and how often.
 function LL.builders.E()
   local r = run()
+  LL.inside = r and r.inside
   if not r then return LL.SetBlock("E", {}) end
   if not LL.BOSSES then return end
   local list, floors = bossesOf(r.map)
@@ -368,7 +369,7 @@ function LL.builders.E()
     end
   end
   again("E", waiting)
-  LL.SetBlock("E", out)
+  LL.SetBlock("E", out, r.inside)            -- there is no page without it, so it goes before the rest
 end
 
 -- "J": all that the bosses of the dungeon you are in drop. The dungeon's number, then "boss", its number, and "item" as above. Then "shared",
