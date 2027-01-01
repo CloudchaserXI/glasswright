@@ -2,7 +2,7 @@
 local ADDON, LL = ...
 
 -- ------------------------------------------------------------------ what is due
--- Text is rebuilt a moment after something changes, one block at a time, and not in a fight. Only a boss that falls, or another floor, doesn't wait.
+-- Text is rebuilt a moment after something changes, one block at a time, and not in a fight. Only a boss that falls, another floor, or a battleground doesn't wait.
 local due, atOnce = {}, {}
 function LL.Want(kind, delay, now)
   if now then atOnce[kind] = true end
@@ -10,7 +10,7 @@ function LL.Want(kind, delay, now)
   if not due[kind] or due[kind] > at then due[kind] = at end
 end
 local Want = LL.Want
-local ORDER = { "H", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "J", "recipes" }       -- bags first: others count from them
+local ORDER = { "H", "V", "U", "X", "Z", "A", "D", "B", "I", "T", "Q", "M", "N", "G", "S", "P", "R", "W", "L", "Y", "F", "E", "J", "recipes" }       -- bags first: others count from them
 local function wantAll(delay) for i, kind in ipairs(ORDER) do if kind ~= "recipes" then Want(kind, delay + i * 0.05) end end end
 
 -- "H": how things stand. This add-on's version, the game's version, any link to a guide, and each part that failed.
@@ -55,6 +55,7 @@ local function onUpdate(_, elapsed)
   LL.Try("event flight", LL.WatchFlight)
   LL.Try("event way in", LL.Outside)
   LL.Try("event floor", LL.WatchFloor)
+  LL.Try("event battle", LL.WatchBattle)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
   local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
@@ -102,7 +103,7 @@ end
 -- ------------------------------------------------------------------ events
 local events = {
   PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end LL.Try("event minimap", LL.MinimapButton) end,
-  PLAYER_ENTERING_WORLD = function(login) if LL.True(login) then LL.Try("event helper", askAfterHelper) end LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
+  PLAYER_ENTERING_WORLD = function(login) if LL.True(login) then LL.Try("event helper", askAfterHelper) end LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() LL.EnterBattle() wantAll(2) end,
   PLAYER_REGEN_ENABLED = function() LL.LeaveFight() wantAll(1) end,
   ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
   MAP_EXPLORATION_UPDATED = function() Want("A", 1) end,
@@ -117,7 +118,7 @@ local events = {
   MERCHANT_CLOSED = function() Want("B", 0.3) end,
   PLAYER_EQUIPMENT_CHANGED = function() Want("G", 1) Want("I", 1) Want("T", 1) end,
   PLAYER_LEVEL_UP = function(level) LL.Log("level", LL.Num(level) or UnitLevel("player")) Want("L") Want("I", 1) end,
-  PLAYER_DEAD = function() LL.SessionDeath() Want("N") Want("L") end,
+  PLAYER_DEAD = function() LL.SessionDeath() LL.BattleDeath() Want("N") Want("L") end,
   SKILL_LINES_CHANGED = function() Want("P", 1) end,
   TRADE_SKILL_SHOW = function() Want("recipes", 1) end,
   TRADE_SKILL_LIST_UPDATE = function() Want("recipes", 1) end,
@@ -133,6 +134,7 @@ local events = {
   TAXIMAP_OPENED = function() LL.ReadNodes() end,
 }
 for name, fn in pairs(LL.dungeonEvents) do events[name] = fn end
+for name, fn in pairs(LL.battleEvents) do events[name] = fn end
 LL.events = events
 local listener = CreateFrame("Frame")
 for name in pairs(events) do pcall(listener.RegisterEvent, listener, name) end     -- an event the game lacks is skipped

@@ -16,6 +16,7 @@
   <meta name="x-icue-property" content="bagsAtVendor" data-label="tr('Open Bags while at a vendor or bank')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="mapInFlight" data-label="tr('Open the Map while flying')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="dungeonInside" data-label="tr('Open the map in a dungeon')" data-type="switch" data-default="true" />
+  <meta name="x-icue-property" content="battleInside" data-label="tr('Open the map in a battleground')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="role" data-label="tr('Stats to show')" data-type="combobox" data-default="'auto'" data-values="[{'key':'auto','value':tr('Pick for my class')},{'key':'melee','value':tr('Melee damage')},{'key':'ranged','value':tr('Ranged damage')},{'key':'caster','value':tr('Spell damage')},{'key':'healer','value':tr('Healing')},{'key':'tank','value':tr('Tanking')}]" />
   <meta name="x-icue-property" content="mapStyle" data-label="tr('Map style')" data-type="combobox" data-default="'real'" data-values="[{'key':'real','value':tr('Game map')},{'key':'glass','value':tr('Stained glass')}]" />
   <meta name="x-icue-property" content="lightUp" data-label="tr('Pictures light up with what you are doing')" data-type="switch" data-default="true" />
@@ -23,7 +24,7 @@
   <meta name="x-icue-property" content="dayAndNight" data-label="tr('Glass follows day and night in the game')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="usePolestar" data-label="tr('Use Polestar (next step and townsfolk)')" data-type="switch" data-default="true" />
   <script id="x-icue-groups" type="application/json">
-[ { "title": "tr('Pages')", "properties": ["showCharacter", "showMap", "showQuests", "showBags", "showCrafting", "showSession", "firstPage", "bagsAtVendor", "mapInFlight", "dungeonInside"] }, { "title": "tr('Your character')", "properties": ["role", "lightUp", "showCracks", "dayAndNight"] }, { "title": "tr('Map')", "properties": ["mapStyle", "usePolestar"] } ]
+[ { "title": "tr('Pages')", "properties": ["showCharacter", "showMap", "showQuests", "showBags", "showCrafting", "showSession", "firstPage", "bagsAtVendor", "mapInFlight", "dungeonInside", "battleInside"] }, { "title": "tr('Your character')", "properties": ["role", "lightUp", "showCracks", "dayAndNight"] }, { "title": "tr('Map')", "properties": ["mapStyle", "usePolestar"] } ]
   </script>
 </head>
 <body>
@@ -46,7 +47,7 @@
           <div id="where" class="plate"></div><div id="spot" class="plate"></div><div id="nomap" class="plate"></div>
           <div id="zoom"><button data-zoom="1.3">+</button><button data-zoom="0.77">−</button><button data-zoom="0" id="follow">◎</button></div>
           <div id="layers"></div>
-          <div id="plan"><canvas></canvas><div id="pins"></div></div><div id="bosses"></div><button id="floor"></button>
+          <div id="plan"><canvas></canvas><div id="mates"></div><div id="pins"></div><div id="me"></div></div><div id="bosses"></div><button id="floor"></button>
           <div id="world"><canvas></canvas><b></b><i></i></div></div>
       </section>
       <section class="p" id="guide"></section>
@@ -54,6 +55,12 @@
       <section class="p" id="town"></section>
       <section class="p" id="dq-box"><h2>Dungeon quests<small id="dqNote"></small><button id="moreQuests"></button></h2><div id="dq"></div></section>
       <section class="p" id="loot-box"><div id="names"></div><h2><i id="face"></i><span id="lootOf" class="cutoff"></span><small id="lootNote"></small><button id="moreLoot"></button></h2><div id="loot"></div></section>
+      <section class="p" id="score-box"><div id="score"></div></section>
+      <section class="p" id="foes-box"><div id="foes"></div></section>
+      <section class="p" id="end-box">
+        <div><h2><span id="endUsName"></span><button id="moreUs"></button></h2><div class="line top" id="endUsTop"></div><div id="endUs"></div></div>
+        <div><h2><span id="endThemName"></span><button id="moreThem"></button></h2><div class="line top" id="endThemTop"></div><div id="endThem"></div></div>
+      </section>
     </main>
 
     <main class="page" id="quests">

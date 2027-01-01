@@ -18,4 +18,5 @@ Bosses.lua
 Drops.lua
 Maps.lua
 Dungeon.lua
+Battle.lua
 Run.lua
