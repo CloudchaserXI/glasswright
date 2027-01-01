@@ -5,6 +5,7 @@
 - Dungeons: on a phone, the name of the boss you picked no longer hides behind the dungeon's name or the floor button.
 - Helper: with two World of Warcraft games open, it reads Forever's.
 - Helper: **Start with Windows** in the plane's menu shows no tick when you have switched it off in Task Manager or Windows' settings. Ticking it there switches it back on.
+- Helper: **Check for updates** answers in a small window of its own. Before, the answer was a Windows pop-up, which Windows can keep quiet.
 - Helper: after a game update, new pictures come up without closing and opening the helper.
 
 ## 1.2.2 (1 January 2027)

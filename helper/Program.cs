@@ -151,7 +151,7 @@ static class Program
         var look = new ToolStripMenuItem(Home.Here ? "Keep up to date" : "Look for new versions");
         look.Click += delegate { Update.Switch(); };
         var check = new ToolStripMenuItem("");
-        check.Click += delegate { Update.Ask(); };
+        check.Click += delegate { UpdateWindow.Open(); Update.Ask(); };
         var fresh = new ToolStripMenuItem("");
         fresh.Click += delegate { if (Update.Waiting != null) now = true; else Update.Open(); };
         var edge = new ToolStripMenuItem("Xeneon Edge: show the panel file");
@@ -195,7 +195,7 @@ static class Program
             // Said once each time the helper runs, and not during a fight.
             string told = null;
             icon.BalloonTipClicked += delegate { if (told != null && Update.Waiting == null) Update.Open(); };
-            bool looked = false; int beat = 0;
+            bool looked = false; int beat = 0; var hold = DateTime.MinValue;
             var quiet = DateTime.MinValue;                                 // the last time the game was seen
             var tell = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
             tell.Tick += delegate
@@ -208,11 +208,12 @@ static class Program
                     string v = said[0];
                     bool ready = v != null && v != "" && v == Update.Waiting;
                     if (!string.IsNullOrEmpty(v)) told = v;
-                    icon.ShowBalloonTip(10000, v == null ? "GitHub did not answer" : v == "" ? "You are up to date" : "Cloudchaser Addons " + v + (ready ? " is ready" : " is out"),
-                        v == null ? "Is this PC online? Try again in a moment." : v == "" ? "Cloudchaser Addons " + Strip.Version + " is the newest version." : ready ? AddOns.Playing() ? "It goes in when you close the game." : "It goes in now." : said[1] == "coming" ? "Its files are still on their way. It fetches them by itself within the hour." : "Click here for the download page.", ToolTipIcon.None);
+                    string[] words = UpdateWindow.Words(v, ready, AddOns.Playing(), said[1] == "coming");
+                    if (!UpdateWindow.Answer(words, !string.IsNullOrEmpty(v) && !ready && said[1] != "coming")) icon.ShowBalloonTip(10000, words[0], words[1], ToolTipIcon.None);
+                    if (ready) hold = DateTime.UtcNow.AddSeconds(6);          // time to read it before the newer one takes over
                 }
                 if (AddOns.Playing()) { quiet = DateTime.UtcNow; now = false; looked = false; }
-                else if (Home.Here && (now || DateTime.UtcNow - quiet > TimeSpan.FromSeconds(5)))
+                else if (Home.Here && DateTime.UtcNow > hold && (now || DateTime.UtcNow - quiet > TimeSpan.FromSeconds(5)))
                 {
                     if (Update.Waiting != null) { next = Update.Waiting; Application.Exit(); return; }
                     string game = Home.GameFolder;
