@@ -157,6 +157,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
   if word == "on" then LL.SetSetting("on", true) LL.Start() say("on.")
   elseif word == "off" then LL.SetSetting("on", false) LL.Stop() say("off.")
   elseif word == "corner" and CORNER[value] then LL.SetSetting("corner", value) apply() say("strip is now " .. CORNER[value] .. ".")
+  elseif word == "battle" then for _, line in ipairs(LL.BattleWords()) do say(line) end
   elseif word == "minimap" and LL.ShowButton then say("its button by the minimap is " .. (LL.ShowButton() and "shown." or "hidden."))
   elseif RANGE[word] and tonumber(value) then
     local v = math.floor(math.max(RANGE[word][1], math.min(RANGE[word][2], tonumber(value))))
@@ -165,7 +166,7 @@ SlashCmdList.GLASSWRIGHT = function(message)
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
     if LL.HelperWord() then say(LL.HelperWord()) end
-    say("/glasswright on, off, minimap (shows or hides the button), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
+    say("/glasswright on, off, minimap (shows or hides the button), battle (what the game gave in your last battleground), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end
 

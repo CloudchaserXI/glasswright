@@ -1184,7 +1184,7 @@
   // What changed, in words. The add-on sends what, who and where, because the game's own announcements are hidden in a match.
   function happened(r, side) {
     var us = r[3] === side, we = us ? "We" : "They", flag = r[4] === "N";
-    return { attack: we + " attacked " + r[4], took: we + " took " + r[4], kept: we + " kept " + r[4], down: r[4] + " destroyed", score: we + " scored",
+    return { attack: we + " attacked " + r[4], took: we + " took " + r[4], kept: we + " kept " + r[4], won: we + " won", down: r[4] + " destroyed", score: we + " scored",
       flag: flag ? we + " have the flag" : us ? "We took their flag" : "They took our flag", free: flag ? we + " lost the flag" : us ? "We no longer have their flag" : "They no longer have our flag" }[r[2]] || "";
   }
   function ranked(list, at, me) { return list.filter(function (r) { return +r[at] > +me[at]; }).length + 1; }
@@ -1266,7 +1266,7 @@
     if (score && score.max) {
       html += bar("Us", side, score.us) + bar("Them", other, score.them);
       if (RATE[kind]) {
-        var c1 = state === "live" && course(kind, score.us, score.them, score.max, held.us, held.them), need = 0, all = points.length, top = number(score.max);
+        var c1 = state === "live" && !points.some(function (p) { return p.state === "unknown"; }) && course(kind, score.us, score.them, score.max, held.us, held.them), need = 0, all = points.length, top = number(score.max);
         for (var i = 1; i <= all && !need; i++) { var t = course(kind, score.us, score.them, score.max, i, all - i); if (t && t.win) need = i; }
         html += '<div class="facts">' + [["On course", !c1 ? "\u2013" : c1.even ? "Level" : c1.win ? "Win " + top + " to " + number(c1.other) : "Lose " + number(c1.other) + " to " + top], ["Ends in", c1 ? countdown(c1.left) : "\u2013"], ["To win", need ? "Hold " + need + (need > 1 ? " bases" : " base") : "\u2013"]]
           .map(function (f) { return "<div><small>" + f[0] + "</small><b>" + f[1] + "</b></div>"; }).join("") + "</div>";
