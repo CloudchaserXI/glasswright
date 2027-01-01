@@ -21,7 +21,7 @@ LL.BOSSES = {
   [230] = { { 9025, "Lord Roccor" }, { 9018, "High Interrogator Gerstahn" }, { 9319, "Houndmaster Grebmar" }, { 9027, "Ring of Law" }, { 9024, "Pyromancer Loregrain" }, { 9017, "Lord Incendius" }, { 9041, "Warder Stilgiss" }, { 9056, "Fineous Darkvire" }, { 9016, "Bael'Gar" },
     { 9033, "General Angerforge" }, { 8983, "Golem Lord Argelmach" }, { 9537, "Hurley Blackbreath" }, { 9499, "Plugger Spazzring" }, { 9502, "Phalanx" }, { 9543, "Ribbly Screwspigot" }, { 9156, "Ambassador Flamelash" }, { 9034, "The Seven" }, { 9938, "Magmus" }, { 8929, "Princess Moira Bronzebeard" }, { 9019, "Emperor Dagran Thaurissan" } },
   [229] = { "Lower spire", { 9196, "Highlord Omokk" }, { 9236, "Shadow Hunter Vosh'gajin" }, { 9237, "War Master Voone" }, { 10596, "Mother Smolderweb" }, { 10584, "Urok Doomhowl" }, { 9736, "Quartermaster Zigris" }, { 10220, "Halycon" }, { 10268, "Gizrul the Slavener" }, { 9568, "Overlord Wyrmthalak" },
-    "Upper spire", { 9816, "Pyroguard Emberseer" }, { 10264, "Solakar Flamewreath" }, { 10899, "Goraluk Anvilcrack" }, { 10339, "Gyth" }, { 10429, "Warchief Rend Blackhand" }, { 10430, "The Beast" }, { 10363, "General Drakkisath" } },
+    "Upper spire", { 9816, "Pyroguard Emberseer" }, { 10264, "Solakar Flamewreath" }, { 10509, "Jed Runewatcher" }, { 10899, "Goraluk Anvilcrack" }, { 10339, "Gyth" }, { 10429, "Warchief Rend Blackhand" }, { 10430, "The Beast" }, { 10363, "General Drakkisath" } },
   [429] = { "East", { 14354, "Pusillin" }, { 11490, "Zevrim Thornhoof" }, { 13280, "Hydrospawn" }, { 14327, "Lethtendris" }, { 11492, "Alzzin the Wildshaper" },
     "West", { 11489, "Tendris Warpwood" }, { 11488, "Illyanna Ravenoak" }, { 11487, "Magister Kalendris" }, { 11496, "Immol'thar" }, { 11486, "Prince Tortheldrin" },
     "North", { 14326, "Guard Mol'dar" }, { 14322, "Stomper Kreeg" }, { 14321, "Guard Fengus" }, { 14323, "Guard Slip'kik" }, { 14325, "Captain Kromcrush" }, { 14324, "Cho'Rush the Observer" }, { 11501, "King Gordok" } },
@@ -33,8 +33,14 @@ LL.BOSSES = {
 -- The game's own portrait of a boss goes by the boss's name. These are filed under another spelling.
 LL.FACES = { ["Aku'mai"] = "Akumai", ["Antu'sul"] = "Antusul", ["Archivist Galford"] = "Instructor Galford", ["Bael'Gar"] = "BaelGar", ["Cannon Master Willey"] = "Willey Hopebreaker", ["Baron Rivendare"] = "Lord Aurius Rivendare", ["Cho'Rush the Observer"] = "ChoRush the Observer", ["Emperor Dagran Thaurissan"] = "Emperor Thaurissan", ["Gahz'rilla"] = "Gahzrilla", ["Ghamoo-ra"] = "Ghamoo-Ra", ["Guard Mol'dar"] = "Guard Moldar", ["Guard Slip'kik"] = "Guard Slipkik", ["Immol'thar"] = "Immolthar", ["Jammal'an the Prophet"] = "Jammalan the Prophet", ["Malor the Zealous"] = "Commander Malor", ["Nerub'enkan"] = "Nerubenkan", ["Old Serra'kis"] = "Old Serrakis", ["Rhahk'Zor"] = "RhahkZor", ["Shadow Hunter Vosh'gajin"] = "Shadow Hunter Voshgajin", ["Shadowpriest Sezz'ziz"] = "Shadowpriest Sezzizz", ["Tuten'kash"] = "Tutenkash", ["Witch Doctor Zum'rah"] = "Witch Doctor Zumrah" }
 -- Which wing of a place you are in: by the group finder's number for it, or by the way in you took. { continent, north, west, how near in yards, wing }, as the
--- game gives a position. The ways in are OpenMap's (its licence is in Maps.lua), but for Stratholme's two, which lie far apart.
-LL.FINDER = { [805] = "Graveyard", [829] = "Library", [827] = "Armory", [828] = "Cathedral", [812] = "Lower spire", [837] = "Upper spire", [813] = "East", [814] = "West", [815] = "North", [816] = "Live side", [1603] = "Undead side" }
+-- game gives a position. The numbers and the ways in are OpenMap's (its licence is in Maps.lua), but for Stratholme's two, which lie far apart.
+LL.FINDER = { [31] = "Lower spire", [43] = "Upper spire", [33] = "East", [35] = "West", [37] = "North" }
+-- More places, as in Maps.lua: { floor, across, down }, or the floor alone. From Efficient Games (https://efficient.games), CC BY 4.0.
+LL.ALSO_AT = {
+  [229] = { ["Solakar Flamewreath"] = { 6, 0.3139, 0.4155 }, ["Jed Runewatcher"] = { 6, 0.3191, 0.272 }, ["Goraluk Anvilcrack"] = { 6, 0.2994, 0.2855 }, ["Gyth"] = { 7, 0.4827, 0.1889 }, ["Warchief Rend Blackhand"] = { 7 }, ["The Beast"] = { 7 }, ["General Drakkisath"] = { 7 } },
+  [329] = { ["Ezra Grimm"] = { 1, 0.5543, 0.6886 }, ["Crimson Hammersmith"] = { 1, 0.1263, 0.499 }, ["Black Guard Swordsmith"] = { 2, 0.731, 0.5194 } },
+  [109] = { ["Ogom the Wretched"] = { 1, 0.767, 0.3608 } },
+}
 LL.WAYS_IN = {
   [189] = { { 0, 2924.4, -798.4, 10, "Graveyard" }, { 0, 2925.2, -820.5, 10, "Cathedral" }, { 0, 2878, -839.3, 10, "Armory" }, { 0, 2859.7, -824.9, 10, "Library" } },
   [429] = { { 1, -3730.5, 934, 35, "East" }, { 1, -3981.6, 771.2, 35, "East" }, { 1, -4028.2, 124, 35, "East" }, { 1, -3837.8, 1250.2, 35, "West" }, { 1, -3742, 1249.2, 35, "West" }, { 1, -3520.7, 1068.7, 35, "North" } },

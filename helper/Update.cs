@@ -1,6 +1,6 @@
 // Cloudchaser Addons: is there a newer version, and fetching it. The one thing it uses the internet for.
 //
-// Once after it starts, once a day, and when the add-on in the game is newer than itself, it asks GitHub which release is the latest. If there is a newer one it downloads the
+// Once after it starts, once a day, when the add-on in the game is newer than itself, and when you choose "Check for updates", it asks GitHub which release is the latest. If there is a newer one it downloads the
 // helper from that release, and from nowhere else, checks it against the checksum published there, and keeps it until the game is
 // closed (see Home.cs). It sends nothing about you, your PC or your character; as with any page you open, GitHub sees your
 // internet address. The tray icon's menu switches all of it off.
@@ -45,6 +45,13 @@ static class Update
         Now.Set();
     }
 
+    // "Check for updates" in the menu. The answer is the version that is out, "" for none or null if GitHub did not say, and "coming" if its files have yet to appear.
+    static volatile bool asked, busy;
+    static volatile string[] answer;
+    public static bool Busy { get { return busy; } }
+    public static void Ask() { if (busy) return; busy = asked = true; Now.Set(); }
+    public static string[] Answer() { var a = answer; answer = null; return a; }
+
     public static void Start()
     {
         var t = new Thread(() =>
@@ -52,8 +59,11 @@ static class Update
             Now.WaitOne(TimeSpan.FromSeconds(15));                         // Windows may still be finding the network
             while (true)
             {
-                bool heard = false;
+                bool heard = false, wanted = asked;
+                asked = false;
                 if (on) heard = Look(Page) && Bring();
+                else if (wanted) heard = Look(Page);
+                if (wanted) { answer = new[] { heard || newer != null ? newer ?? "" : null, on && newer != null && waiting == null && Home.Here && Fetching && newer != Home.WouldNotStart ? "coming" : "" }; busy = false; }
                 Now.WaitOne(heard || !on ? TimeSpan.FromDays(1) : TimeSpan.FromHours(1));
             }
         });

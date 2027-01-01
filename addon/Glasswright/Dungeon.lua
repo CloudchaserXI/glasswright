@@ -101,6 +101,7 @@ function LL.Outside()
 end
 local function wayIn(map, finder)
   local wing = LL.FINDER and LL.FINDER[finder or 0]
+  if not wing and map == 229 and (Num(Ask(GetNumGroupMembers)) or 0) > 5 then return "Upper spire" end      -- both spires have one way in, and only the upper takes more than five
   if wing or not outside[4] or GetTime() - outside[4] > 180 then return wing end
   for _, w in ipairs(LL.WAYS_IN and LL.WAYS_IN[map] or {}) do
     if w[1] == outside[1] and (w[2] - outside[2]) ^ 2 + (w[3] - outside[3]) ^ 2 <= w[4] ^ 2 then return w[5] end
@@ -141,6 +142,7 @@ local function bossesOf(map)
     end
   end
   local places = {}
+  for name, at in pairs((LL.ALSO_AT or {})[map] or {}) do places[plain(name)] = at end
   for name, at in pairs(LL.PLACES[map] or {}) do places[plain(name)] = at end
   for _, b in ipairs(out) do
     if b.name then b.at = (J.bosses[plain(b.name)] or {}).at or places[plain(b.name)] end
@@ -358,7 +360,7 @@ function LL.builders.E()
     if b.wing then out[#out + 1] = LL.Row("wing", b.wing)
     else
       local d = book("drops")[b.id] or { n = 0, items = {} }
-      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n, b.at and b.at[1], b.at and ("%.4f"):format(b.at[2]), b.at and ("%.4f"):format(b.at[3]), face(b.name))
+      out[#out + 1] = LL.Row("boss", b.id, b.name, r.done[b.id] and 1 or 0, d.n, b.at and b.at[1], b.at and b.at[2] and ("%.4f"):format(b.at[2]), b.at and b.at[3] and ("%.4f"):format(b.at[3]), face(b.name))
       local ids = {}
       for id in pairs(d.items) do ids[#ids + 1] = id end
       table.sort(ids, function(x, y) if d.items[x] ~= d.items[y] then return d.items[x] > d.items[y] end return x < y end)
