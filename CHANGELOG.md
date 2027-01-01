@@ -18,7 +18,7 @@
 - Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.
 - Map: near the edge of a map, your arrow stays clear of the buttons and the small map.
 - Diary: going in and out of a dungeon writes one line each way.
-- In the game, Glasswright has its own icon in the AddOn List and in the add-on menu by the minimap. Point at it there to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on.
+- In the game, Glasswright has its own icon in the AddOn List and a button by the minimap. Point at it to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on. `/glasswright minimap` hides the button.
 - What's new: after an update the panel shows these notes once. The last few versions stay on the Session page.
 
 ## 1.1.1 (31 December 2026)

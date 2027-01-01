@@ -80,7 +80,7 @@ end
 
 -- ------------------------------------------------------------------ events
 local events = {
-  PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end end,
+  PLAYER_LOGIN = function() LL.SessionStart() if LL.Setting("on") then LL.Start() end LL.Try("event minimap", LL.MinimapButton) end,
   PLAYER_ENTERING_WORLD = function() LL.LogPlace() LL.FlightStarts() LL.EnterDungeon() wantAll(2) end,
   PLAYER_REGEN_ENABLED = function() LL.LeaveFight() wantAll(1) end,
   ZONE_CHANGED_NEW_AREA = function() LL.LogPlace() Want("L") Want("W", 1.5) Want("Z") Want("M", 1) Want("A", 1) Want("Q", 1) end,
@@ -131,13 +131,14 @@ SlashCmdList.GLASSWRIGHT = function(message)
   if word == "on" then LL.SetSetting("on", true) LL.Start() say("on.")
   elseif word == "off" then LL.SetSetting("on", false) LL.Stop() say("off.")
   elseif word == "corner" and CORNER[value] then LL.SetSetting("corner", value) apply() say("strip is now " .. CORNER[value] .. ".")
+  elseif word == "minimap" and LL.ShowButton then say("its button by the minimap is " .. (LL.ShowButton() and "shown." or "hidden."))
   elseif RANGE[word] and tonumber(value) then
     local v = math.floor(math.max(RANGE[word][1], math.min(RANGE[word][2], tonumber(value))))
     LL.SetSetting(word, v) apply() say(word .. " is now " .. v .. ".")
   else
     say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
-    say("/glasswright on, off, corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
+    say("/glasswright on, off, minimap (shows or hides the button), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end
 
@@ -159,4 +160,70 @@ function Glasswright_MenuClick(_, mouse)
   Glasswright_MenuLeave()
   if mouse == "RightButton" then SlashCmdList.GLASSWRIGHT(LL.Setting("on") and "off" or "on")
   elseif LL.Setting("on") then SlashCmdList.GLASSWRIGHT("corner " .. (NEXT[LL.Setting("corner")] or "tl")) end
+end
+
+-- ------------------------------------------------------------------ the button by the minimap
+-- Drawers that gather minimap buttons often hide the game's add-on menu, and take real buttons only. With LibDBIcon there (many
+-- add-ons bring it) the button is made by that, so every drawer knows it. Without, it is a plain one of our own.
+local ICON = "Interface\\AddOns\\Glasswright\\Icon.tga"
+local function place(button, angle)
+  if button:GetParent() ~= Minimap then return end                     -- a drawer has it: it stays where that put it
+  local x, y, r = math.cos(math.rad(angle)), math.sin(math.rad(angle)), Minimap:GetWidth() / 2 + 5
+  if GetMinimapShape and GetMinimapShape() == "SQUARE" then local k = 1 / math.max(math.abs(x), math.abs(y)) x, y = x * k, y * k end
+  button:ClearAllPoints()
+  button:SetPoint("CENTER", Minimap, "CENTER", x * r, y * r)
+end
+
+local function plain(saved)
+  local button = CreateFrame("Button", "GlasswrightMinimapButton", Minimap)
+  button:SetSize(31, 31)
+  button:SetFrameStrata("MEDIUM")
+  button:SetFrameLevel(8)
+  button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  local function picture(layer, file, size, x, y)
+    local t = button:CreateTexture(nil, layer)
+    t:SetTexture(file) t:SetSize(size, size) t:SetPoint("TOPLEFT", x, y)
+    return t
+  end
+  picture("BACKGROUND", "Interface\\Minimap\\UI-Minimap-Background", 20, 7, -5)
+  button.icon = picture("ARTWORK", ICON, 17, 7, -6)
+  picture("OVERLAY", "Interface\\Minimap\\MiniMap-TrackingBorder", 53, 0, 0)
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button:RegisterForDrag("LeftButton")
+  button:SetScript("OnClick", Glasswright_MenuClick)
+  button:SetScript("OnEnter", function(self) Glasswright_MenuEnter(nil, self) end)
+  button:SetScript("OnLeave", Glasswright_MenuLeave)
+  button:SetScript("OnDragStart", function(self)
+    Glasswright_MenuLeave()
+    self:SetScript("OnUpdate", function()
+      local mx, my = Minimap:GetCenter()
+      local cx, cy = GetCursorPosition()
+      local s = Minimap:GetEffectiveScale()
+      if mx then saved.minimapPos = math.deg(math.atan2(cy / s - my, cx / s - mx)) % 360 place(self, saved.minimapPos) end
+    end)
+  end)
+  button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+  place(button, saved.minimapPos)
+  return button
+end
+
+function LL.MinimapButton()
+  if not Minimap or LL.ShowButton then return end
+  GlasswrightDB = GlasswrightDB or {}
+  local saved = GlasswrightDB.minimap or { hide = false, minimapPos = 205 }
+  GlasswrightDB.minimap = saved
+  local lib, broker = LibStub and LibStub("LibDBIcon-1.0", true), LibStub and LibStub("LibDataBroker-1.1", true)
+  local made = lib and broker and pcall(function()
+    lib:Register(ADDON, broker:NewDataObject(ADDON, { type = "launcher", label = "Glasswright", tocname = ADDON, icon = ICON,
+      OnClick = Glasswright_MenuClick, OnEnter = function(button) Glasswright_MenuEnter(nil, button) end, OnLeave = Glasswright_MenuLeave }), saved)
+  end)
+  if lib and not made then pcall(lib.Hide, lib, ADDON) end
+  local own = not made and plain(saved) or nil
+  if own and saved.hide then own:Hide() end
+  function LL.ShowButton()                                              -- /glasswright minimap: shows it, or hides it
+    saved.hide = not saved.hide
+    if made then if saved.hide then lib:Hide(ADDON) else lib:Show(ADDON) end
+    elseif saved.hide then own:Hide() else own:Show() end
+    return not saved.hide
+  end
 end

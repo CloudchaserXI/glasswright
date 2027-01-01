@@ -8,7 +8,7 @@
 ## AddonCompartmentFuncOnEnter: QuillCompassLive_MenuEnter
 ## AddonCompartmentFuncOnLeave: QuillCompassLive_MenuLeave
 ## OptionalDeps: Glasswright
-## SavedVariables: QuillCompassLiveCorner
+## SavedVariables: QuillCompassLiveCorner, QuillCompassLiveButton
 
 Read.lua
 Live.lua
