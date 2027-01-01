@@ -56,6 +56,9 @@ nav span{position:relative}nav .on{color:#fff;font-weight:800}nav .on img{filter
 .pic::before{content:"";position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20%;transform:rotate(45deg);background:linear-gradient(135deg,#fff6da,var(--a) 45%,var(--d));border:2px solid #07080b;opacity:.9}
 .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.beast img{object-position:50% 0;height:150%}.beast::before,.own::before{display:none}.own svg{position:absolute;inset:0;width:100%;height:100%}.own img{object-fit:contain}
 .tag{font:800 20px/1 Alegreya,"Segoe UI",sans-serif;letter-spacing:.04em;padding:4px 8px;border:2px solid currentColor;border-radius:4px;color:#f4e7c4;flex:none;white-space:nowrap}
+/* new mail: a lit roundel set in lead. It is round and has no frame, so nobody takes it for a button */
+.post{display:flex;align-items:center;gap:9px;flex:none;white-space:nowrap;font:800 24px/1 Alegreya,"Segoe UI",sans-serif;color:#fff6da}
+.post i{width:50px;height:50px;border-radius:50%;border:3px solid #07080b;outline:2px solid var(--a);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--a) 75%,#fff),var(--d) 78%);box-shadow:0 0 16px color-mix(in srgb,var(--a) 65%,transparent);display:grid;place-items:center}.post img{width:38px;height:38px}
 
 #tile .r,#ready .r{max-height:92px}
 #gear{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(var(--n,9),minmax(0,1fr));column-gap:30px;min-height:0}
@@ -211,7 +214,7 @@ nav,.head{z-index:2}
 .tall .glow{--k:1.7}.tall #quests .glow{--x:1996px;--y:679px}.tall #bags .glow{--x:1665px;--y:792px}.tall #crafting .glow{--x:2305px;--y:718px}
 .tall #hourglass{left:1245px;top:351px;width:369px;height:600px}
 .tall #settings{height:840px;top:300px}
-.tall .inside #mapBox{width:1780px}.tall #dq-box{left:1980px;width:556px;height:470px}.tall #names button{font-size:21px;gap:7px;padding:0 5px 0 6px}.tall #loot-box h2{font-size:32px}.tall #loot-box{left:1980px;top:608px;width:556px;height:808px}.tall #names{grid-template-columns:repeat(2,minmax(0,1fr))}.tall #loot{grid-auto-rows:14.28%;grid-template-columns:minmax(0,1fr)}
+.tall .inside #mapBox{width:1780px}.tall #dq-box{left:1980px;width:556px;height:470px}.tall #names button{font-size:21px;gap:7px;padding:0 5px 0 6px}.tall #loot-box h2{font-size:32px;flex-wrap:wrap;row-gap:4px}.tall #lootOf{flex:1}.tall #moreLoot{order:1}.tall #lootNote{order:2;flex:1 0 100%;margin:0 0 0 30px}.tall #loot-box h2 #face{margin-right:-14px}.tall #loot-box{left:1980px;top:608px;width:556px;height:808px}.tall #names{grid-template-columns:repeat(2,minmax(0,1fr))}.tall #loot{grid-auto-rows:14.28%;grid-template-columns:minmax(0,1fr)}
 .tall #bosses{grid-template-rows:repeat(12,minmax(0,1fr))}.tall #bosses .two b{font-size:34px}.tall #bosses .two small{font-size:28px}.tall #dq .q{--q:1}
 .tall #guide .air b{font-size:52px}
 #setup .step button{white-space:nowrap;flex:none}
@@ -226,8 +229,8 @@ nav,.head{z-index:2}
 #stage.lean .head{order:1;flex:none;margin:10px 12px 0;padding:32px 40px 30px}#stage.lean.wide .head{padding:20px 40px}
 .lean .head .in,.lean .head.short .in{height:auto;flex-wrap:wrap;gap:8px 20px}.lean .head .name{font-size:40px}
 .lean .head .do{order:1;width:60px;height:56px}.lean .head .who{margin-right:auto}.lean .head .do+.do{margin-left:-8px}
-.lean .head .xp,.lean .head.short .xp{order:2;flex:1 0 100%;min-width:0}.lean .head .tag,.lean .head .fact{order:3}.lean .head .fact{display:none}.lean .head.short .fact{display:flex;gap:10px;align-items:baseline}
-.wide .head .xp,.wide .head.short .xp{order:0;flex:1;min-width:300px}.lean.wide .head .fact{display:block}.wide .head .do,.wide .head .tag,.lean.wide .head .fact{order:0}
+.lean .head .xp,.lean .head.short .xp{order:2;flex:1 0 100%;min-width:0}.lean .head .tag,.lean .head .post,.lean .head .fact{order:3}.lean .head .fact{display:none}.lean .post i{width:34px;height:34px}.lean .post img{width:26px;height:26px}.lean .post{font-size:18px}.lean .head.short .fact{display:flex;gap:10px;align-items:baseline}
+.wide .head .xp,.wide .head.short .xp{order:0;flex:1;min-width:300px}.lean.wide .head .fact{display:block}.wide .head .do,.wide .head .tag,.wide .head .post,.lean.wide .head .fact{order:0}
 #stage.lean .page{order:2;left:0;top:0;width:auto;height:auto;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;gap:12px;align-content:start;align-items:start;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
 #stage.lean .page.on{display:grid}#stage.lean.wide .page{grid-template-columns:repeat(2,minmax(0,1fr))}
 .lean .glow,.lean #hourglass{display:none}
@@ -252,7 +255,7 @@ nav,.head{z-index:2}
 .wide #setup .step{flex-wrap:nowrap}
 #stage.lean #news{order:2;flex:1;min-height:0;margin:12px;padding:30px 30px;overflow:hidden auto;background:rgba(8,10,15,.78);border:3px solid #07080b;outline:1px solid #828a92;border-radius:8px}#stage.lean #news>canvas{display:none}
 .lean #news h2{font-size:42px;flex-wrap:wrap}.lean #news h2 span{order:3;width:100%;margin:0}.lean #news h2 button,.lean #news h2 span+button{height:64px;margin-left:auto}.lean #news h2 span button{margin:0;flex:1;padding:0}.lean #news ul{flex:none;columns:1;font-size:31px}.wide #news ul{columns:2;column-fill:balance}.wide #news h2 span{order:0;width:auto;margin-left:auto}.wide #news h2 span button{flex:none;padding:0 26px}.wide #news h2 span+button{margin-left:20px}
-.lean #loot,.lean #dq{flex:none;display:block;overflow:visible;touch-action:auto}.lean .inside #bosses{position:static;display:block;padding:78px 12px 8px}.lean #loot-box{order:1}.lean #dq-box{order:2}#stage.lean.wide .inside #mapBox{grid-row:1/4}
+.lean #loot-box h2{flex-wrap:wrap;row-gap:4px}.lean #loot,.lean #dq{flex:none;display:block;overflow:visible;touch-action:auto}.lean .inside #bosses{position:static;display:block;padding:78px 12px 8px}.lean #loot-box{order:1}.lean #dq-box{order:2}#stage.lean.wide .inside #mapBox{grid-row:1/4}
 .lean #names{grid-template-columns:repeat(2,minmax(0,1fr))}.lean #names button{height:60px}.lean #floor{height:60px}
 .lean .air{min-height:60px}
 .lean #settings .all{flex:none;columns:1}.wide #settings .all{columns:2}.lean #settings .set{min-height:76px}

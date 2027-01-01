@@ -172,7 +172,7 @@
     var short = page === "character", pause = stopped(), flying = flight(b);
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : ": " + esc(flying.place)) : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : ": " + esc(flying.place)) : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     box.className = "in";
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
@@ -932,7 +932,7 @@
     }
     return p;
   }
-  function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".jpg" : ""); }
+  function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".png" : ""); }
   function pins(list, picked, w, h) {        // a number for each, as in the list, or a tick once it is down, on its portrait where the game has one
     var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
     for (n = 0; n < 30; n++) for (i = 0; i < at.length; i++) for (k = i + 1; k < at.length; k++) {      // no two on top of each other
@@ -943,14 +943,17 @@
     }
     at.sort(function (p, q) { return (p.o === picked) - (q.o === picked); });
     pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+    var over = "";                            // numbers and names go on last, so that no neighbour's portrait hides one
     return '<svg width="' + w + '" height="' + h + '">' + at.map(function (p) {
       p.x = Math.max(size + 4, Math.min(w - size - 4, p.x)); p.y = Math.max(size + 4, Math.min(h - size - 4, p.y));
       var on = p.o === picked, wide = pen.measureText(p.o.name).width, side = p.x + size + 14 + wide > w ? -1 : 1, mid = p.x - size - 14 - wide < 0 && side < 0;
-      return '<g class="pin' + (on ? " on" : "") + (p.o.down ? " down" : "") + '" data-boss="' + esc(p.o.id) + '" transform="translate(' + p.x.toFixed(1) + " " + p.y.toFixed(1) + ')"><circle r="' + (size + 8) + '" class="reach"/>' + (on ? '<circle r="' + (size + 6) + '" class="ring"/>' : "") + '<circle r="' + size + '" class="disc"/>' +
-        (p.o.face ? '<image href="' + face(p.o) + '" x="' + (-1.81 * size).toFixed(1) + '" y="' + -size + '" width="' + 4 * size + '" height="' + 2 * size + '" preserveAspectRatio="none"/><circle r="' + size + '" class="edge"/><g class="tag" transform="translate(' + (size * .72).toFixed(1) + " " + (size * .72).toFixed(1) + ') scale(.62)"><circle r="' + size + '" class="disc"/>' : "") +
+      var is = (on ? " on" : "") + (p.o.down ? " down" : "") + '" data-boss="' + esc(p.o.id) + '" transform="translate(' + p.x.toFixed(1) + " " + p.y.toFixed(1) + ')">';
+      over += '<g class="over' + is + (p.o.face ? '<g class="tag" transform="translate(' + (size * .72).toFixed(1) + " " + (size * .72).toFixed(1) + ') scale(.62)"><circle r="' + size + '" class="disc"/>' : "") +
         (p.o.down ? '<path class="tick" transform="scale(' + size / 20 + ')" d="M-9 0L-3 7L10 -8"/>' : '<text y="' + (size * .42).toFixed(1) + '" class="no"' + (faces ? ' style="font-size:' + size * 1.2 + 'px"' : "") + ">" + p.o.n + "</text>") + (p.o.face ? "</g>" : "") +
         (on ? '<text class="name" x="' + (mid ? 0 : side * (size + 13)) + '" y="' + (mid ? -size - 14 : 9) + '" text-anchor="' + (mid ? "middle" : side < 0 ? "end" : "start") + '">' + esc(p.o.name) + "</text>" : "") + "</g>";
-    }).join("") + "</svg>";
+      return '<g class="pin' + is + '<circle r="' + (size + 8) + '" class="reach"/>' + (on ? '<circle r="' + (size + 6) + '" class="ring"/>' : "") + '<circle r="' + size + '" class="disc"/>' +
+        (p.o.face ? '<image href="' + face(p.o) + '" x="' + (-1.81 * size).toFixed(1) + '" y="' + -size + '" width="' + 4 * size + '" height="' + 2 * size + '" preserveAspectRatio="none"/><circle r="' + size + '" class="edge"/>' : "") + "</g>";
+    }).join("") + over + "</svg>";
   }
   function thing(r) { return { id: r[1], name: r[2], quality: +r[3], picture: r[4], what: r[5], level: +r[6] || 0, seen: +r[7] || 0 }; }
   function dungeon(b) {
