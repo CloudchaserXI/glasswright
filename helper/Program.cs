@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.1.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
 
 static class Program
 {
@@ -94,13 +94,14 @@ static class Program
             Touch.Read(); Update.Read();
             try { Server.Start(() => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, Touch.On, Update.Told, DateTime.UtcNow, Update.Waiting, Parts.Here, off); } }, Picture, Press, () => { if (Update.Waiting != null) now = true; else Update.Open(); }, EdgePanel, () => { lock (Lock) return Reader.GuideJson(Products.On(Products.Quill), status, DateTime.UtcNow); }); }
             catch (System.Net.Sockets.SocketException e) { throw new InvalidOperationException("another program is using port " + Server.Port + ".", e); }
+            Phone.Start(Application.StartupPath, () => { lock (Lock) { bool off = !Products.On(Products.Glass); return Reader.Json(off ? "Switched off in Cloudchaser Addons" : status, Pictures.Fault, false, null, DateTime.UtcNow, null, false, off); } }, Picture);
             var watch = new Thread(Watch);
             watch.IsBackground = true;
             watch.Start();
             Update.Start();
             Uninstall.List();
             Tray(was, old != null && (asleep != null || was != null));
-            Server.Stop();
+            Server.Stop(); Phone.Stop();
         }
         if (next != null && !Home.Over(Home.Fresh, next, "/new")) Process.Start(new ProcessStartInfo(Home.Program, "/back") { UseShellExecute = false });
     }
@@ -133,6 +134,8 @@ static class Program
         glass.Click += delegate { Use(Products.Glass); };
         var quill = new ToolStripMenuItem("Use Quill && Compass") { Visible = Home.Here };
         quill.Click += delegate { Use(Products.Quill); };
+        var phone = new ToolStripMenuItem("Phone or tablet");
+        phone.Click += delegate { PhoneWindow.Open(); };
         var start = new ToolStripMenuItem("Start with Windows");
         start.Click += delegate { StartWithWindows(!StartsWithWindows()); };
         var touch = new ToolStripMenuItem("Touch buttons (your own risk)");
@@ -150,7 +153,7 @@ static class Program
         fresh.Click += delegate { if (Update.Waiting != null) now = true; else Update.Open(); };
         var edge = new ToolStripMenuItem("Xeneon Edge: show the panel file");
         edge.Click += delegate { EdgePanel(); };
-        var addons = new ToolStripMenuItem("Put the add-ons in the game") { Visible = Home.Here };
+        var addons = new ToolStripMenuItem("") { Visible = Home.Here };
         addons.Click += delegate
         {
             using (var ask = new Setup.Question(null, Home.GameFolder ?? AddOns.Find(), true, Update.On, StartsWithWindows(), "Save"))
@@ -168,10 +171,12 @@ static class Program
         remove.Click += delegate { Process.Start(new ProcessStartInfo(Home.Program, "/uninstall") { UseShellExecute = false }); };       // the same as from Windows' list: it asks, and closes this one
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += delegate { Application.Exit(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, edge, start, look, addons, new ToolStripSeparator(), remove, exit });
+        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, phone, edge, start, look, new ToolStripSeparator() { Visible = Home.Here }, addons, remove, exit });
         menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On;
             glass.Checked = Products.On(Products.Glass); quill.Checked = Products.On(Products.Quill);
-            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; edge.Visible = Parts.Here && glass.Checked;
+            string folder = Home.GameFolder; bool there = AddOns.IsGame(folder) && (!glass.Checked || AddOns.Has(folder, AddOns.Main)) && (!quill.Checked || AddOns.Has(folder, AddOns.Live));
+            addons.Text = there ? "Add-ons are in the game. Change..." : "Add-ons are not in the game. Put them in...";
+            open.Visible = Server.HasPanel && glass.Checked; guide.Visible = quill.Checked; touch.Visible = glass.Checked; phone.Visible = Server.HasPanel && glass.Checked; phone.Checked = Phone.On; edge.Visible = Parts.Here && glass.Checked;
             if (!glass.Checked && !quill.Checked) state.Text = "Neither is switched on";
             fresh.Visible = Update.Told != null; fresh.Text = "Version " + Update.Told + (Update.Waiting != null ? AddOns.Playing() ? " goes in when you close the game" : ": update now" : " is out: open the download page"); };
         using (var icon = new NotifyIcon { Text = "Cloudchaser Addons", ContextMenuStrip = menu, Icon = Parts.Icon() ?? SystemIcons.Application, Visible = true })
@@ -238,7 +243,7 @@ static class Program
         if (!on) return;
         string game = Home.GameFolder, problem = AddOns.IsGame(game) ? Setup.Put(game, Touch.On) : null;
         Open(name == Products.Quill);
-        if (game == null) MessageBox.Show("Its add-on is not in the game yet. Choose \"Put the add-ons in the game\" from this menu.", name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (game == null) MessageBox.Show("Its add-on is not in the game yet. Choose \"Add-ons are not in the game\" from this menu.", name, MessageBoxButtons.OK, MessageBoxIcon.Information);
         else Setup.Tell(name, game, problem);
     }
 
@@ -301,10 +306,10 @@ static class Program
         return ok ? name.ToString() : null;
     }
 
-    static byte[] Picture(int file)
+    static byte[] Picture(string file)
     {
         lock (Lock) if (!Reader.OnThePanel(file) && !Pictures.Kept(file)) return null;
-        return Pictures.Png(file, gameFolder);
+        return Pictures.Of(file, gameFolder);
     }
 
     static string Press(int button)
@@ -327,7 +332,7 @@ static class Program
                 if (game == IntPtr.Zero || !GetClientRect(game, out r))
                 {
                     game = FindGame();
-                    if (game == IntPtr.Zero) { Say("World of Warcraft is not running"); Thread.Sleep(2000); continue; }
+                    if (game == IntPtr.Zero) { Say(AddOns.Playing() ? "World of Warcraft is starting" : "World of Warcraft is not running"); Thread.Sleep(2000); continue; }
                     GetClientRect(game, out r);
                 }
                 if (IsIconic(game) || r.right < 400) { Say("World of Warcraft is minimised"); Thread.Sleep(1000); continue; }

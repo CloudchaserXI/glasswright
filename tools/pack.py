@@ -3,6 +3,7 @@ for each thing people come for (the same program, only its file name differs), a
 Usage: pack.py VERSION parts                First: what travels inside the helper, in helper/parts. Then build the helper.
        pack.py VERSION HELPER.EXE OUTDIR    It stops if any file still carries another version number."""
 import hashlib, os, re, shutil, sys, zipfile
+import news
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 version, exe = sys.argv[1:3]
@@ -37,6 +38,9 @@ for path, pattern in STAMPS.items():
     found = re.search(pattern, open(os.path.join(root, path), encoding="utf-8").read())
     if not found or found.group(1) != version:
         sys.exit("%s says %s, not %s" % (path, found and found.group(1), version))
+
+if not news.matches():
+    sys.exit("The panel's notes don't match CHANGELOG.md: run tools/news.py")
 
 os.makedirs(out, exist_ok=True)
 FIRST = ("index.html", "manifest.json", "translation.json")

@@ -2,7 +2,7 @@
    If the helper's are newer, the Edge Panel shows those, so it need not be imported again for every update. */
 (function () {
   "use strict";
-  var VERSION = "1.1.1", HELPER = "http://127.0.0.1:47841/", FILES = ["index.html", "styles/main.css", "scripts/glass.js", "scripts/main.js"];
+  var VERSION = "1.2.0", HELPER = "http://127.0.0.1:47841/", FILES = ["index.html", "styles/main.css", "scripts/glass.js", "scripts/main.js"];
   function higher(a, b) {
     a = String(a).split("."); b = String(b).split(".");
     for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];
@@ -30,7 +30,7 @@
     files.slice(2).forEach(function (code) { var s = document.createElement("script"); s.textContent = code; document.body.appendChild(s); });
   }
   // The Companion comes from the helper in the first place.
-  if (location.port === "47841" || /[?&]companion/.test(location.search)) return own();
+  if (location.port === "47841" || /^\/[0-9a-f]{32}\//.test(location.pathname) || /[?&]companion/.test(location.search)) return own();
   // Half a second first: roll quickly through the pages of an Edge and a page that has already gone by has loaded nothing.
   setTimeout(function () { get("glasswright", 1200).then(function (t) {
     var feed = JSON.parse(t);

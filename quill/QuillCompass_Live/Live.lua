@@ -35,7 +35,7 @@ end
 local BYTES, CHUNK, SYNC = 96, 49, { 7, 0, 7, 0, 1, 4, 2, 7 }
 local CORNERS = { tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT" }
 local CELL, LEVEL = 3, 0.25
-local strip, squares, shown, frame = nil, {}, {}, {}
+local strip, squares, shown, frame, laidFor = nil, {}, {}, {}, nil
 
 local function colour(i, v)
   if shown[i] == v then return end
@@ -57,6 +57,7 @@ local function layout()
     end
   end
   local _, high = GetPhysicalScreenSize()
+  laidFor = high
   high = high and high > 0 and high or 1080
   local pixel = 768 / high
   local tall = (high >= 1800 and 3 or 2) * pixel      -- Windows can draw a border over the outermost row: the helper then reads the next one in
@@ -119,17 +120,104 @@ clock:SetScript("OnUpdate", function(_, elapsed)
     return
   end
   if not blocks.C then return end
-  if not strip then layout() end
+  local _, high = GetPhysicalScreenSize()                                   -- another resolution or window size: whole pixels again
+  if not strip or high ~= laidFor then layout() end
   strip:Show()
   paint()
 end)
 
+local showButton
 SLASH_QUILLCOMPASSLIVE1 = "/qclive"
 SlashCmdList.QUILLCOMPASSLIVE = function(said)
   local to = type(said) == "string" and said:lower():match("^%s*corner%s+(%a%a)%s*$")
   if to and CORNERS[to] then QuillCompassLiveCorner = to if strip then layout() end print("Quill & Compass Live: the strip has moved.")
+  elseif type(said) == "string" and said:lower():match("^%s*minimap%s*$") and showButton then print("Quill & Compass Live: its button by the minimap is " .. (showButton() and "shown." or "hidden."))
   else print("Quill & Compass Live: " .. (glass() and "Glasswright's strip carries it." or "/qclive corner tl, tr, bl or br moves the strip to another corner.")) end
 end
+
+-- The game's add-on menu, by the minimap: it calls these by the names in the .toc.
+local NEXT = { TOPRIGHT = "tl", TOPLEFT = "bl", BOTTOMLEFT = "br", BOTTOMRIGHT = "tr" }
+function QuillCompassLive_MenuEnter(_, button)
+  if not (GameTooltip and button) then return end
+  GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+  GameTooltip:SetText("Quill & Compass Live", 1, 0.82, 0)
+  GameTooltip:AddLine(glass() and "On, carried by Glasswright's strip" or "On, with a strip of its own", 1, 1, 1)
+  if not glass() then GameTooltip:AddLine("Click: move the strip to the next corner", 0.8, 0.8, 0.8) end
+  GameTooltip:Show()
+end
+function QuillCompassLive_MenuLeave() if GameTooltip then GameTooltip:Hide() end end
+function QuillCompassLive_MenuClick()
+  QuillCompassLive_MenuLeave()
+  SlashCmdList.QUILLCOMPASSLIVE(glass() and "" or "corner " .. NEXT[CORNERS[QuillCompassLiveCorner] or "TOPRIGHT"])
+end
+
+-- ------------------------------------------------------------------ the button by the minimap
+-- As Glasswright's, and only without Glasswright: one button is enough. Made by LibDBIcon where another add-on brings it, so that drawers know it.
+local NAME = "QuillCompass_Live"
+local ICON = "Interface\\AddOns\\QuillCompass_Live\\Icon.tga"
+local function place(button, angle)
+  if button:GetParent() ~= Minimap then return end                     -- a drawer has it: it stays where that put it
+  local x, y, r = math.cos(math.rad(angle)), math.sin(math.rad(angle)), Minimap:GetWidth() / 2 + 5
+  if GetMinimapShape and GetMinimapShape() == "SQUARE" then local k = 1 / math.max(math.abs(x), math.abs(y)) x, y = x * k, y * k end
+  button:ClearAllPoints()
+  button:SetPoint("CENTER", Minimap, "CENTER", x * r, y * r)
+end
+
+local function plain(saved)
+  local button = CreateFrame("Button", "QuillCompassMinimapButton", Minimap)
+  button:SetSize(31, 31)
+  button:SetFrameStrata("MEDIUM")
+  button:SetFrameLevel(8)
+  button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  local function picture(layer, file, size, x, y)
+    local t = button:CreateTexture(nil, layer)
+    t:SetTexture(file) t:SetSize(size, size) t:SetPoint("TOPLEFT", x, y)
+    return t
+  end
+  picture("BACKGROUND", "Interface\\Minimap\\UI-Minimap-Background", 20, 7, -5)
+  button.icon = picture("ARTWORK", ICON, 17, 7, -6)
+  picture("OVERLAY", "Interface\\Minimap\\MiniMap-TrackingBorder", 53, 0, 0)
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button:RegisterForDrag("LeftButton")
+  button:SetScript("OnClick", QuillCompassLive_MenuClick)
+  button:SetScript("OnEnter", function(self) QuillCompassLive_MenuEnter(nil, self) end)
+  button:SetScript("OnLeave", QuillCompassLive_MenuLeave)
+  button:SetScript("OnDragStart", function(self)
+    QuillCompassLive_MenuLeave()
+    self:SetScript("OnUpdate", function()
+      local mx, my = Minimap:GetCenter()
+      local cx, cy = GetCursorPosition()
+      local s = Minimap:GetEffectiveScale()
+      if mx then saved.minimapPos = math.deg(math.atan2(cy / s - my, cx / s - mx)) % 360 place(self, saved.minimapPos) end
+    end)
+  end)
+  button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+  place(button, saved.minimapPos)
+  return button
+end
+
+local function minimapButton()
+  if not Minimap or showButton or Glasswright_MenuClick then return end
+  local saved = QuillCompassLiveButton or { hide = false, minimapPos = 220 }
+  QuillCompassLiveButton = saved
+  local lib, broker = LibStub and LibStub("LibDBIcon-1.0", true), LibStub and LibStub("LibDataBroker-1.1", true)
+  local made = lib and broker and pcall(function()
+    lib:Register(NAME, broker:NewDataObject(NAME, { type = "launcher", label = "Quill & Compass Live", tocname = NAME, icon = ICON,
+      OnClick = QuillCompassLive_MenuClick, OnEnter = function(button) QuillCompassLive_MenuEnter(nil, button) end, OnLeave = QuillCompassLive_MenuLeave }), saved)
+  end)
+  if lib and not made then pcall(lib.Hide, lib, NAME) end
+  local own = not made and plain(saved) or nil
+  if own and saved.hide then own:Hide() end
+  function showButton()                                              -- /qclive minimap: shows it, or hides it
+    saved.hide = not saved.hide
+    if made then if saved.hide then lib:Hide(NAME) else lib:Show(NAME) end
+    elseif saved.hide then own:Hide() else own:Show() end
+    return not saved.hide
+  end
+end
+local login = CreateFrame("Frame")
+login:RegisterEvent("PLAYER_LOGIN")
+login:SetScript("OnEvent", function() pcall(minimapButton) end)
 
 -- ------------------------------------------------------------------ when it reads
 -- Not while you log out or a loading screen is up: the game then answers "no gold" and "no professions". And never in a fight.

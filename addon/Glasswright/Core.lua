@@ -7,7 +7,7 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.1.1"
+LL.VERSION = "1.2.0"
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 
@@ -121,6 +121,7 @@ function LL.LayoutStrip()
     LL.strip = strip
   end
   local _, screenHeight = GetPhysicalScreenSize()
+  LL.laidFor = screenHeight
   if not screenHeight or screenHeight <= 0 then screenHeight = 1080 end
   local pixel = 768 / screenHeight          -- one screen pixel, for a frame with no parent
   local width, height = LL.Setting("cell") * pixel, LL.Height(screenHeight) * pixel
@@ -155,10 +156,10 @@ end
 -- Anything longer than a few numbers travels as text, 49 bytes a frame. A block that changed goes first; the rest
 -- go round in turn, so a helper that starts late still fills in.
 LL.CHUNK = 49
-local ORDER = { "H", "Z", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "C", "K" }
+local ORDER = { "H", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "J", "C", "K" }
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
-local TWICE = { "A", "Z", "D", "M", "S", "Q", "C", "K" }
-local SELDOM = { C = true, K = true }       -- on every third round: only a program that starts late needs them
+local TWICE = { "F", "A", "Z", "D", "M", "S", "Q", "C", "K" }
+local SELDOM = { C = true, K = true, J = true }       -- on every third round: only a program that starts late needs them
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
 local turn, round = 0, 0
@@ -199,7 +200,7 @@ local function stepAside()
   if kind == "A" then return false end
   if changed.A then return true end
   if (cut[kind] or 0) >= 2 then return false end
-  return kind == "K" and next(changed) ~= nil or (changed.Z or changed.D) and kind ~= "Z" and kind ~= "D" and left > 600
+  return (kind == "K" or kind == "J") and next(changed) ~= nil or (changed.Z or changed.D) and kind ~= "Z" and kind ~= "D" and left > 600
 end
 
 function LL.NextPiece()
@@ -249,7 +250,7 @@ end
 
 -- A short message from another add-on to its own page on this PC, carried by the same strip: kind "C" or "K".
 function Glasswright.SetCode(kind, text)
-  if SELDOM[kind] and type(text) == "string" and not hidden(text) then LL.SetBlock(kind, { text }) end
+  if (kind == "C" or kind == "K") and type(text) == "string" and not hidden(text) then LL.SetBlock(kind, { text }) end
 end
 
 function Glasswright.HasTouch() return LL.touch ~= nil end

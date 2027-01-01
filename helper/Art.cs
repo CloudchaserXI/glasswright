@@ -20,7 +20,7 @@ public sealed class Art
     public Art(string folder) { this.folder = folder; }
 
     // Shown before, so already made. The panel remembers its maps and may ask for these at once.
-    public bool Kept(int file) { return File.Exists(Path.Combine(folder, file + ".png")); }
+    public bool Kept(string name) { int file; return int.TryParse(name, out file) && File.Exists(Path.Combine(folder, file + ".png")); }
 
     public byte[] Png(int file, string game)
     {
@@ -44,6 +44,31 @@ public sealed class Art
                 return png;
             }
             catch (Exception e) { missing.Add(file); Fault = e.Message; return null; }
+        }
+    }
+
+    // A map that belongs to another add-on on this PC, such as Dungeon Journal: a .blp inside the add-ons folder and nothing else.
+    // It is read when the panel asks and is not kept on the disk.
+    static readonly System.Text.RegularExpressions.Regex Plain = new System.Text.RegularExpressions.Regex("^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)+\\z");
+    string lastName;
+    byte[] last;
+    public byte[] Of(string name, string game)
+    {
+        int file;
+        if (int.TryParse(name, out file)) return Png(file, game);
+        if (game == null || !name.StartsWith("AddOns/", StringComparison.Ordinal) || !Plain.IsMatch(name)) return null;
+        lock (gate)
+        {
+            if (name == lastName) return last;
+            try
+            {
+                string at = Path.Combine(game, "Interface", name.Replace('/', Path.DirectorySeparatorChar) + ".blp");
+                if (!File.Exists(at) || new FileInfo(at).Length > 32 << 20) return null;
+                var png = Encode(File.ReadAllBytes(at));
+                lastName = name; last = png;
+                return png;
+            }
+            catch (Exception) { return null; }
         }
     }
 

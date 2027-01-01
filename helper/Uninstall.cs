@@ -88,6 +88,7 @@ static class Uninstall
                     if (Path.GetFileName(panel).StartsWith("glasswright-edge-panel-") && panel.EndsWith(".icuewidget") && File.Exists(panel)) File.Delete(panel);
             }
             forget();
+            if (i == 0) PhoneWindow.Forget(Home.Program, quiet);
             using (var k = Registry.CurrentUser.OpenSubKey(Allowed, true)) if (k != null) k.DeleteValue(Name, false);       // Windows' note of whether you had switched that entry off
             Home.Clear();
             break;

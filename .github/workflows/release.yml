@@ -36,6 +36,11 @@ jobs:
           python tools/pack.py "$version" "helper/Cloudchaser Addons.exe" out
           cat RELEASE-NOTES.md out/checksums.txt > notes.md
           cat out/checksums.txt
+      - name: Look at what CurseForge would get
+        shell: bash
+        run: |
+          version=$(python -c "import json; print(json.load(open('panel/manifest.json', encoding='utf-8'))['version'])")
+          python tools/curseforge.py 1915716 Glasswright "$version" "out/glasswright-addon-display-only-$version.zip" CHANGELOG.md --look
       - name: Look for private paths in the helper
         shell: bash
         run: |
@@ -51,6 +56,14 @@ jobs:
         run: |
           $version = (Get-Content panel/manifest.json -Raw | ConvertFrom-Json).version
           tools/test-border.ps1 (Resolve-Path out) $version
+      - name: Let a phone in
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-phone.ps1 "helper\Cloudchaser Addons.exe" "%CD%\phone-window.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-window
+          path: phone-window*.png
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: downloads
@@ -77,3 +90,38 @@ jobs:
             gh release create "$GITHUB_REF_NAME" out/*.zip out/*.icuewidget --draft --title "Glasswright ${GITHUB_REF_NAME#v}" --notes-file notes.md
           fi
           gh release upload "$GITHUB_REF_NAME" out/checksums.txt        # last: an updating helper waits for this file
+
+  # A published version also goes to its CurseForge page. It waits until the release is complete, so nothing here can hold a release up.
+  # It is switched off while the repository has no secret named CF_API_KEY.
+  curseforge:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloads
+          path: out
+      - name: Send the add-on to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" != false ]; then echo "Nothing was sent: this release is not published."; exit 0; fi
+          version="${GITHUB_REF_NAME#v}"
+          python3 tools/curseforge.py 1915716 Glasswright "$version" "out/glasswright-addon-display-only-$version.zip" CHANGELOG.md
+
+  curseforge-key:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Is the CurseForge key stored?
+        env:
+          STORED: ${{ secrets.CF_API_KEY != '' }}
+        run: |
+          echo "Stored: $STORED"
+          [ "$STORED" = true ] || echo "::warning::No CF_API_KEY. A release would not reach CurseForge."

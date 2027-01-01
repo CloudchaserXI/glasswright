@@ -18,6 +18,7 @@ One download: **`glasswright-helper`**. The add-ons, the Companion and the Edge 
 **4. Put it on your screen.**
 - **Second monitor:** drag the Glasswright window across and press the full screen button at its top right. To open it again, double-click the plane by the clock. That is Cloudchaser Addons, the program that runs it all.
 - **Xeneon Edge:** choose it in the set-up window, and the panel file is shown to you afterwards. Open iCUE beside it and drag the file into the iCUE window. Then add a page to the Edge and pick Glasswright from the widget list. It fills a whole page. If dragging the file does nothing, press the round **+** at the top of the widget list and pick it there. To see the file again, right-click the plane by the clock and choose **Xeneon Edge: show the panel file**.
+- **Phone or tablet:** right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code with the phone's camera. Both have to be on the same home network; the PC can be on a cable. If Windows' firewall asks, choose **Allow**. On an iPhone or iPad, press Share, then **Add to Home Screen**, and open it from there for the full screen. On Android, press the four corners at the top for the full screen; for an icon, use **Add to Home screen** in the browser's menu and choose **Create shortcut**.
 
 Open each of your profession windows once in game, so that the Crafting page can learn your recipes.
 
@@ -29,7 +30,7 @@ Open each of your profession windows once in game, so that the Crafting page can
 |---|---|
 | Druid | Bear, cat, moon and leaves for their forms. The oak when you are in none |
 | Hunter | The wolf while your pet is with you. The arrow fades below 1,000 ammo |
-| Mage | Owl for Arcane Intellect, snowflake for Frost or Ice Armor, crystal for Mage Armor, fire while resting |
+| Mage | Owl for Arcane Intellect, snowflake for Frost or Ice Armor, crystal for Mage Armor, fire while resting or by a campfire |
 | Paladin | Hammer for Retribution Aura, dove for Concentration, shield for the others |
 | Priest | The eclipse in Shadowform, the sun out of it. The flame is Inner Fire |
 | Rogue | The raven in stealth, the lantern out of it. The daggers with a weapon poison on |
@@ -39,7 +40,15 @@ Open each of your profession windows once in game, so that the Crafting page can
 
 Cracks spread as your gear wears. The quest lantern lights for a hand-in, the chest dims as your bags fill, the forge burns when you can make something, and the sand runs down as you near your next level. All of it is also written as text or a number, so nothing depends on colour.
 
+While you rest at an inn or in a city, or settle by a campfire, each window does something of its own. By a campfire its light plays up the glass, and the panel counts down to your camp buffs, then shows the minutes left on them. The glass brightens and dims with the game's day and night.
+
 ## The other pages
+
+- **Map:** where you are, your quests here and the way to anyone you need. On a flight it counts down to the landing. The first time you take a flight that is an estimate, and after that it is timed.
+- **In a dungeon:** the map becomes the dungeon's own, with each boss numbered and ticked off as it falls, your quests for it, and what each boss drops, beside the boss's portrait where the game has one. What you have seen drop yourself is marked. The game has no maps of the dungeons that are new in Forever; the Dungeon Journal addon does, and with it installed they show here.
+![A dungeon on a Xeneon Edge](pictures/edge-7-dungeon.jpg)
+
+- **The camera button** at the top saves a picture of the page you are on in your Pictures folder, under Glasswright.
 
 ![Quests](pictures/edge-3-quests.jpg)
 ![Bags](pictures/edge-4-bags.jpg)
@@ -49,6 +58,10 @@ Cracks spread as your gear wears. The quest lantern lights for a hand-in, the ch
 **The Companion, on an ordinary monitor**
 
 ![The Companion's Character page](pictures/companion-1-character.jpg)
+
+**On a phone**
+
+<img src="pictures/phone-1-dungeon.jpg" alt="A dungeon on a phone" width="360">
 
 ## Touch buttons
 
@@ -75,7 +88,7 @@ One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. No
 
 - **Edge Panel:** the widget's settings in iCUE.
 - **Companion:** the gear button at the top right.
-- **The strip in game:** Glasswright draws a faint line, two or three pixels high, in the top right corner of the game. If something covers it, move it with `/glasswright corner tl` (or `tr`, `bl`, `br`). `/glasswright off` hides it and stops the addon.
+- **The strip in game:** Glasswright draws a faint line, two or three pixels high, in the top right corner of the game. If something covers it, move it with `/glasswright corner tl` (or `tr`, `bl`, `br`), or click the Glasswright button by the minimap. `/glasswright minimap` hides or shows that button. `/glasswright off` hides it and stops the addon.
 - **[Polestar](https://www.curseforge.com/wow/addons/polestar)**, which is optional, adds your next step and the townsfolk to the map. The map follows Polestar's own waypoints, which already use the shortest path. A route set in Shortest Path Forever won't show, so in `/polestar options`, **Integrations**, leave **Hand guiding to Shortest Path Forever** off.
 
 Not working? See [Troubleshooting](TROUBLESHOOTING.md).
@@ -83,7 +96,8 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 ## Is it safe?
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
-- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. Only your own PC can open the Companion.
+- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. The camera button saves its picture in your Pictures folder and sends it nowhere. Only your own PC can open the Companion, unless you turn on **Phone or tablet**.
+- **Phone or tablet** is off until you tick it. Then a device you let in by scanning the code can see the pages too, over your own network. It only shows: from there nothing can be pressed, updated or opened. The code works only while its window is open, and **Remove** in the same window puts a device out at once. What it shows travels your home network unencrypted, and never the internet, so leave it off on a network you share with strangers.
 - **It can also serve my other project**, the [Quill & Compass](https://cloudchaserxi.com/quill-and-compass/) guide. That stays off unless you tick **Use Quill & Compass** in the menu or set it up yourself. While it is on, that one web page may ask your PC for your class, race, sex, side, level, gold, professions and quest numbers, never your name. No other website gets an answer.
 - **Once a day it asks GitHub** whether there is a newer version. If there is, it downloads it from this page's releases and nowhere else, checks it against the checksum published with it, and swaps it in while the game is closed. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. To switch it off, right-click the plane and untick **Keep up to date**.
 - **It is not signed**, because that needs a paid certificate. Each helper is built by GitHub from the code on this page, not on my PC. The release lists its SHA-256, and `gh attestation verify "Set up Glasswright.exe" --repo CloudchaserXI/glasswright` confirms where it was built.
@@ -103,7 +117,7 @@ The Edge Panel takes its pages from the helper, so it only needs importing once.
 
 Uninstall **Cloudchaser Addons** in Windows' **Settings, Apps, Installed apps**, like any other program. **Remove Cloudchaser Addons** in the plane's menu does the same.
 
-It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the add-ons in the game and the settings the game saved for them. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
+It takes everything with it: the program and its folder, the **Start with Windows** entry, the Start menu entry, the phones and tablets you let in and their firewall rule, the add-ons in the game and the settings the game saved for them. Only pictures you saved with the camera button stay: they are yours, in Pictures, Glasswright. If you added the panel to an Edge, remove that in iCUE. The zip you downloaded is yours to delete.
 
 Deleted the folder by hand? The same Uninstall in Windows' list clears the rest.
 
@@ -115,7 +129,7 @@ To stop using only Glasswright, untick **Use Glasswright** in the menu instead.
 
 ## Licence
 
-Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans and Almendra, are under the SIL Open Font License.
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans and Almendra, are under the SIL Open Font License. Where the bosses stand on the maps of the old dungeons comes from [OpenMap](https://www.curseforge.com/wow/addons/openmap), under the MIT Licence, kept in `addon/Glasswright/Maps.lua`. What the bosses drop comes from [LibForeverLoot](https://github.com/Danpiel/LibForeverLoot), also under the MIT Licence, kept in `addon/Glasswright/Drops.lua`; the drops players saw in it are data from [Efficient Games](https://efficient.games), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The art was made with Google Gemini and the code with Claude, directed and tested by me.
 

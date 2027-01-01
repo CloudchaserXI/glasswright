@@ -6,7 +6,7 @@ using System.Text;
 
 public sealed class Strip
 {
-    public const string Version = "1.1.1";
+    public const string Version = "1.2.0";
     public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6, Rows = 6;
     static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
 
@@ -154,10 +154,18 @@ public sealed class Strip
 
     // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
     // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
-    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 } };
-    public bool OnThePanel(int file)
+    static readonly Dictionary<char, int> PictureColumn = new Dictionary<char, int> { { 'B', 4 }, { 'G', 2 }, { 'P', -1 }, { 'E', 4 }, { 'J', 4 } };
+    public bool OnThePanel(string wanted)
     {
-        string text, wanted = file.ToString();
+        string text;
+        if (string.IsNullOrEmpty(wanted) || wanted == "0") return false;
+        if (blocks.TryGetValue('E', out text))           // the map of a dungeon: its pieces, or a file of another add-on
+            foreach (var line in text.Split('\n'))
+            {
+                var cells = line.Split('\t');
+                if (cells[0] == "floor" && cells.Length > 2 && Array.IndexOf(cells[2].Split(','), wanted.StartsWith("AddOns/") ? "Interface/" + wanted : wanted) >= 0) return true;
+                if (cells[0] == "boss" && cells.Length > 8 && cells[8] == wanted) return true;      // its portrait
+            }
         foreach (char map in "AW")
             if (blocks.TryGetValue(map, out text))
                 foreach (var line in text.Split('\n'))
@@ -173,7 +181,7 @@ public sealed class Strip
                 {
                     var cells = line.Split('\t');
                     int at = list.Value >= 0 ? list.Value : cells[0] == "skill" ? 4 : 3;      // "P" has two kinds of line
-                    if (cells.Length > at && cells[at] == wanted && file > 0) return true;
+                    if (cells.Length > at && cells[at] == wanted) return true;
                 }
         return false;
     }
@@ -199,6 +207,7 @@ public sealed class Strip
     public string Json(string status, string pictures, bool touch, string newer, DateTime now, string waiting = null, bool edge = false, bool off = false)
     {
         var sb = new StringBuilder("{\"app\":\"glasswright\",\"status\":").Append(Quote(status)).Append(",\"helper\":").Append(Quote(Version)).Append(",\"pictures\":").Append(Quote(pictures ?? "")).Append(",\"touch\":").Append(Bool(touch)).Append(",\"newer\":").Append(Quote(newer ?? "")).Append(",\"waiting\":").Append(Quote(waiting ?? "")).Append(",\"edge\":").Append(Bool(edge)).Append(",\"live\":").Append(Bool(Live(now) && !off));
+        sb.Append(",\"clock\":").Append((long)(now.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds);      // this PC's own, which a phone's may not match
         if (off) return sb.Append(",\"blocks\":{}}").ToString();
         if (frame != null)
         {

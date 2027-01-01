@@ -15,7 +15,7 @@ public static class Server
     static TcpListener listener;
     public static void Stop() { if (listener != null) try { listener.Stop(); } catch (SocketException) { } }
 
-    public static void Start(Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    public static void Start(Func<string> json, Func<string, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
     {
         listener = new TcpListener(IPAddress.Loopback, Port);     // loopback: other devices cannot connect
         listener.Start();
@@ -49,7 +49,7 @@ public static class Server
     static readonly Regex Name = new Regex(@"^(/[a-z0-9_-]+)*/[a-z0-9_-]+\.(html|css|js|jpg|png|svg|webp|woff2)$", RegexOptions.IgnoreCase);
     public static Func<string, byte[]> Inside;                      // where the same files come from when they travel inside the program
     public static bool HasPanel { get { return Inside != null || File.Exists(Path.Combine(Folder, "index.html")); } }
-    static byte[] Page(string path, out string type)
+    public static byte[] Page(string path, out string type)
     {
         type = null;
         if (path == "/") path = "/index.html";
@@ -70,10 +70,10 @@ public static class Server
         return page;
     }
 
-    static void Answer(TcpClient client, Func<string> json, Func<int, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    // The lines of what was asked, up to the empty one.
+    public static string[] Request(Stream stream) { byte[] rest; return Request(stream, out rest); }
+    static string[] Request(Stream stream, out byte[] rest)
     {
-        client.ReceiveTimeout = client.SendTimeout = 3000;
-        var stream = client.GetStream();
         var buffer = new byte[8192];
         int n = 0;
         while (n < buffer.Length)
@@ -83,14 +83,43 @@ public static class Server
             n += got;
             if (Encoding.ASCII.GetString(buffer, 0, n).Contains("\r\n\r\n")) break;
         }
-        var lines = Encoding.ASCII.GetString(buffer, 0, n).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        string text = Encoding.ASCII.GetString(buffer, 0, n);
+        int end = text.IndexOf("\r\n\r\n");
+        rest = new byte[end < 0 ? 0 : n - end - 4];                     // the beginning of what was sent along
+        Array.Copy(buffer, n - rest.Length, rest, 0, rest.Length);
+        return (end < 0 ? text : text.Substring(0, end + 4)).Split(new[] { "\r\n" }, StringSplitOptions.None);
+    }
+    // What was sent along, whole, or null if it is too much or does not all come.
+    static byte[] Along(Stream stream, byte[] rest, int length)
+    {
+        if (length < rest.Length || length > Album.Most) return null;
+        var all = new byte[length];
+        int n = rest.Length;
+        Array.Copy(rest, all, n);
+        while (n < length)
+        {
+            int got = stream.Read(all, n, length - n);
+            if (got <= 0) return null;
+            n += got;
+        }
+        return all;
+    }
+
+    static void Answer(TcpClient client, Func<string> json, Func<string, byte[]> art, Func<int, string> press, Action update, Action edge = null, Func<string> guide = null)
+    {
+        client.ReceiveTimeout = client.SendTimeout = 3000;
+        var stream = client.GetStream();
+        byte[] rest;
+        var lines = Request(stream, out rest);
         var request = lines[0].Split(' ');
         string origin = null, host = "";
         bool asked = false;
+        int length = 0;
         foreach (var line in lines)
         {
             if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase)) origin = line.Substring(7).Trim();
             if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) host = line.Substring(5).Trim().Split(':')[0].ToLowerInvariant();
+            if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) int.TryParse(line.Substring(15).Trim(), out length);
             if (line.StartsWith("X-Glasswright:", StringComparison.OrdinalIgnoreCase)) asked = true;       // a plain form or link on a website cannot send this
         }
         string status = "404 Not Found", kind = "application/json; charset=utf-8", keep = "no-store";
@@ -101,15 +130,14 @@ public static class Server
         else if (request[0] == "GET" && request.Length > 1)
         {
             string path = request[1].Split('?')[0];
-            int file;
             string type;
             byte[] page = Page(path, out type);
             if (page != null) { status = "200 OK"; body = page; kind = type; keep = "no-cache"; }
             else if (path == "/glasswright") { status = "200 OK"; body = Encoding.UTF8.GetBytes(json()); }
             else if (path == "/quill" && guide != null) { status = "200 OK"; body = Encoding.UTF8.GetBytes(guide()); }
-            else if (path.StartsWith("/glasswright/art/") && int.TryParse(path.Substring("/glasswright/art/".Length), out file))
+            else if (path.StartsWith("/glasswright/art/"))
             {
-                var picture = art(file);
+                var picture = art(path.Substring("/glasswright/art/".Length));
                 if (picture != null) { status = "200 OK"; body = picture; kind = "image/png"; keep = "max-age=86400"; }
             }
         }
@@ -120,6 +148,12 @@ public static class Server
         }
         else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/update") { update(); status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"ok\"}"); }
         else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/edge" && edge != null) { edge(); status = "200 OK"; body = Encoding.UTF8.GetBytes("{\"said\":\"ok\"}"); }
+        else if (request[0] == "POST" && request.Length > 1 && asked && request[1] == "/glasswright/picture")
+        {
+            string kept = null;
+            try { kept = Album.Keep(Along(stream, rest, length), DateTime.Now); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            status = "200 OK"; body = Encoding.UTF8.GetBytes(kept == null ? "{\"said\":\"no\"}" : "{\"said\":\"ok\",\"name\":\"" + kept + "\"}");
+        }
         var head = "HTTP/1.1 " + status + "\r\nContent-Type: " + kind + "\r\nContent-Length: " + body.Length
             + "\r\nCache-Control: " + keep + "\r\nConnection: close\r\n";
         if (allowed) head += "Access-Control-Allow-Origin: " + (origin ?? "*") + "\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Allow-Headers: X-Glasswright\r\nVary: Origin\r\n";

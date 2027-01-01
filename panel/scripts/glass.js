@@ -135,42 +135,93 @@ window.Glass = (function () {
     }).join("");
   }
 
-  /* Breaks in a window, from the rim inwards: amount goes from 0 (none) to 1. The same wear always gives the same breaks. */
-  //          rim x, y, heading, length, width, and the wear at which it starts
-  var BREAKS = [[462, 98, 2.35, 200, 15, 0], [4, 318, .42, 180, 14, .2], [392, 660, -1.85, 170, 14, .4], [516, 392, 2.75, 165, 13, .58], [92, 78, 1.0, 180, 13, .74]];
-  var CHIP = "M418 40L402 84L436 92L424 128L470 142L488 178L540 168V20Z";      // the piece that has fallen out at the worst wear
-  var broken = BREAKS.map(function (k, n) {
-    var r = dice(90 + n * 13);
-    function run(x, y, heading, length, width) {
-      var line = [[x, y]], turn = r() < .5 ? 1 : -1, gone = 0;
-      while (gone < length) {
-        var step = 20 + r() * 34, way = heading + turn * (.28 + r() * .5);
-        turn = -turn; gone += step; x += Math.cos(way) * step; y += Math.sin(way) * step; line.push([x, y]);
-      }
-      return { line: line, width: width };
-    }
-    var main = run(k[0], k[1], k[2], k[3], k[4]), at = main.line[2];
-    return { from: k[5], main: main, fork: run(at[0], at[1], k[2] + (n % 2 ? -.95 : .95), k[3] * .42, k[4] * .6) };
-  });
-  function gash(run, share) {                // a jagged gap, wide at the rim and closing to a point, lit along one edge
-    var end = share * (run.line.length - 1), pts = run.line.slice(0, Math.floor(end) + 1), i = Math.floor(end), t = end - i, next = run.line[i + 1];
-    if (t > .05 && next) pts.push([run.line[i][0] + t * (next[0] - run.line[i][0]), run.line[i][1] + t * (next[1] - run.line[i][1])]);
-    if (pts.length < 2) return "";
-    var one = [], two = [];
-    pts.forEach(function (p, j) {
-      var q = pts[Math.min(j + 1, pts.length - 1)], o = pts[Math.max(j - 1, 0)], dx = q[0] - o[0], dy = q[1] - o[1], d = Math.hypot(dx, dy) || 1;
-      var w = run.width * Math.min(1, .35 + share) * (1 - Math.pow(j / (pts.length - 1), 1.8)) / 2;
-      one.push((p[0] - dy / d * w).toFixed(1) + " " + (p[1] + dx / d * w).toFixed(1)); two.push((p[0] + dy / d * w).toFixed(1) + " " + (p[1] - dx / d * w).toFixed(1));
-    });
-    return '<path d="M' + one.join("L") + "L" + two.slice().reverse().join("L") + 'Z" fill="#06070a" stroke="#06070a" stroke-width="2.5"/><path d="M' + one.join("L") + '" stroke="#f3f7f8" stroke-width="2"/>';
+  /* What the window does while its owner rests at an inn or in a city: something small that belongs to the painting, in its 520 by 664.
+     By a campfire it does the same, with the fire's own light playing up the glass from below.
+     Everything moves by itself in the style sheet, and only by fading, sliding or turning. */
+  var NIGHTS = {
+    ROGUE: [[497, 453, 5, 13], [270, 574, 5, 11], [139, 529, 4, 8], [215, 630, 9, 15], [169, 608, 5, 8], [83, 587, 11, 24]],      // the windows of the town
+    MAGE: [[56, 204], [410, 153], [464, 221], [66, 432], [426, 481]], SHAMAN: [[60, 120], [130, 70], [215, 52], [330, 60], [452, 96], [76, 240], [48, 330], [478, 330], [180, 150]]
+  };
+  // The fire pit and the thorns stand on the floor the warlock's circle is drawn on, so the circle stops where they are.
+  var PIT = '<mask id="pit" maskUnits="userSpaceOnUse" x="0" y="0" width="520" height="664"><path fill="#fff" d="M0 0H520V664H0Z"/><path d="M158 440H362L340 521L343 526L340 533L330 531Q325 546 339 562Q347 558 351 565Q351 581 335 583Q311 578 310 543L309 536Q290 546 268 548L270 582L272 598L250 600L249 583L252 548Q230 546 210 536Q209 578 188 583Q169 581 168 568Q172 559 181 562Q195 546 188 532L178 527L180 515L184 513Z"/>' +
+    '<path fill="none" stroke="#000" stroke-width="9" d="M78 612Q92 640 112 664M88 624Q124 600 152 621Q176 650 204 639M520 578Q446 590 434 612Q414 642 384 664M434 612Q386 594 352 624Q326 650 310 636"/></mask>';
+  function rest(cls, camp) {
+    var s = "", r = dice(23), i, n;
+    function late(k, of, every) { return ' style="animation-delay:' + (-every * k / of - r()).toFixed(1) + 's"'; }
+    function star(x, y, size, k, of) { return '<g transform="translate(' + x + " " + y + ')"><path class="star"' + late(k, of, 5) + ' d="M0-' + size + "Q" + size * .12 + "-" + size * .12 + " " + size + " 0Q" + size * .12 + " " + size * .12 + " 0 " + size + "Q-" + size * .12 + " " + size * .12 + " -" + size + " 0Q-" + size * .12 + "-" + size * .12 + " 0-" + size + 'Z"/></g>'; }
+    function embers(x, y, wide, count, name) { for (n = "", i = 0; i < count; i++) n += '<g transform="translate(' + (x + (r() - .5) * wide).toFixed(0) + " " + (y + r() * 14).toFixed(0) + ')"><circle class="' + name + '"' + late(i, count, 6) + ' r="' + (2 + r() * 2).toFixed(1) + '"/></g>'; return n; }
+    if (cls === "ROGUE") s = NIGHTS.ROGUE.map(function (w, k) { return '<g transform="translate(' + w[0] + " " + w[1] + ')"><g class="lamp" style="animation-delay:' + (k * .9 + .3).toFixed(1) + 's"><ellipse rx="' + w[2] * 5 + '" ry="' + w[3] * 3 + '" fill="url(#halo)"/><rect x="-' + w[2] + '" y="-' + w[3] + '" width="' + 2 * w[2] + '" height="' + 2 * w[3] + '" rx="' + w[2] * .8 + '" fill="#ffd98a" opacity=".62"/></g></g>'; }).join("");
+    else if (cls === "MAGE") s = NIGHTS.MAGE.map(function (w, k) { return star(w[0], w[1], 27, k, 5); }).join("") + embers(150, 210, 60, 5, "ember");
+    else if (cls === "SHAMAN") s = NIGHTS.SHAMAN.map(function (w, k) { return star(w[0], w[1], 10 + k * 5 % 9, k, 9); }).join("");
+    else if (cls === "WARRIOR") s = '<ellipse cx="357" cy="470" rx="120" ry="110" fill="url(#halo)" class="breath"/>' + embers(357, 440, 80, 9, "ember");
+    else if (cls === "PRIEST") s = '<circle cx="260" cy="262" r="120" fill="url(#halo)" class="breath"/>' + embers(260, 530, 200, 8, "mote");
+    else if (cls === "HUNTER") for (i = 0; i < 11; i++) s += '<g transform="translate(' + (50 + r() * 300).toFixed(0) + " " + (400 + r() * 190).toFixed(0) + ')"><g class="fly"' + late(i, 11, 9) + '><circle r="13" fill="url(#halo)"/><circle r="2.6" fill="#fffbd0"/></g></g>';
+    else if (cls === "PALADIN") { for (i = 0; i < 12; i++) n = (n || "") + '<path transform="rotate(' + i * 30 + ')" d="M-9-118L0-330L9-118Z"/>'; s = '<g transform="translate(260 260)" fill="#fff0c0" opacity=".34"><g class="turn">' + n + "</g></g>"; }
+    else if (cls === "WARLOCK") s = PIT + '<g mask="url(#pit)"><g transform="translate(260 588) scale(1 .27)" fill="none" stroke="#b9f58c"><g class="turn"><circle r="205" stroke-width="5" stroke-dasharray="60 14 8 14"/><circle r="172" stroke-width="3"/><path stroke-width="3" d="M0-172L149 86H-149ZM0 172L-149-86H149Z"/></g></g></g>';
+    else if (cls === "DRUID") for (i = 0; i < 6; i++) s += '<g transform="translate(' + (70 + i * 72) + ' 0)"><image class="leaf"' + late(i, 6, 12) + ' href="art/druid-leaf.webp" width="34" height="34"/></g>';
+    if (camp) s = '<rect class="hearth" width="520" height="664" fill="url(#hearth)"/><rect class="hearth two" width="520" height="664" fill="url(#hearth)"/>' + s + embers(260, 640, 420, 14, "ember");
+    return s && '<svg viewBox="0 0 520 664" width="520" height="664"><defs>' + (camp ? '<radialGradient id="hearth" gradientUnits="userSpaceOnUse" cx="260" cy="690" r="520"><stop offset="0" stop-color="#ffb44a" stop-opacity=".56"/><stop offset=".45" stop-color="#ff8a2a" stop-opacity=".17"/><stop offset="1" stop-color="#ff7a20" stop-opacity="0"/></radialGradient>' : "") + '<radialGradient id="halo"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".75"/><stop offset=".4" stop-color="#ffc860" stop-opacity=".28"/><stop offset="1" stop-color="#ffb040" stop-opacity="0"/></radialGradient></defs>' + s + "</svg>";
   }
-  function cracks(amount) {
-    var s = broken.map(function (b) {
-      var share = Math.min(1, (amount - b.from) / .3);
-      return share > 0 ? (share > .5 ? gash(b.fork, (share - .5) * 2) : "") + gash(b.main, share) : "";
-    }).join("");
-    if (amount > .8) s += '<path d="' + CHIP + '" fill="#101317" stroke="#06070a" stroke-width="7"/><path d="' + CHIP + '" stroke="#f3f7f8" stroke-width="2"/>';
-    return s && '<svg viewBox="0 0 520 664" width="520" height="664" fill="none" stroke-linejoin="miter" clip-path="url(#arch)">' + s + "</svg>";
+
+  /* Worn armour breaks the window, piece by piece and never across the lead: amount goes from 0 (none) to 1. First a piece splits,
+     then it shatters from one point, and at the worst some of it has fallen out. The same wear always gives the same breaks. */
+  // The pieces of glass in each painted window, in the order they go. Written by tools/panes.py.
+  var PANES = {
+    DRUID: "315,75 332,87 356,90 361,83 372,81 394,44 395,38 324,38|170,602 164,602 164,606 145,604 140,606 140,612 134,612 133,617 108,626 108,634 116,636 132,648 143,649 158,620 164,618 169,612|116,39 116,45 142,87 154,90 160,86 172,85 179,92 186,92 188,84 184,78 190,73 192,58 185,38|366,567 362,576 362,581 366,582 366,587 370,588 365,590 365,596 374,603 402,604 402,599 398,594 410,583 410,578 388,575 376,568|460,158 440,159 431,174 431,180 437,185 441,196 448,201 461,198|256,618 258,624 276,631 287,630 288,634 298,637 304,637 310,624 308,617 290,606 284,600 278,600 276,602 272,612|328,597 329,609 332,613 338,613 338,616 346,616 356,637 384,634 394,630 394,624 376,614 366,604 358,602 350,604 334,596|306,634 306,640 320,650 326,650 352,640 352,634 345,626 328,618 322,612 318,612 312,618 310,630",
+    HUNTER: "400,43 393,44 354,95 354,100 376,122 382,122 436,78 436,72|299,550 272,546 263,542 230,544 192,555 190,562 216,572 220,572 223,569 240,568 240,574 250,574 250,570 255,570 270,562 297,556|48,138 51,151 62,169 60,171 51,170 52,178 58,194 82,216 105,216 114,162 54,138|408,304 386,290 368,295 340,292 311,314 310,320 328,352 334,354 342,354 408,309|115,348 118,368 126,384 122,386 124,399 133,410 145,413 179,408 196,372 194,366 178,354 159,356 138,348|191,47 151,68 151,74 192,128 198,129 220,117 220,110 196,47|362,258 389,283 404,280 430,280 450,268 456,258 460,250 459,242 456,240 435,240 458,224 458,218 368,220|75,252 75,256 79,261 94,270 118,269 133,275 139,275 158,258 152,220 92,218 86,235|428,155 421,156 362,179 368,216 440,216 438,190|112,304 112,310 174,352 205,350 217,324 216,318 194,304 172,282 142,282 125,297|120,43 86,71 84,78 128,114 135,116 160,92 160,87 126,44|442,79 436,79 406,104 406,109 430,148 438,148 476,132 476,127 466,110|114,109 96,136 92,152 152,176 160,176 172,156 172,150 120,109|78,79 44,124 44,132 81,148 90,148 112,110 113,104 84,80|314,419 282,417 261,426 232,431 231,436 256,442 272,450 296,449 300,442 314,430",
+    MAGE: "353,620 353,626 358,637 374,644 422,644 436,638 433,628 420,615 382,614|344,123 338,123 337,118 328,118 298,128 294,158 300,174 327,170 330,166 337,166 338,162 352,158 352,144 350,136 347,136 344,130|144,440 119,429 78,436 78,444 71,444 68,457 69,472 74,472 76,476 100,482 105,484 106,488 114,488 126,468 142,453|114,226 105,227 94,234 86,234 86,240 90,242 96,250 81,264 81,271 87,277 104,281 117,257|98,638 100,644 168,644 178,642 180,634 116,618 112,620|183,535 193,535 220,542 223,540 224,532 240,526 240,523 248,520 248,514 240,514 236,510 218,506 207,506 202,516 194,520 185,527|426,519 428,532 436,533 442,540 463,544 466,548 480,550 480,522 464,517 439,516|236,220 230,220 214,233 192,244 190,257 192,258 189,259 189,266 195,280 200,280 229,263 230,258 242,254 241,230|258,627 250,624 246,611 234,611 188,630 186,638 204,638 204,634 212,638 252,638 257,637|116,579 94,584 90,582 90,577 78,577 76,581 72,581 57,592 56,598 50,598 43,606 43,611 102,611 102,596 106,590 116,585|312,594 273,592 274,618 318,616|212,460 216,480 213,499 234,506 248,506 244,468",
+    PALADIN: "318,618 318,624 332,639 363,645 388,645 406,652 462,645 480,640 480,634 446,628 418,626 394,617|80,78 80,82 120,122 200,192 206,192 206,187 173,130 128,62|478,120 472,120 408,163 408,168 420,190 439,186 480,169|93,610 86,584 68,585 40,594 40,598 55,606 81,611|120,347 108,329 102,328 26,358 24,364 53,395 58,395 118,354|316,330 316,335 347,390 388,450 394,450 416,435 413,412 397,412 394,408 393,401 380,391 372,376 320,330|190,636 191,642 216,643 254,652 326,640 326,634 313,619 298,616 264,619 230,616 207,618|261,42 268,172 274,172 292,108 302,52|472,262 350,268 350,274 386,284 392,284 394,281 398,286 411,291 456,299 470,280|375,532 376,569 384,576 411,577 426,568 444,564 456,556 471,551 471,546 414,532|59,180 52,218 108,230 174,238 174,232 80,186|212,28 206,28 173,48 173,54 186,83 200,111 226,106|392,452 392,458 412,487 419,487 450,476 473,477 473,472 439,438 416,434|466,350 454,364 452,369 444,378 440,379 440,384 478,410 484,410 501,366 501,362 474,350|235,348 230,348 198,414 198,420 214,426 216,430 214,450 219,450 224,429",
+    PRIEST: "62,112 38,184 37,192 90,207 90,112|444,556 449,573 454,610 469,610 474,602 484,568 484,557|456,112 429,112 430,205 434,205 483,184 483,180|79,557 40,557 50,600 56,600 66,588 79,562|191,313 185,312 126,329 95,342 94,386 102,386 117,407 122,407 127,402 136,383 138,381 146,382 194,323|430,354 429,408 438,416 430,428 430,441 466,442 487,379 486,372 436,354|258,47 252,47 192,66 202,107 258,107|100,112 100,116 140,155 206,209 212,209 216,206 201,142 188,112|421,112 332,112 304,174 300,192 312,198 318,198 322,195 348,188 355,182 360,166 366,161 382,156 418,118 421,117|32,275 48,366 54,367 88,354 90,276|430,274 429,350 474,364 489,276|49,199 30,259 28,270 89,270 90,210|89,446 49,447 28,508 28,514 54,528 60,528 76,511 78,492 70,486 74,478 84,474 86,464 90,458|425,207 414,209 346,240 350,258 371,261 388,274 422,272 425,270|90,357 80,358 32,378 32,386 50,442 75,442 80,432 80,424 90,416",
+    ROGUE: "194,28 180,30 147,44 119,46 104,50 103,108 152,110 210,107 207,65|283,557 258,558 243,587 243,610 248,618 253,618 286,584 290,576 290,571|40,226 41,254 29,286 28,304 33,309 47,315 57,332 96,329 97,227|353,152 346,169 348,200 346,224 374,241 380,241 395,234 418,238 416,166 386,164 358,152|442,386 442,395 468,420 477,426 483,426 490,406 490,396 486,377 464,376|358,53 338,42 310,34 302,42 286,50 264,56 238,68 212,72 214,106 268,107 272,109 286,107 346,107 352,90|65,562 59,562 38,608 38,616 66,614|166,397 150,407 149,412 145,418 141,447 152,452 167,462 178,467 186,467 200,446 202,435 194,428 180,424 184,414 183,407 173,398|201,228 202,236 209,250 215,256 224,272 227,273 238,298 254,294 258,285 270,276 293,274 306,254 306,249 276,246 242,228 230,226|172,173 158,174 132,183 102,182 102,218 106,224 106,230 136,229 152,236 160,236 174,230 172,204|159,114 160,128 165,149 175,168 189,166 208,158 236,156 266,138 281,136 281,129 274,112|360,56 352,107 365,110 366,108 410,108 417,106 418,91 420,89 420,84 418,82 416,67|102,114 102,180 132,182 158,172 172,171 172,166 160,138 156,113|319,501 319,496 296,452 284,454 273,465 267,462 263,452 256,452 253,460 238,480 238,485 264,502 297,506|96,411 71,414 59,412 40,424 40,438 60,469 86,463 90,460 96,450",
+    SHAMAN: "428,86 410,87 388,96 376,122 363,138 366,164 384,186 418,182 444,166 468,160 466,147 444,119|58,545 51,546 38,556 38,562 42,562 29,574 26,580 26,587 32,587 34,584 35,588 63,588 64,576 62,552|88,123 72,138 52,168 50,180 66,188 74,195 94,202 130,202 134,178 122,149 93,123|497,542 482,534 466,532 466,540 457,552 457,576 470,576 476,564 492,556 501,555|52,339 32,378 32,384 53,402 74,414 84,422 89,422 97,418 110,406 131,398 128,384 108,338 85,340|460,302 453,298 406,301 372,319 372,324 386,350 403,370 424,374 448,341|286,584 264,585 254,588 250,592 234,590 234,605 242,614 246,628 276,626 277,616 286,606|356,105 336,102 304,92 262,98 238,114 206,126 210,152 212,156 238,153 264,156 288,148 302,152 325,152 342,138 350,126|256,96 205,78 184,76 144,87 100,90 80,96 79,101 96,125 110,134 118,144 127,144 154,134 226,119 255,102|151,276 140,275 116,279 94,278 80,300 46,327 44,336 64,339 101,338 112,336 134,326 158,320 159,306 152,288|76,198 69,214 54,236 52,252 92,275 118,278 146,274 153,256 152,240 146,227 134,214 131,206 98,204|380,226 374,226 364,242 346,253 342,263 342,276 334,292 334,298 348,310 353,310 365,318 372,318 406,301 392,254 390,236|382,400 378,406 381,457 394,464 399,464 408,452 416,448 427,444 444,445 442,428 430,406 400,406 386,400|203,127 175,129 142,138 124,146 124,151 138,182 142,182 164,194 188,194 193,182 208,162 208,150|167,323 152,322 112,336 119,362 134,396 187,389 183,354",
+    WARLOCK: "242,74 242,80 254,96 258,106 270,114 272,118 280,120 320,109 344,107 348,101 353,101 368,71 370,58 356,54 299,50 286,54|316,603 303,592 290,590 270,592 266,598 252,599 250,606 248,608 246,618 261,623 280,620 294,622 296,618 298,621 306,620 312,618|38,216 38,222 30,232 30,244 52,248 60,261 70,266 72,274 103,272 103,257 94,235 74,229 54,216|472,340 470,341 471,364 462,364 462,370 482,380 483,382 492,380 492,366 494,362 494,357 492,356 491,340|212,181 199,192 190,204 182,220 181,238 184,242 212,247 222,256 258,260 262,250 262,234 257,214 260,192 220,180|430,198 424,224 425,234 430,236 430,242 424,251 422,268 464,262 480,253 492,250 488,232 480,222 480,214 460,208 446,200|394,548 395,554 412,565 418,572 456,575 463,572 464,553 434,545|332,194 314,180 306,180 280,190 264,192 259,204 259,216 273,246 296,246 316,238 336,238 343,220 343,214|98,87 98,114 103,118 136,126 138,116 130,107 125,96 112,89|170,490 154,495 149,502 146,520 150,521 154,537 170,536 179,534 177,522 182,515 182,509|181,304 180,324 184,325 176,340 176,346 191,348 198,354 206,356 221,336 221,328 216,315 215,307 202,302|65,156 56,158 42,173 34,196 33,211 40,212 40,200 48,182 56,201 56,214 62,214 75,205 94,198 88,182 78,168|378,442 378,478 397,479 406,462 406,448 402,444 393,444 389,446 388,442|74,276 72,294 72,315 82,321 84,333 96,338 103,338 103,274|326,556 326,560 330,566 336,566 342,562 347,564 350,568 352,575 388,577 412,570 412,566 400,558 382,552 362,550",
+    WARRIOR: "134,70 134,76 148,99 154,102 175,102 182,107 190,107 199,99 236,76 236,71 222,58 185,42 172,32 166,32 156,50|284,479 264,490 264,495 273,515 282,525 291,525 291,520 286,513 285,504 296,496 296,490 290,479|448,192 416,192 388,182 364,186 348,209 323,228 323,246 338,250 366,249 380,256 393,252 408,238 421,230 426,222 441,210 448,198|244,312 243,247 239,242 213,242 183,254 158,255 138,263 138,268 147,286 156,296 172,296 192,290 214,306 224,306 238,312|465,76 445,71 410,55 403,55 393,59 378,72 342,79 340,85 357,96 374,98 404,94 426,98 454,92 465,82|350,104 316,114 294,129 276,136 270,142 266,160 267,178 278,180 308,175 318,170 338,166 350,156 364,152 362,140 353,120|159,130 150,160 150,166 158,174 164,177 180,178 212,188 249,188 252,158 249,144 244,136 218,128 184,129 168,127|77,197 80,209 92,226 98,244 122,262 134,264 154,254 184,252 196,246 196,231 172,218 156,198 134,194 98,200|276,310 302,302 326,284 336,289 352,292 369,279 378,262 378,255 365,251 336,252 306,242 278,242 276,252|444,286 444,308 448,321 454,327 466,327 470,320 492,322 494,320 492,310 481,300 474,290|351,96 343,90 334,79 316,74 272,76 262,106 262,121 274,132 280,132 298,125 319,111 351,100|268,76 255,73 241,76 194,106 194,110 214,124 238,132 245,132 258,120 261,104 268,87|250,222 248,192 216,190 194,194 174,193 161,196 162,204 172,216 194,228 200,227 219,231 238,230 246,228|420,100 395,96 376,100 354,100 353,114 364,136 367,151 378,152 389,141 406,136 410,120 420,104|176,400 176,404 179,408 184,408 190,417 196,420 211,419 212,412 224,416 233,412 230,404 204,391 183,389 181,399"
+  };
+  var shards = {};
+  function shatter(points, seed) {           // one piece: where it was struck, the cracks out to the lead, and the shards between them
+    var r = dice(seed), P = points.split(" ").map(function (p) { return p.split(",").map(Number); }), cx = 0, cy = 0, n = 7 + Math.floor(r() * 3), a = r() * 7, rays = [], k;
+    P.forEach(function (p) { cx += p[0] / P.length; cy += p[1] / P.length; });
+    var o = P[Math.floor(r() * P.length)]; cx += (o[0] - cx) * .28; cy += (o[1] - cy) * .28;
+    function edge(t) {                       // where a line from the middle meets the lead, and on which side of the piece
+      var dx = Math.cos(t), dy = Math.sin(t), best = null;
+      P.forEach(function (p, i) {
+        var q = P[(i + 1) % P.length], ex = q[0] - p[0], ey = q[1] - p[1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-6) return;
+        var u = ((p[0] - cx) * ey - (p[1] - cy) * ex) / d, v = ((p[0] - cx) * dy - (p[1] - cy) * dx) / d;
+        if (u > 0 && v >= 0 && v <= 1 && (!best || u > best.u)) best = { u: u, i: i, x: cx + dx * u, y: cy + dy * u };
+      });
+      return best;
+    }
+    for (k = 0; k < n; k++) {
+      var t = a + (k + (r() - .5) * .62) * Math.PI * 2 / n, e = edge(t); if (!e) continue;
+      var line = [[cx, cy]], bends = 2, b, w = 0;
+      for (b = 1; b <= bends; b++) { w = (r() - .5) * .13 * e.u; line.push([cx + (e.x - cx) * b / (bends + 1) - Math.sin(t) * w, cy + (e.y - cy) * b / (bends + 1) + Math.cos(t) * w]); }
+      line.push([e.x, e.y]); rays.push({ line: line, i: e.i, t: t });
+    }
+    return { P: P, rays: rays, facets: rays.map(function (one, k) {
+      var two = rays[(k + 1) % rays.length], rim = [], i = one.i, guard = 0, turn = ((two.t - one.t) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2), sum = 0;
+      P.forEach(function (p, m) { var q = P[(m + 1) % P.length]; sum += p[0] * q[1] - q[0] * p[1]; });
+      if (sum > 0) while (i !== two.i && guard++ < 40) { i = (i + 1) % P.length; rim.push(P[i]); } else while (i !== two.i && guard++ < 40) { rim.push(P[i]); i = (i + P.length - 1) % P.length; }
+      return { shape: one.line.concat(rim, two.line.slice().reverse()), sides: [one.line, two.line], tone: r(), falls: r(), chip: .22 + r() * .3 };
+    }) };
+  }
+  function way(pts) { return "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L"); }
+  function cracks(amount, cls) {
+    if (!PANES[cls] || !(amount > 0)) return "";
+    var all = shards[cls] = shards[cls] || PANES[cls].split("|").map(function (p, k) { return shatter(p, 31 * k + cls.length * 7 + 3); }), s = "";
+    all.forEach(function (b, k) {
+      var share = (amount - k / all.length * .86) / .2, gone = Math.max(0, Math.min(1, (amount - .55 - k * .05) / .3)) * .62; if (share <= 0) return;
+      var whole = share > .5, half = Math.floor(b.rays.length / 2), rays = whole ? b.rays : [b.rays[0], b.rays[half]].concat(share > .25 ? [b.rays[1]] : []), dark = "", fine = "", glint = "", lost = "", rim = "";
+      b.facets.forEach(function (f, n) {
+        if (whole && f.falls < gone) { lost += way(f.shape) + "Z"; f.sides.forEach(function (l) { rim += way(l); }); return; }
+        var t = whole ? f.tone : n < half ? .8 : .3;
+        s += '<path d="' + way(f.shape) + 'Z" fill="' + (t > .5 ? "#fff" : "#04060a") + '" opacity="' + (Math.abs(t - .5) * (whole ? .5 : .28)).toFixed(3) + '"/>';
+        if (whole && f.tone > .42) { var c = f.chip, one = f.sides[0], two = f.sides[1], at = function (l) { var q = l[1], z = l[0]; return [z[0] + (q[0] - z[0]) * c * 2.2, z[1] + (q[1] - z[1]) * c * 2.2]; }; fine += way([at(one), at(two)]); }
+      });
+      rays.forEach(function (l) { dark += way(l.line); glint += way(l.line.map(function (p) { return [p[0] + .9, p[1] + .9]; })); });
+      s += '<path d="' + glint + '" stroke="#fff" stroke-opacity=".62" stroke-width=".9"/><path d="' + dark + '" stroke="#05070b" stroke-opacity=".82" stroke-width="1.25"/>' + (fine ? '<path d="' + fine + '" stroke="#fff" stroke-opacity=".42" stroke-width=".8"/>' : "");
+      if (lost) s += '<path d="' + lost + '" fill="url(#beyond)" stroke="#05070b" stroke-width="1"/><path d="' + rim + '" stroke="#dfeaf0" stroke-opacity=".6" stroke-width="1.5"/><path d="' + rim + '" stroke="#05070b" stroke-width=".7" transform="translate(.8 .9)"/>';
+    });
+    return '<svg viewBox="0 0 520 664" width="520" height="664" fill="none" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#arch)"><defs><linearGradient id="beyond" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="664"><stop stop-color="#1a2230"/><stop offset=".6" stop-color="#0b0f16"/><stop offset="1" stop-color="#050709"/></linearGradient></defs>' + s + "</svg>";
   }
 
   // ---------------------------------------------------------------- the map
@@ -310,5 +361,5 @@ window.Glass = (function () {
     if (on) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = 3; g.shadowColor = p.accent; g.shadowBlur = 12; g.stroke(); g.restore(); }
   }
 
-  return { accent: accent, palette: palette, parts: parts, cracks: cracks, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
+  return { accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
 })();

@@ -1,5 +1,26 @@
 # Changes
 
+## 1.2.0 (1 January 2027)
+- Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.
+- Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.
+- Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.
+- Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.
+- Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.
+- Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.
+- Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.
+- Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.
+- Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.
+- New mail: a badge with an envelope at the top while something waits in your mailbox.
+- Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.
+- Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
+- Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
+- Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
+- Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.
+- Map: near the edge of a map, your arrow stays clear of the buttons and the small map.
+- Diary: going in and out of a dungeon writes one line each way.
+- In the game, Glasswright has its own icon in the AddOn List and a button by the minimap. Point at it to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on. `/glasswright minimap` hides the button.
+- What's new: after an update the panel shows these notes once. The last few versions stay on the Session page.
+
 ## 1.1.1 (31 December 2026)
 - The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.
 - The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.

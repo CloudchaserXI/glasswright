@@ -47,9 +47,10 @@ static class Setup
 
             string from; Takeover.From(placeOf, out from);
             string older = Takeover.Program(from);
+            bool right = false;
             if (Home.Ready && Takeover.Ours(Home.Program, out there) && there == new Version(Strip.Version + ".0"))       // another build of this version, or a damaged one: put right
             {
-                Takeover.Close(placeOf, Home.Program); older = Home.Program;
+                Takeover.Close(placeOf, Home.Program); older = Home.Program; right = true;
             }
             Directory.CreateDirectory(Home.Shelf);
             File.WriteAllBytes(Home.Fresh, File.ReadAllBytes(Application.ExecutablePath));
@@ -68,7 +69,8 @@ static class Setup
             startWithWindows(Home.Program, start);
             Home.Shortcut();
             if (new_ && game != null) problem = Put(game, false);
-            if (!quiet && new_) Tell(came, game, problem);
+            if (right && problem == null && game != null) problem = Afresh(game);
+            if (!quiet && (new_ || problem != null)) Tell(came, game, problem);
         }
         if (edge)
             using (var above = new Form { TopMost = true, ShowInTaskbar = false })
@@ -97,6 +99,14 @@ static class Setup
         if (off) File.WriteAllText(at, "The helper does not look for new versions, so it does not update itself."); else if (File.Exists(at)) File.Delete(at);
     }
 
+    // The program was put right, so its add-ons are too. Null, or what went wrong in words for the screen.
+    static string Afresh(string game)
+    {
+        if (AddOns.Playing()) return "The game is open, so its add-ons stay as they are. Close the game and open this download once more.";
+        try { AddOns.Put(game, AddOns.Level(game), Path.Combine(Home.Folder, "add-ons before")); return null; }
+        catch (Exception e) { if (!AddOns.Usual(e)) throw; return "The add-ons could not be put in the game's folder:\n" + e.Message + "\n\nEverything there is as it was. Close the game and open this download once more."; }
+    }
+
     // Null, or what went wrong in words for the screen. While the game runs, what is there already waits until it is closed.
     public static string Put(string game, bool touch)
     {
@@ -110,7 +120,7 @@ static class Setup
         catch (Exception e)
         {
             if (!AddOns.Usual(e)) throw;
-            return "The add-ons could not be put in the game's folder:\n" + e.Message + "\n\nEverything there is as it was. Close the game, then choose Put the add-ons in the game from the plane icon's menu.";
+            return "The add-ons could not be put in the game's folder:\n" + e.Message + "\n\nEverything there is as it was. Close the game, then choose the Add-ons line in the plane icon's menu.";
         }
     }
 

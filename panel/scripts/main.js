@@ -2,15 +2,18 @@
    It only shows information, unless Touch buttons are switched on in the helper: then a button can ask the helper to press one key. */
 (function () {
   "use strict";
-  var VERSION = "1.1.1", FEED = "http://127.0.0.1:47841/glasswright", PROTOCOL = 2, ADDONS = "1.1.1";       // the last version in which the add-ons themselves changed
+  var VERSION = "1.2.0", PROTOCOL = 2, ADDONS = "1.2.0";       // the last version in which the add-ons themselves changed
   var MAP_W = 1554, MAP_H = 1036, VIEW_W, VIEW_H;            // the game's maps are 3 wide to 2 high
   function id(n) { return document.getElementById(n); }
+  var USED = false; try { USED = Object.keys(localStorage).some(function (k) { return k.indexOf("glasswright:") === 0; }); } catch (e) {}     // has this panel been here before?
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
   function put(n, html) { var e = id(n); if (e.shown !== html) { e.shown = html; e.innerHTML = html; } }     // redraw only what changed
 
   // The same panel comes in two editions. iCUE shows it on an Edge. The helper serves it as a page of its own for any other screen, and there
   // it keeps its own settings and, on a screen of the usual shape, uses the tall layout.
-  var ALONE = location.port === "47841" || /[?&]companion/.test(location.search), tall = null;
+  // A phone or tablet at home gets the same page through an address of its own, which starts with its key. There the pages may scroll.
+  var PHONE = (/^\/[0-9a-f]{32}(?=\/)/.exec(location.pathname) || [""])[0], DEMO = window.glasswrightDemo, FEED = DEMO ? "demo" : (PHONE || "http://127.0.0.1:47841") + "/glasswright";      // DEMO: the one to try on the website, with invented characters and no helper
+  var ALONE = !!PHONE || location.port === "47841" || /[?&]companion/.test(location.search), tall = null, lean = false, wide = false, TAP = PHONE || DEMO ? "click" : "pointerdown";      // where a page scrolls, a finger put down may only be the start of that
 
   // ---------------------------------------------------------------- settings
   // iCUE makes each setting a global by name, and does not always say when one changes, so they are read afresh every time.
@@ -36,7 +39,8 @@
   // A picture from the player's own game, or a gem of glass until there is one.
   var MOODS = { mood1: "M13 28Q20 20 27 28", mood2: "M13 25.5H27", mood3: "M12 23.5Q20 32 28 23.5" };
   function pic(n) { n = String(n || "").replace("i:", ""); if (MOODS[n]) return '<i class="pic own"><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round"><circle cx="20" cy="20" r="14.5" fill="var(--a)" stroke="#07080b" stroke-width="3"/><path d="' + MOODS[n] + '" stroke="#07080b" stroke-width="3"/><circle cx="15" cy="16.5" r="2.1" fill="#07080b"/><circle cx="25" cy="16.5" r="2.1" fill="#07080b"/></svg></i>';
-    if (/^art:/.test(n)) return '<i class="pic own"><img src="art/' + n.slice(4) + '.webp"></i>'; if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + '" onerror="this.remove()">' : "") + "</i>"; }
+    if (/^art:/.test(n)) return '<i class="pic own"><img src="art/' + n.slice(4) + '.webp"></i>'; if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + (DEMO ? ".jpg" : "") + '">' : "") + "</i>"; }
+  document.addEventListener("error", function (e) { if (e.target.closest && e.target.closest(".pic,#face,#pins image")) e.target.remove(); }, true);
   function row(picture, name, value, note, count) { return '<div class="r">' + (picture === null ? "" : pic(picture)) + (count > 1 ? '<span class="many"><u>' + esc(name) + "</u><em>\u00d7" + count + "</em></span>" : "<span>" + esc(name) + "</span>") + (note ? "<small>" + esc(note) + "</small>" : "") + "<b>" + esc(value) + "</b></div>"; }
   function rows(list) { return list.map(function (r) { return row(null, r[0], r[1]); }).join(""); }
   // What to say in an empty box. If the add-on could not read that part (its letter is given), it says that instead.
@@ -61,17 +65,19 @@
   var scenes = {};
   function pictures() {
   scenes = {}; var from = tall ? "art/tall/" : "art/", mine = scenes;
-  glass.src = from + "glass.jpg";
-  ["quests", "bags", "crafting", "session"].forEach(function (p) {
+  glass.src = (lean ? "art/tall/" : from) + "glass.jpg";
+  if (!lean) ["quests", "bags", "crafting", "session"].forEach(function (p) {
     var i = new Image();
     i.onload = function () { if (scenes !== mine) return; scenes[p] = i; id(p).querySelectorAll(".glow,#hourglass").forEach(function (e) { e.style.visibility = "visible"; }); draw(); };
     i.src = from + "page-" + p + ".jpg";
   });
   }
   function panes() {
-    var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && scenes[page];
+    var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && !newsOpen && scenes[page];
     var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
-    if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { Glass.wall(wall, 2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, cls, scene || glass, lamp + side, !!scene, side, above, whole ? glass : null); });
+    if (lean) { if (whole) { var ww = parseInt(id("stage").style.width, 10), wh = parseInt(id("stage").style.height, 10), past = Math.min(0, (ww - wh * 16 / 9) / 2);      // the glass covers the screen, and what is past its sides is not seen
+      painted(wall, [cls, ww, wh].join(), function () { (wall.again = function (c, picture) { Glass.wall(c, ww, wh, cls, picture, ww / 2, false, past, past < 0 ? 0 : (wh - ww * 9 / 16) / 2, null); })(wall, glass); }); } }
+    else if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { var room = [2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, side, above], both = whole; (wall.again = function (c, picture, plain) { Glass.wall(c, room[0], room[1], cls, picture, lamp + room[2], !!scene, room[2], room[3], plain); })(wall, scene || glass, both ? glass : null); wall.from = [(scene || glass).src, glass.src]; });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
       if (!w) return;
@@ -97,7 +103,7 @@
     if (!open.length) open = [PAGES[0]];
     function has(k) { return open.some(function (p) { return p[0] === k; }); }
     // once on arriving and once on leaving, so a page picked by hand stays put
-    var now = !feed || !feed.live ? "" : (feed.vendor || feed.bank) && on("bagsAtVendor") ? "bags" : feed.taxi && on("mapInFlight") ? "map" : "";
+    var now = !feed || !feed.live ? "" : (feed.vendor || feed.bank) && on("bagsAtVendor") ? "bags" : feed.taxi && on("mapInFlight") || inDungeon() && on("dungeonInside") ? "map" : "";
     if (now !== was) { was = now; page = now && has(now) ? now : chosen; }
     if (!has(page)) page = has(setting("firstPage", "character")) ? setting("firstPage", "character") : open[0][0];
     if (!has(chosen)) chosen = page;
@@ -111,7 +117,7 @@
   }
   id("rail").addEventListener("pointerdown", function (e) {
     var b = e.target.closest("button");
-    if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; draw(); }
+    if (b) { page = chosen = b.dataset.page; statusOpen = settingsOpen = false; if (newsOpen) read(); draw(); }
   });
 
   // ---------------------------------------------------------------- touch buttons
@@ -132,6 +138,7 @@
     if (!n) return;
     e.stopPropagation();
     if (Date.now() - asking < 1000) return;            // one touch, one key
+    if (n > 2) aim = null;                             // led somewhere else now, or back to the guide
     asking = Date.now(); answer[n] = "\u2026"; draw();
     fetch(FEED + "/press/" + n, { method: "POST", headers: { "X-Glasswright": "1" } }).then(function (r) { return r.json(); })
       .then(function (d) { return d.said === "ok" ? "\u2713" : d.said; }, function () { return "No answer"; })
@@ -154,24 +161,68 @@
   }
   // Why the numbers stand still, if they do.
   function stopped() {
-    if (failures >= 3) return "Cloudchaser Addons has stopped";
+    if (failures >= 3) return PHONE ? "Can't reach your PC" : "Cloudchaser Addons has stopped";
     if (!feed || feed.live) return "";
     if (/^Switched off/.test(feed.status)) return "Glasswright is " + feed.status.replace("S", "s");
-    return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
+    return "Paused: " + (/not running/.test(feed.status) ? "WoW is not running" : /is starting/.test(feed.status) ? "WoW is starting" : /minimised/.test(feed.status) ? "WoW is minimised" : /^Cannot read/.test(feed.status) ? "the screen is locked" : "WoW is covered or loading");
   }
+  var FULL = !!document.documentElement.requestFullscreen;      // an iPhone has none: there it is opened from the home screen instead
   function head(b) {
     var who = table(b.I)[0] || [], need = +who[4] || 0, wait = +who[7] || 0, Q = table(b.Q).filter(function (q) { return q[4]; }), ready = Q.filter(function (q) { return q[2] === "1"; }).length;
     function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
-    var short = page === "character", pause = stopped();
+    var short = page === "character" && !(lean && wide), pause = stopped(), flying = flight(b);
     id("head").classList.toggle("short", short);
-    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : " " + esc(title(cls))) + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + fact("Hearth" + (short || !who[6] ? "" : ": " + esc(who[6])), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="tag">\u2709 MAIL</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (ALONE ? '<button class="do" data-settings>\u2699</button><button class="do" data-full>\u26f6</button>' : "");
+    var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : '<span class="more"> ' + esc(title(cls)) + "</span>") + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : '<span class="more">: ' + esc(flying.place) + "</span>") : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + fact("Hearth" + (short || !who[6] ? "" : '<span class="more">: ' + esc(who[6]) + "</span>"), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
-    box.className = "in";
-    if (box.shown !== html) { box.shown = html; box.innerHTML = html; }
+    if (box.shown !== html) { box.shown = html; box.innerHTML = html; box.fits = null; }
+    snug(box);
     var xp = feed.xp / 100, words = need ? Math.floor(feed.xp) + "%" + (feed.rested > 0 ? ", rested " + Math.round(feed.rested) + "%" : "") : "Highest level", say = box.querySelector(".xp span");
     if (say.textContent !== words) say.textContent = words;
     glassBar(box.querySelector(".xp canvas"), need ? xp : 1, need ? Math.min(1, xp + feed.rested / 100) : 1, 20);
+  }
+
+  // On a phone or tablet with room for two columns the header is one row. Where that is too much, the lesser words go first, then the bar
+  // gets shorter, and only then do the figures take a row of their own. The buttons never leave the first row.
+  function snug(box) {
+    var two = lean && wide, key = two + id("stage").style.width, last = box.lastElementChild;
+    if (box.fits === key) return;
+    box.fits = key;
+    ["in", "in trim", "in trim tight", "in split"].some(function (c) {
+      box.className = c;
+      return !two || last.offsetTop < box.firstChild.offsetTop + box.firstChild.offsetHeight;
+    });
+  }
+
+  // ---------------------------------------------------------------- the flight you are on
+  // The add-on notes when it began and how long it takes; how long is left is worked out here. A flight taken before was timed, any other is a guess.
+  function inDungeon() { var E = feed && feed.blocks && table(feed.blocks.E)[0]; return !!E && E[2] === "1"; }
+  function flight(b) {
+    var F = feed.taxi && table(b.F)[0];
+    if (!F || !F[3]) return feed.taxi ? { place: "", zone: "", say: "In flight", done: 0 } : null;
+    var all = +F[1], gone = (feed.clock || Date.now() / 1000) - F[0], left = Math.max(0, Math.round(all - gone)), at = F[3].split(/,\s*/), sure = F[2] === "1";
+    // A way not flown before is a guess, so what is left of it may never be less than the yards still to go.
+    if (all && !sure && F[4] && +F[6] && (feed.worldX || feed.worldY)) left = Math.max(left, Math.round(Math.hypot((F[4] - feed.worldX) * F[6], (F[5] - feed.worldY) * F[7]) / 30));
+    if (all && !sure) all = gone + left;
+    return { place: at[0], zone: at[1] || "", names: at, x: F[4], y: F[5], known: !!all, done: all ? Math.max(0, Math.min(1, gone / all)) : 0,
+      say: !all ? "In flight" : left < 3 ? "Any moment" : sure ? Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2) : left > 50 ? "About " + Math.round(left / 60 + .2) + " min" : "Under a minute" };
+  }
+
+  // ---------------------------------------------------------------- the game's day and night on the glass
+  // A light stands behind the glass and moves across it with the hour; at night it is the moon, and the glass goes dim. Decoration only.
+  function sky(b) {
+    var Y = table(b && b.Y)[0], box = id("sky"), stage = id("stage").style, use = !!Y && (Y[0] !== "" || Y[1] !== "") && on("dayAndNight"), key, h, night, across;
+    if (use) {
+      h = Y[0] === "" ? (Y[1] === "0" ? 0 : 12) : ((Math.floor((feed.clock || Date.now() / 1000) / 60) + +Y[0]) % 1440) / 60;
+      night = h < 5 || h >= 21 ? 1 : h < 7 ? (7 - h) / 2 : h < 18 ? 0 : (h - 18) / 3;
+      if (Y[1] === "1") night = Math.min(night, .4); else if (Y[1] === "0") night = Math.max(night, .6);      // the game's own word on it goes before the hour
+      across = night > .5 ? (h + 6) % 24 / 12 : (h - 6) / 12; across = Math.max(.02, Math.min(.98, across));
+    }
+    key = use ? night.toFixed(2) + " " + across.toFixed(2) : "off";
+    if (box.key === key) return;
+    box.key = key; box.style.display = use ? "" : "none";
+    stage.setProperty("--night", use ? night.toFixed(2) : 0);
+    if (use) { box.firstChild.style.left = across * 100 + "%"; box.firstChild.style.top = 62 - Math.sin(across * Math.PI) * 52 + "%"; box.firstChild.className = night > .5 ? "moon" : ""; }
   }
 
   // ---------------------------------------------------------------- Character
@@ -193,7 +244,7 @@
     var tones = Glass.palette(cls), stage = id("stage").style;
     stage.setProperty("--a", tones.accent); stage.setProperty("--m", tones.mid); stage.setProperty("--d", tones.deep);
     var art = new Image();                  // a painted window, if there is one for this class
-    art.onload = function () { if (windowFor === mine) { id("window").innerHTML = Glass.classWindow(cls, art.src) + (cls === "PRIEST" ? lights + breaks : breaks + lights) + Glass.frame(); draw(); } };
+    art.onload = function () { if (windowFor === mine) { id("window").innerHTML = Glass.classWindow(cls, art.src) + '<div id="dusk"></div>' + (cls === "PRIEST" ? lights + breaks : breaks + lights) + '<div id="rest"></div>' + Glass.frame() + '<div id="resting" class="plate">Resting</div>'; draw(); } };
     id("window").innerHTML = Glass.classWindow(cls) + '<div id="cracks"></div>';
     if (/^[A-Z]+$/.test(cls)) art.src = "art/class-" + cls.toLowerCase() + ".jpg";
   }
@@ -205,9 +256,23 @@
   FORMS[28] = ["Shadowform", "eclipse"];
   var TOTEMS = [["fire", "Fire"], ["earth", "Earth"], ["water", "Water"], ["air", "Air"]];
   var FULL_QUIVER = 1000;                    // arrows at which the arrow in the window is at its brightest
-  var last = { form: 0, totems: 0 };
+  var last = { form: 0, totems: 0, spot: "", since: Date.now() };
+  // The game says a fire is near from about 100 yards off, so it counts once you sit by it or have stood still for a few seconds.
+  function campfire(row) {
+    var spot = feed.map + " " + feed.x + " " + feed.y;
+    if (spot !== last.spot) { last.spot = spot; last.since = Date.now(); }
+    return !!row && row[1] === "1" && !feed.combat && !feed.taxi && !feed.dead && (row[2] === "1" || Date.now() - last.since > 4000);
+  }
+  function campLeft(row) {                   // the minutes left of what the camp gave you
+    var left = row ? (+row[3] || 0) - (feed.clock || Date.now() / 1000) : 0;
+    return left > 0 ? Math.ceil(left / 60) : 0;
+  }
+  function campDue(row) {                    // what to say while the minute by the fire runs, and nothing once it is long over
+    var due = row && row[4] && row[4] !== "0" ? Math.ceil(+row[4] - (feed.clock || Date.now() / 1000)) : -99;
+    return due > 0 ? "Camp buffs in " + Math.floor(due / 60) + ":" + ("0" + due % 60).slice(-2) : due > -12 ? "Camp buffs any moment" : "";
+  }
   // The name to show, and how brightly each part burns from 0 to 1. lit is null when there is nothing to say, which leaves the window as painted.
-  function doing(T) {
+  function doing(T, camp) {
     if (feed.form !== 255) last.form = feed.form || 0;         // 255: the game would not say just now
     if (feed.totems !== 255) last.totems = feed.totems || 0;
     var form = FORMS[last.form], name = form ? form[0] : "", row = {}, buff = {}, lit = {};
@@ -222,7 +287,7 @@
     else if (cls === "ROGUE") { lit.raven = last.form === 30 ? 1 : 0; lit.lantern = 1 - lit.raven; lit.daggers = row.poison && row.poison[1] === "1" ? 1 : 0; }
     else if (cls === "PRIEST") { lit.eclipse = last.form === 28 ? 1 : 0; lit.sun = 1 - lit.eclipse; lit.flame = buff.flame; }
     else if (cls === "SHAMAN") { lit.wolf = last.form === 16 ? 1 : 0; lit.bolt = buff.bolt; TOTEMS.forEach(function (t, i) { lit[t[0]] = last.totems >> i & 1; }); }
-    else if (cls === "MAGE") { lit.owl = buff.owl; lit.snow = buff.snow; lit.crystal = buff.crystal; lit.fire = feed.resting ? 1 : 0; }
+    else if (cls === "MAGE") { lit.owl = buff.owl; lit.snow = buff.snow; lit.crystal = buff.crystal; lit.fire = feed.resting || camp ? 1 : 0; }
     else if (cls === "WARLOCK") { var n = row.shards ? +row.shards[2] : 0; lit.imp = row.petstate && row.petstate[1] === "here" ? 1 : 0; lit.fire = buff.fire; [1, 2, 3].forEach(function (i) { lit["shard" + i] = n >= i ? 1 : 0; }); }
     return { name: name, lit: lit };
   }
@@ -241,9 +306,11 @@
   function character(b) {
     var I = table(b.I), stats = {}, bag = table(b.B)[0] || [];
     I.slice(1).forEach(function (r) { stats[r[0]] = r[1]; });
-    var T = table(b.T), now = doing(T), condition = bag[7] ? +bag[7] : null;
+    var T = table(b.T), campRow = T.filter(function (r) { return r[0] === "camp"; })[0], camp = campfire(campRow), left = campLeft(campRow), now = doing(T, camp), condition = bag[7] ? +bag[7] : null;
     part("Window", [], function () { lightWindow(now.lit);
-    if (id("cracks")) put("cracks", condition !== null && on("showCracks") ? Glass.cracks(Math.min(1, (90 - condition) / 80)) : ""); });
+    var easy = (!!feed.resting || camp) && on("lightUp");
+    if (id("rest")) { put("rest", easy ? Glass.rest(cls, camp) : ""); put("resting", !camp ? "Resting" : left ? "Camp buffs: " + left + " min" : campDue(campRow) || "By the campfire"); id("resting").classList.toggle("fire", camp); id("resting").style.display = easy ? "block" : ""; }
+    if (id("cracks")) put("cracks", condition !== null && on("showCracks") ? Glass.cracks(Math.min(1, (90 - condition) / 80), cls) : ""); });
 
     part("Supplies", ["tile"], function () {
       var pet = T.some(function (r) { return r[0] === "pet"; });
@@ -259,9 +326,10 @@
       if (cls === "SHAMAN") T.unshift(["line", "Totems", TOTEMS.filter(function (t, i) { return last.totems >> i & 1; }).map(function (t) { return t[1]; }).join(", ").replace("Fire, Earth, Water, Air", "All four") || "None", "art:shaman-earth"]);
       var shape = { DRUID: ["Form", "None"], WARRIOR: ["Stance", "None"], PALADIN: ["Aura", "None"], ROGUE: ["Stealth", "Off"], PRIEST: ["Form", "None"] }[cls], aura = T.filter(function (r) { return r[0] === "aura"; })[0];
       if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : FORMS[last.form] ? "art:" + cls.toLowerCase() + "-" + FORMS[last.form][1].replace("leaves", "leaf") : ""]);
+      if (left) T.unshift(["line", "Camp buffs", left + " min", "art:mage-fire"]);
       T = T.filter(function (r) { return say[r[0]] && !(r[0] === "petstate" && r[1] === "here"); });
       if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, "art:tab-bags"]);
-      if (T.length < 6 && bag[5]) T.push(["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair"]);
+      if (T.length < 6 && bag[5]) T.push(+bag[6] < 100 ? ["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair"] : ["line", "Gear", "No wear", "art:mark-repair"]);
       put("tile", T.slice(0, 8).map(function (r) {
         var p = r[r.length - 1], s = say[r[0]](r);
         return row(/^(i|art):/.test(p) ? p : r[0] === "mood" ? "mood" + r[1] : r[0] === "pet" && cls === "HUNTER" ? (r[3] === "Wolf" ? "wolf" : 0) : r[0] === "pet" ? "imp" : r[0] === "petstate" ? (cls === "HUNTER" ? "wolf" : "imp") : r[0] === "poison" ? "art:rogue-daggers" : 0, s[0], s[1]);
@@ -348,7 +416,7 @@
       return new Promise(function (done) {
         var i = new Image();
         i.onload = function () { j.i = i; done(); }; i.onerror = function () { done(); };
-        i.src = FEED + "/art/" + j.f;
+        i.crossOrigin = "anonymous"; i.src = FEED + "/art/" + j.f;
       });
     })).then(function () {
       if (jobs.some(function (j) { return j.base && !j.i; })) return done(null);
@@ -418,14 +486,36 @@
     g.drawImage(land.picture, left * k, top * k, MAP_W * z * k, MAP_H * z * k);
   }
   // ---------------------------------------------------------------- where the map is looked at from
-  var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0 }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
+  var look = { zoom: +store("glasswright:zoom") || (ALONE ? 1.6 : 1), follow: true, x: 0, y: 0, aside: [0, 0] }, layers = store("glasswright:layers") || { guide: true, flights: true, vendors: true, trainers: false, services: true };
   var aim = null, town = null, townNear = false, townTouched = 0, pressed = null, mapSince = 0, mapDrawn = 0, townZone = null, moving = null, middle = 0;
+  // Near the edge of a map you would be under a button, a name or the small map. The map then moves a little past its own edge, by degrees,
+  // so that nothing jumps: how far to move for someone at this place on the screen.
+  function aside(x, y) {
+    var ROOM = 34, EASE = 60, dx = 0, dy = 0;
+    function near(v, from, to) { return Math.max(0, 1 - Math.max(0, from - ROOM - v, v - to - ROOM) / EASE); }
+    plates.forEach(function (p) {
+      if (p[0] === "world") dx -= Math.max(0, x + ROOM - p[1]) * near(y, p[2], p[4]);
+      if (p[0] === "zoom") dx += Math.max(0, p[3] + ROOM - x) * near(y, p[2], p[4]);
+    });
+    plates.forEach(function (p) {
+      if (p[0] === "where" || p[0] === "spot") dy = Math.max(dy, Math.max(0, p[4] + ROOM - y) * near(x + dx, p[1], p[3]));
+      if (p[0] === "layers") dy -= Math.max(0, y + ROOM - p[2]) * near(x + dx, p[1], p[3]);
+    });
+    return [dx, dy];
+  }
+  var plates = [];
+  function lay() {                           // where those lie, looked up once for each full drawing
+    plates = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [n, e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]; })
+      .filter(function (p) { return p[3] > p[1] && !(p[0] === "world" && id("world").classList.contains("big")); });
+  }
   function fitView(x, y) {
-    var z = look.zoom = Math.max(look.zoom, tall ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
+    var z = look.zoom = Math.max(look.zoom, tall || lean ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
     if (look.follow) { look.x = x; look.y = y; }
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
     look.y = h * 2 > MAP_H ? MAP_H / 2 : Math.max(middle / z, Math.min(MAP_H - (VIEW_H - middle) / z, look.y));
+    if (look.follow) look.aside = aside(VIEW_W / 2 + (x - look.x) * z, middle + (y - look.y) * z);
+    look.x -= look.aside[0] / z; look.y -= look.aside[1] / z;
     var left = look.left = +(VIEW_W / 2 - look.x * z).toFixed(2), top = look.top = +(middle - look.y * z).toFixed(2), glass = id("glass").firstChild;
     id("land").style.transform = "translate(" + left + "px," + top + "px)";
     if (glass.wide !== z) { glass.wide = z; glass.setAttribute("width", MAP_W * z); glass.setAttribute("height", MAP_H * z); }
@@ -477,6 +567,7 @@
   });
   id("world").addEventListener("pointerdown", function () { this.classList.toggle("big"); draw(); });
   id("view").addEventListener("pointerdown", function (e) {
+    if (inDungeon()) return;
     if (e.target.closest("button,#world") || e.isPrimary === false) return;
     // A town opens on a finger put down and lifted in one place, never on the first touch alone: that may be the start of a drag, or of a swipe between iCUE's pages.
     var t = e.target.closest("[data-town]");
@@ -497,7 +588,7 @@
     var p = pressed; moving = pressed = null;
     if (t !== "pointerup" || !p || p.id !== e.pointerId || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 14 || Date.now() - p.at > 1000) return;
     town = town === p.town ? null : p.town; townNear = false; townTouched = Date.now(); if (!town) aim = null;
-    draw();
+    draw(); if (lean && town) id("town").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }); });
 
   function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
@@ -512,7 +603,7 @@
   }
 
   var worldKey = "";
-  function worldMap(b, Z, guide) {           // the whole continent in the corner; a tap makes it large and back
+  function worldMap(b, Z, guide, flying) {           // the whole continent in the corner; a tap makes it large and back
     var W = table(b.W), shown = W[1] && W[1][0] === "base" && setting("mapStyle", "real") === "real", box = id("world"), dot = box.lastChild;
     if (!shown) { box.style.display = "none"; worldKey = ""; return; }
     if (worldKey !== b.W) {
@@ -525,6 +616,9 @@
     box.classList.toggle("crop", land);
     if (land) { x = (x - .3) / .44; y = (y - .033) / .934; }
     dot.style.left = x * 100 + "%"; dot.style.top = y * 100 + "%";
+    var to = box.children[1], known = flying && flying.x && flying.y;      // where the flight lands
+    to.style.display = known ? "block" : "";
+    if (known) { x = +flying.x; y = +flying.y; if (land) { x = (x - .3) / .44; y = (y - .033) / .934; } to.style.left = x * 100 + "%"; to.style.top = y * 100 + "%"; }
   }
 
   // Who and what is marked in a zone is remembered for each character, so a zone seen before has its marks at once. A list
@@ -556,12 +650,21 @@
   }
 
   function map(b) {
+    var inside = inDungeon();
+    if (!inside) id("where").classList.remove("right");
+    if (id("map").classList.contains("inside") !== inside) { id("map").classList.toggle("inside", inside); id("mapBox").style.height = ""; id("mapBox").key = ""; }
+    if (inside) return dungeon(b);
+    if (!lean) { VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522; }
     var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", placed = feed.hasPosition && !!feed.map;
     var fresh = +Z[0] === feed.map, S = table(known("S", b.S, who, b)), M = table(known("M", b.M, who, b)), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
     if (townZone !== feed.map) { townZone = feed.map; town = aim = pressed = null; mapSince = Date.now(); look.follow = true; }
     if (Date.now() - mapDrawn > 3000) mapSince = Date.now();
     mapDrawn = Date.now();
     var across = +Z[8] || 0, down = +Z[9] || 0;
+    if (lean) {                              // the map takes most of the screen, and the lists follow below it or stand beside it
+      id("mapBox").style.height = Math.max(wide ? 380 : 560, Math.round(id("map").clientHeight * (wide ? 1 : .7)) - 16) + "px";
+      VIEW_W = id("view").clientWidth; VIEW_H = id("view").clientHeight;
+    }
     function away(x, y) {                    // "340 yards east"
       var dx = x - feed.x, dy = y - feed.y, far = Math.hypot(dx * across, dy * down);
       if (!placed || !across) return { far: Math.hypot(dx * 1.5, dy), say: placed ? direction(dx * 1.5, dy) : "" };
@@ -600,21 +703,30 @@
       var place = fresh && Z[1] || (atlas[feed.map] || {}).n || "";
       realMap(b.A, setting("mapStyle", "real") === "real", fresh ? Z[1] : "");
       if (!seen) sight();
-      fitView(seen.x * MAP_W, seen.y * MAP_H);
-      put("marks", marks(spots, guide, near, afar)); id("marks").base = [look.left, look.top];
+      lay(); fitView(seen.x * MAP_W, seen.y * MAP_H);
+      put("marks", marks(spots, guide, near, afar, landing(b, M))); id("marks").base = [look.left, look.top];
       put("arrive", land.held ? esc(place) : "");
     } else { put("marks", ""); id("marks").base = null; land.held = false; }
     id("view").classList.toggle("held", !!land.held);
     put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
       return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
-    worldMap(b, Z, guide);
+    var flying = flight(b);
+    worldMap(b, Z, guide, flying);
 
-    put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
-    var fits = tall ? 6 : 4;
-    put("near", "<h2>Quests here" + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
+    if (flying) {
+      put("guide", "<h2>" + (flying.known ? "Landing" : "Flight") + (flying.place ? '<small class="cutoff">' + esc(flying.place) + "</small>" : "") + '</h2><div class="air"><b></b>' + (flying.known ? "<canvas></canvas>" : "") + "</div>");
+      var air = id("guide").querySelector(".air"); if (air.firstChild.textContent !== flying.say) air.firstChild.textContent = flying.say;
+      if (flying.known) glassBar(air.lastChild, Math.round(flying.done * 100) / 100, 0, 12);
+      near = !flying.names ? near : all.filter(function (q) { return flying.names.some(function (n) { return n.length > 3 && ((q[3] + " ").indexOf(n + " ") === 0 || endsIn(q, n)); }); });
+    }
+    else put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
+    var fits = lean ? 25 : tall ? 6 : 4;
+    put("near", "<h2>" + (flying && flying.names ? "Quests there" : "Quests here") + (near.length ? "<small>" + near.length + "</small>" : "") + '</h2><div class="rows">' + (near.slice(0, fits).map(function (q) {
       return '<div class="r">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div></div>"; }).join("") || none("None in this zone", "Q")) + "</div>");
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
+    function aimed(s) { return !!aim && aim.x === s.x && aim.y === s.y && aim.name === s.name; }
+    if (aim && away(aim.x, aim.y).far < 12) aim = null;      // you are there
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
     spots.forEach(function (s) { s.away = away(s.x, s.y); });
     // the list closes by itself once you have left that town, or a minute after the last touch unless it is showing you the way
@@ -627,24 +739,25 @@
     else {
       spots.forEach(function (s) {
         (s.role === "Repairs" ? ["Repairs", "Vendor"] : [s.role]).forEach(function (role) {        // whoever repairs also buys and sells
-          if (!best[role] || s.away.far < best[role].away.far) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : role === "Repairs" ? "repair" : s.kind, name: s.name, x: s.x, y: s.y, away: s.away };
+          if (!best[role] || aimed(s) || s.away.far < best[role].away.far && !aimed(best[role])) best[role] = { role: role, kind: role === "Vendor" ? "vendor" : role === "Repairs" ? "repair" : s.kind, name: s.name, teaches: s.kind === "trainer" && s.note, x: s.x, y: s.y, away: s.away };      // a trainer goes by what is taught: a fishing trainer is not your class's
         });
       });
       list = Object.keys(best).map(function (role) { return best[role]; });
     }
-    var shown = list.slice(0, 7);
+    var shown = list.slice(0, lean ? 20 : 7);
     if (!here.length) shown.sort(function (p, q) { return p.away.far - q.away.far; });
     // with Touch buttons on, the list becomes buttons that point Polestar's own arrow
     spots.forEach(function (s) { if (s.kind === "trainer" && s.note.toLowerCase().indexOf(cls.toLowerCase()) >= 0 && (!best.mine || s.away.far < best.mine.away.far)) best.mine = s; });
     var older = b.D === undefined, ways = here.length || !polestar ? [] : WAYS.filter(function (w) { return touchable(w[0]); });
 
+    if (ways.length) aim = null;      // the list that could take the line away again is not there
     if (ways.length) put("town", "<h2>Guide me to</h2><div class=\"ways\">" + ways.map(function (w) {
       return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + button(11, "Back to the guide"));
     else put("town", "<h2>" + (here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
-      return '<div class="r' + (aim && aim.x === s.x && aim.y === s.y && aim.name === s.name ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
+      return '<div class="r' + (aimed(s) ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.teaches || s.role) + "</b><small>" + esc(here.length ? s.note : s.away.say) + "</small></div></div>";
     }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : ""));
   }
-  id("town").addEventListener("pointerdown", function (e) {
+  id("town").addEventListener(TAP, function (e) {
     townTouched = Date.now();
     if (e.target.closest("[data-back]")) { town = aim = null; return draw(); }
     var r = e.target.closest("[data-aim]");
@@ -654,7 +767,17 @@
     draw();
   });
 
-  function marks(spots, guide, quests, afar) {
+  // In the air: the way you have come, and the line to where you land if that is on this map. The guide waits until you are down.
+  var flown = [];
+  function landing(b, M) {
+    if (!feed.taxi) { flown = []; return null; }
+    if (flown.zone !== feed.map) { flown = []; flown.zone = feed.map; }
+    var last = flown[flown.length - 1], F = table(b.F)[0] || [], to = (F[3] || "").split(/,\s*/)[0];
+    if (!last || Math.hypot(feed.x - last[0], feed.y - last[1]) > .004) flown.push([feed.x, feed.y]);
+    if (flown.length > 400) flown.shift();
+    return { to: M[0] && +M[0][0] === feed.map && to && M.slice(1).filter(function (m) { return m[0] === "flight" && (m[1] === F[3] || m[1].split(/,\s*/)[0] === to); })[0] };
+  }
+  function marks(spots, guide, quests, afar, air) {
     function edge(to, inside) {                  // the last point in view on the way there
       var dx = to[0] - x, dy = to[1] - y, k = 1;
       [[dx, x, VIEW_W], [dy, y, VIEW_H]].forEach(function (a) { if (a[0]) k = Math.min(k, ((a[0] > 0 ? a[2] - inside : inside) - a[1]) / a[0]); });
@@ -664,6 +787,12 @@
     function way(to, dash) {
       var end = "M" + to[0].toFixed(1) + " " + to[1].toFixed(1), d = '<path data-end="' + end + '" d="' + end + "L" + x.toFixed(1) + " " + y.toFixed(1) + '" stroke=';
       s += d + '"#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/>' + d + '"#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
+    }
+    if (air) {
+      guide = afar = null;
+      var come = "M" + flown.map(function (p) { p = at(p[0], p[1]); return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L"), line = '<path class="flown" data-end="' + come + '" d="' + come + "L" + x.toFixed(1) + " " + y.toFixed(1) + '" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke=';
+      s += line + '"#0b0c0e" stroke-width="11" opacity=".75"/>' + line + '"#fff6da" stroke-width="5"/>';
+      if (air.to) { goal = at(+air.to[2], +air.to[3]); way(goal, "4 15"); s += '<circle cx="' + goal[0].toFixed(0) + '" cy="' + goal[1].toFixed(0) + '" r="27" fill="none" stroke="#0b0c0e" stroke-width="10"/><circle cx="' + goal[0].toFixed(0) + '" cy="' + goal[1].toFixed(0) + '" r="27" fill="none" stroke="#fff6da" stroke-width="5"/>'; }
     }
     var g = guide && guide.map === feed.map && layers.guide && at(guide.x, guide.y), beyond = null;
     if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }
@@ -701,6 +830,7 @@
     });
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
     var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - id("world").small[0], VIEW_H - id("world").small[1], VIEW_W, VIEW_H]];
+    if (lean) covers = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [e.offsetLeft - 8, e.offsetTop - 8, e.offsetLeft + e.offsetWidth + 8, e.offsetTop + e.offsetHeight + 8]; });
     function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
     // One that lies right on the edge is drawn just inside it, whole.
     list = list.filter(function (m) {
@@ -767,9 +897,9 @@
     var d = level - feed.level;
     return d >= 5 ? "\u25b2\u25b2 very hard" : d >= 3 ? "\u25b2 hard" : level <= feed.level - 5 - Math.floor(feed.level / 10) ? "\u25bd easy" : "";
   }
-  function card(q) {
+  function card(q, place) {
     var done = q[2] === "1", level = hard(+q[1]);
-    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("done") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
+    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("done") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] && !(place !== undefined && q[8] === "Dungeon") ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (place ? ' <small>' + esc(place) + "</small>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
       (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
   }
   function quests(b) {
@@ -777,7 +907,7 @@
     var ready = all.filter(function (q) { return q[2] === "1"; });
     all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
-    var key = [b.Q, !!faults.Q, zone, feed.level, tall, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
+    var key = [b.Q, !!faults.Q, zone, feed.level, tall, lean, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
     if (ready.length) list.push(["Ready to hand in \u00b7 " + ready.length, ready]);
     order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + " \u00b7 " + groups[z].length, groups[z]]); });
     if (log.key !== key && log.clientWidth) {
@@ -793,16 +923,20 @@
     glow("quests", ready.length ? 1 : 0);           // the lantern is lit when a quest is ready to hand in
     id("more").style.display = count > 1 ? "block" : ""; id("more").textContent = questPage + 1 + " of " + count + " \u25b8";
   }
-  id("more").addEventListener("pointerdown", function () { questPage++; draw(); });
+  id("more").addEventListener(TAP, function () { questPage++; draw(); });
   // The log is laid out by hand, and a group that runs on into the next column is not named twice. It takes the least room that holds
   // every quest: more of the painting shows with few of them, and with a full log the page is all log and the cards draw in.
   var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85];
   function layOut(log, list) {
+    if (lean) {                              // here the page scrolls, so it is one list
+      id("log-box").style.width = ""; log.style.setProperty("--q", 1); log.classList.remove("dense");
+      return ["<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(function (q) { return card(q); }).join(""); }).join("") + "</div>"];
+    }
     var tries = tall ? TALL.map(function (q) { return [0, 2, q]; }) : ROOM, best = null;
     tries.some(function (t) {
       id("log-box").style.width = t[0] ? t[0] + "px" : "";
       log.style.setProperty("--q", t[2]); log.style.setProperty("--columns", t[1]); log.classList.toggle("dense", t[2] < .9);
-      log.innerHTML = "<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(card).join(""); }).join("") + "</div>";
+      log.innerHTML = "<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(function (q) { return card(q); }).join(""); }).join("") + "</div>";
       var high = log.clientHeight, cells = [].slice.call(log.firstChild.children), n = 0, columns = [], used = 0;
       function tallness(e) { var c = getComputedStyle(e); return e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); }
       list.forEach(function (g) {
@@ -822,6 +956,177 @@
     return best;
   }
 
+  // ---------------------------------------------------------------- The map, in a dungeon
+  // The dungeon's own map with its bosses on it, the quests for it, and what each boss drops. The drops are the add-on's own list, with
+  // those you have seen first.
+  var bossPicked = null, bossPage = null, floorPicked = null, lootOf = "", placeOf = "", plans = {}, QUALITY = { 1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary" };
+  function plan(floor) {                     // the picture of a floor, once it is here
+    var key = floor.from, p = plans[key], now = Date.now();
+    if (p && (p.picture || now < p.again)) return p;
+    p = plans[key] = { picture: null, again: now + 20000 };
+    function got(c) { p.picture = c; p.none = !c; draw(); }
+    if (/^[\d,]+$/.test(key)) assemble([["", 1002, 668, 256, 256], ["base", key]], got);
+    else {                                   // a map that belongs to another add-on, of which only a part is used
+      var i = new Image();
+      i.onload = function () { var c = document.createElement("canvas"); c.width = Math.round(i.width * floor.right); c.height = Math.round(i.height * floor.bottom); c.getContext("2d").drawImage(i, 0, 0); got(c); };
+      i.onerror = function () { got(null); };
+      i.crossOrigin = "anonymous"; i.src = FEED + "/art/" + key.replace("Interface/", "").split("/").map(encodeURIComponent).join("/") + (DEMO ? ".jpg" : "");
+    }
+    return p;
+  }
+  function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".png" : ""); }
+  function pins(list, picked, w, h) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
+    var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
+    for (n = 0; n < 30; n++) for (i = 0; i < at.length; i++) for (k = i + 1; k < at.length; k++) {      // no two on top of each other
+      var dx = at[k].x - at[i].x, dy = at[k].y - at[i].y, far = Math.hypot(dx, dy), push = (size * 2 + 3 - far) / 2;
+      if (push <= 0) continue;
+      if (far < .5) { dx = 1; dy = 0; far = 1; }
+      at[i].x -= dx / far * push; at[i].y -= dy / far * push; at[k].x += dx / far * push; at[k].y += dy / far * push;
+    }
+    at.sort(function (p, q) { return (p.o === picked) - (q.o === picked); });
+    pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+    var over = "";                            // numbers and names go on last, so that no neighbour's portrait hides one
+    return '<svg width="' + w + '" height="' + h + '">' + at.map(function (p) {
+      p.x = Math.max(size + 4, Math.min(w - size - 4, p.x)); p.y = Math.max(size + 4, Math.min(h - size - 4, p.y));
+      var on = p.o === picked, wide = pen.measureText(p.o.name).width, side = p.x + size + 14 + wide > w ? -1 : 1, mid = p.x - size - 14 - wide < 0 && side < 0;
+      var is = (on ? " on" : "") + (p.o.down ? " down" : "") + '" data-boss="' + esc(p.o.id) + '" transform="translate(' + p.x.toFixed(1) + " " + p.y.toFixed(1) + ')">';
+      over += '<g class="over' + is + (faces ? '<g class="tag" transform="translate(' + (size * .72).toFixed(1) + " " + (size * .72).toFixed(1) + ') scale(.62)"><circle r="' + size + '" class="disc"/>' : "") +
+        (p.o.down ? '<path class="tick" transform="scale(' + size / 20 + ')" d="M-9 0L-3 7L10 -8"/>' : '<text y="' + (size * .42).toFixed(1) + '" class="no"' + (faces ? ' style="font-size:' + size * 1.2 + 'px"' : "") + ">" + p.o.n + "</text>") + (faces ? "</g>" : "") +
+        (on ? '<text class="name" x="' + (mid ? 0 : side * (size + 13)) + '" y="' + (mid ? -size - 14 : 9) + '" text-anchor="' + (mid ? "middle" : side < 0 ? "end" : "start") + '">' + esc(p.o.name) + "</text>" : "") + "</g>";
+      return '<g class="pin' + is + '<circle r="' + (size + 8) + '" class="reach"/>' + (on ? '<circle r="' + (size + 6) + '" class="ring"/>' : "") + '<circle r="' + size + '" class="disc"/>' +
+        (p.o.face ? '<image href="' + face(p.o) + '" x="' + (-1.81 * size).toFixed(1) + '" y="' + -size + '" width="' + 4 * size + '" height="' + 2 * size + '" preserveAspectRatio="none"/><circle r="' + size + '" class="edge"/>' : faces ? '<image class="plain" href="art/mark-fight.webp" x="' + -size + '" y="' + -size + '" width="' + 2 * size + '" height="' + 2 * size + '"/><circle r="' + size + '" class="edge"/>' : "") + "</g>";
+    }).join("") + over + "</svg>";
+  }
+  function thing(r) { return { id: r[1], name: r[2], quality: +r[3], picture: r[4], what: r[5], level: +r[6] || 0, seen: +r[7] || 0 }; }
+  function dungeon(b) {
+    var E = table(b.E), head = E[0] || [], sub = (table(b.Z)[0] || [])[2] || "", list = [], floors = [], boss = null, wing = "", down;
+    E.slice(1).forEach(function (r) {
+      if (r[0] === "floor") floors.push({ name: r[1], from: r[2], right: +r[3] || 1, bottom: +r[4] || 1 });
+      else if (r[0] === "wing") wing = r[1];
+      else if (r[0] === "boss") list.push(boss = { n: list.length + 1, id: r[1], name: r[2], down: r[3] === "1", times: +r[4] || 0, floor: +r[5] || 0, x: +r[6], y: +r[7], face: +r[8] || 0, wing: wing, items: [] });
+      else if (r[0] === "item" && boss) boss.items.push(thing(r));
+    });
+    // All that they drop comes on its own; what you have seen is in the first list already.
+    var J = table(b.J), of = [], shared = false;
+    if ((J[0] || [])[0] === head[0]) J.slice(1).forEach(function (r) {
+      if (r[0] !== "item") { of = list.filter(function (o) { return r[1].split(",").indexOf(o.id) >= 0; }); shared = r[0] === "shared"; }
+      else of.forEach(function (o) {
+        if (o.items.some(function (i) { return i.id === r[1]; })) return;
+        var i = thing(r); i.shared = shared; o.items.push(i);
+      });
+    });
+    if (placeOf !== head[0]) { placeOf = head[0]; bossPicked = bossPage = floorPicked = null; }
+    down = list.filter(function (o) { return o.down; }).length;
+    // The game says which part you are in, by name but not where. Failing that, it is the floor of the boss you are up to.
+    var here = floors.map(function (f) { return f.name; }).indexOf(sub) + 1, hall = (floors[here - 1] || {}).name;
+    var next = list.filter(function (o) { return !o.down && here && (o.floor === here || o.wing && o.wing === hall); })[0] || list.filter(function (o) { return !o.down; })[0] || list[0];
+    boss = list.filter(function (o) { return o.id === bossPicked; })[0] || next;
+    var n = floorPicked || bossPicked && boss && boss.floor || here || boss && boss.floor || 1;
+    if (n > floors.length) n = 1;
+    var floor = floors[n - 1], view = id("view"), w, h;
+    if (lean) id("mapBox").style.height = floor ? Math.round((id("mapBox").clientWidth - 48) / 1.5) + 48 + "px" : "auto";
+    w = view.clientWidth; h = view.clientHeight;
+    if (w > h * 1.5) w = Math.round(h * 1.5); else h = Math.round(w / 1.5);
+
+    put("where", esc(head[1] || "Dungeon") + (list.length ? "<small>" + down + " of " + list.length + " down</small>" : ""));
+    id("floor").style.display = floors.length > 1 ? "block" : "";
+    id("floor").textContent = (floor && floor.name ? floor.name + "  " : "") + n + " of " + floors.length + " \u25b8"; id("floor").next = n % floors.length + 1;
+    id("bosses").style.display = floor ? "none" : "";
+    id("plan").style.display = floor ? "" : "none";
+    var picture = floor && plan(floor);
+    put("nomap", !floor ? "" : picture.none ? esc(noPicture()) : "");
+    if (floor) {
+      var c = id("plan").firstChild, key = [floor.from, w, h, !!picture.picture].join();
+      id("plan").style.width = w + "px"; id("plan").style.height = h + "px";
+      if (c.key !== key) {
+        c.key = key; c.width = w; c.height = h;
+        if (picture.picture) { c.getContext("2d").imageSmoothingQuality = "high"; c.getContext("2d").drawImage(picture.picture, 0, 0, w, h); }
+      }
+      // The name and the floor keep to whichever side hides nobody.
+      [["where", 0], ["floor", 1]].forEach(function (e) {
+        var box = id(e[0]), wide = box.offsetWidth + 40, high = box.offsetHeight + 36, left = (view.clientWidth - w) / 2, top = (view.clientHeight - h) / 2;
+        function hid(right) { return list.filter(function (o) { var x = o.x * w + left, y = o.y * h + top; return o.floor === n && (right ? view.clientWidth - x : x) < wide && (e[1] ? view.clientHeight - y : y) < high; }).length; }
+        box.classList.toggle("right", hid(false) > hid(true));
+      });
+      put("pins", pins(list.filter(function (o) { return o.floor === n; }), boss, w, h));
+    } else {                                 // the game has no map of the dungeons that are new in Forever
+      put("bosses", list.slice(0, lean ? 99 : tall ? 24 : 12).map(function (o) {
+        return '<div class="r' + (o === boss ? " on" : "") + (o.down ? " down" : "") + '" data-boss="' + esc(o.id) + '">' + icon(o.down ? "done" : "fight") + '<div class="two"><b>' + esc(o.name) + "</b><small>" + beaten(o) + "</small></div></div>";
+      }).join("") || none("Bosses are listed as you meet them", "E"));
+    }
+
+    // Everybody's name across the top. A wing begins a page of its own, and the page with the boss you are up to comes first.
+    var room = 8, pages = [], last = null;
+    if (lean) pages = [list];
+    else {
+      list.forEach(function (o) { if (!pages.length || o.wing !== last) pages.push([]); pages[pages.length - 1].push(o); last = o.wing; });
+      if (pages.length > 1 || list.length > room) room = 7;
+      pages = [].concat.apply([], pages.map(function (p) { var parts = []; for (var i = 0; i < p.length; i += room) parts.push(p.slice(i, i + room)); return parts; }));
+    }
+    var at = bossPage === null ? Math.max(0, pages.map(function (p) { return p.indexOf(boss) >= 0; }).indexOf(true)) : bossPage % Math.max(1, pages.length);
+    dungeon.at = at;
+    put("names", (pages[at] || []).map(function (o, i, all) {
+      return (lean && o.wing && (!i || all[i - 1].wing !== o.wing) ? "<h3>" + esc(o.wing) + "</h3>" : "") + '<button data-boss="' + esc(o.id) + '" class="' + (o === boss ? "on" : "") + (o.down ? " down" : "") + '"><u>' + (o.down ? "\u2713" : o.n) + '</u><span class="cutoff">' + esc(o.name) + "</span></button>";
+    }).join("") + (pages.length > 1 ? '<button data-more><span class="cutoff">' + esc(pages[at][0].wing ? pages[at][0].wing + "  " : "") + (at + 1) + " of " + pages.length + " \u25b8</span></button>" : ""));
+
+    var items = boss ? boss.items : [], whose = boss ? boss.id : "", fresh = lootOf !== whose;
+    lootOf = whose;
+    put("lootOf", boss ? esc(boss.name) : "Drops"); put("face", boss && boss.face ? '<img src="' + face(boss) + '">' : boss && list.some(function (o) { return o.face; }) ? '<img class="plain" src="art/mark-fight.webp">' : "");
+    put("lootNote", boss ? beaten(boss) : "");
+    put("loot", items.map(function (i) {
+      return '<div class="r">' + pic(i.picture) + '<div class="two"><b>' + esc(i.name || "\u2026") + "</b><small>" + esc([i.shared && "Shared", QUALITY[i.quality], i.what, i.level > 1 ? "level " + i.level : ""].filter(Boolean).join(", ")) + "</small></div>" + (i.seen ? "<b>" + (i.seen > 1 ? "Seen \u00d7" + i.seen : "Seen") + "</b>" : "") + "</div>";
+    }).join("") || none(!boss ? "" : head[2] === "1" && !J.length && !DEMO ? "Its drops are on their way" : "No drops known yet", "E"));
+
+    if (fresh) id("loot").scrollTop = 0;
+
+    // The quests the log files under this dungeon, and no others. The log can call a place by another name than the game's own.
+    var Q = table(b.Q).filter(function (q) { return q[4] && same(q[3], head); });
+    Q.sort(function (p, q) { return q[2] - p[2] || p[1] - q[1]; });
+    put("dqNote", Q.length || "");
+    put("dq", Q.map(function (q) { return card(q, ""); }).join("") || none("None for this dungeon in your log", "Q"));
+    further();
+  }
+  // Both lists move under a finger. An arrow beside the heading says there is more, and does the same for a tap.
+  var LISTS = { loot: "moreLoot", dq: "moreQuests" };
+  function further() {
+    Object.keys(LISTS).forEach(function (n) {
+      var box = id(n), rest = lean ? 0 : box.scrollHeight - box.clientHeight, end = box.scrollTop >= rest - 4;
+      id(LISTS[n]).style.display = rest > 4 ? "block" : ""; put(LISTS[n], (n === "dq" ? "" : end ? "Top " : "More ") + (end ? "\u25b4" : "\u25be"));
+      box.classList.toggle("below", rest > 4 && !end);
+    });
+  }
+  Object.keys(LISTS).forEach(function (n) {
+    var box = id(n), held = null;
+    id(LISTS[n]).addEventListener(TAP, function () { box.scrollTop = box.classList.contains("below") ? box.scrollTop + box.clientHeight * .9 : 0; further(); });
+    box.addEventListener("scroll", further);
+    box.addEventListener("pointerdown", function (e) {
+      if (lean || e.isPrimary === false) return;
+      held = { y: e.clientY, k: box.getBoundingClientRect().height / box.clientHeight || 1 };
+      try { box.setPointerCapture(e.pointerId); } catch (_) { }
+    });
+    box.addEventListener("pointermove", function (e) {
+      if (!held || e.isPrimary === false) return;
+      var dy = e.clientY - held.y; held.y = e.clientY;
+      if (Math.abs(dy) < 260) box.scrollTop -= dy / held.k;      // a longer jump is a stray reading from the touch layer
+    });
+    ["pointerup", "pointercancel"].forEach(function (k) { box.addEventListener(k, function () { held = null; }); });
+  });
+  function same(filed, head) {
+    function bare(t) { return String(t || "").toLowerCase().replace(/^the /, "").replace(/[\s'\u2019:-]/g, ""); }
+    var a = bare(filed), b = head[0] === "109" ? "sunkentemple" : bare(head[1]), c = bare(head[1]);
+    return !!a && [b, c].some(function (d) { return d && (a.indexOf(d) >= 0 || d.indexOf(a) >= 0); });
+  }
+  function beaten(o) { return (o.down ? "Down" : "Not yet") + (o.times ? ", beaten " + (o.times === 1 ? "once" : o.times === 2 ? "twice" : o.times + " times") : ""); }
+  id("floor").addEventListener(TAP, function (e) { e.stopPropagation(); floorPicked = this.next; draw(); });
+  id("map").addEventListener(TAP, function (e) {
+    if (e.target.closest("[data-more]")) { bossPage = dungeon.at + 1; return draw(); }
+    var r = e.target.closest("[data-boss]"), pin = r && r.closest("#pins");
+    if (!r) return;
+    bossPicked = r.dataset.boss; bossPage = pin || r.closest("#bosses") ? null : dungeon.at; if (!pin) floorPicked = null;
+    draw();
+    if (pin && lean && !wide) id("loot-box").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
   // ---------------------------------------------------------------- Bags
   var picked = null, KINDS = { 0: "Food and potions", 1: "Bags", 2: "Weapons", 3: "Gems", 4: "Armour", 5: "Reagents", 6: "Ammunition", 7: "Materials", 8: "Enhancements", 9: "Recipes", 11: "Quivers", 12: "Quest items", 13: "Keys" };
   function bags(b) {
@@ -837,24 +1142,25 @@
     });
     // The free and total figures are for the ordinary bags. The add-on lists a reagent bag's things too, so whatever is over is in there.
     var over = tiles.length - (feed.slots - feed.free);
-    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + " more in your reagent bag</small>" : ""));
+    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + (over > 1 ? " items" : " item") + " in your reagent bag</small>" : ""));
     tiles = tiles.slice(0, most);
     var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
     // the largest squares that let everything fit
     var wide = id("grid").clientWidth + 7, high = id("grid").clientHeight + 7, size = 118, across;
     while (size > 34 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < tiles.length + empty) size--;
+    if (lean) { across = Math.round(wide / 95); size = Math.floor(wide / across) - 7; }
     id("grid").style.gridTemplateColumns = "repeat(" + across + "," + size + "px)"; id("grid").style.gridAutoRows = size + "px";
     put("grid", tiles.map(function (t) {
       var r = t[0];
       return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+t[1] > 1 ? "<b>" + t[1] + "</b>" : "") + "</i>";
     }).join("") + new Array(empty + 1).join('<div class="e"></div>'));
     // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
-    var junk = items.filter(function (r) { return r[2] === "0"; }), room = tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
+    var junk = items.filter(function (r) { return r[2] === "0"; }), room = lean ? 40 : tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
     put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
     put("worth", shown.map(function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }).join("") + (junk.length > shown.length ? row(null, "and " + (junk.length - shown.length) + " more", "") : "") +
       (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
     // More kinds than lines: the smallest join "Other", so the lines always add up to what is carried.
-    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = tall ? 6 : 5;
+    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = lean ? 20 : tall ? 6 : 5;
     if (order.length > lines) {
       order = order.filter(function (k) { return k !== "Other"; });
       order.splice(lines - 1).forEach(function (k) { kinds.Other = (kinds.Other || 0) + kinds[k]; });
@@ -862,7 +1168,7 @@
     }
     put("kinds", order.map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
   }
-  id("grid").addEventListener("pointerdown", function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
+  id("grid").addEventListener(TAP, function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
 
   // ---------------------------------------------------------------- Crafting
   function crafting(b) {
@@ -873,7 +1179,7 @@
     var unread = skills.filter(function (r) { return r[5] !== "1" && r[1]; }).map(function (r) { return r[1]; });
     glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
     id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(tall ? 14 : 10, make.length) / 2)));
-    var near = P.filter(function (r) { return r[0] === "near"; }), room = tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = tall ? 7 : 5;
+    var near = P.filter(function (r) { return r[0] === "near"; }), room = lean ? 60 : tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = lean ? 8 : tall ? 7 : 5;
     near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
     put("make", make.slice(0, make.length > room ? room - 1 : room).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
       (make.length > room ? '<div class="r" style="max-height:none"><span>and ' + (make.length < 24 ? make.length - room + 1 + " more" : "more") + "</span></div>" : "") +
@@ -923,20 +1229,20 @@
       if (need) list.push(["XP an hour", rate ? number(rate * 3600) : "\u2013"], ["Next level in", rate ? span(left / rate) : "\u2013"]);
       list.push(["Quests done", b.N ? N[3] : "\u2013"], ["Deaths", b.N ? N[4] : "\u2013"], ["Frame rate", feed.live ? feed.fps : "\u2013"], ["Delay", feed.live ? feed.delay + " ms" : "\u2013"]);
       put("totals", list.map(function (t) { return '<div class="tot"><b>' + esc(t[1]) + "</b><small>" + t[0] + "</small></div>"; }).join("")); });
-    part("Diary", ["diary"], function () { put("diary", table(b.L).filter(function (l) { return DIARY[l[1]]; }).slice(tall ? -16 : -10).reverse().map(function (l) {
+    part("Diary", ["diary"], function () { put("diary", table(b.L).filter(function (l) { return DIARY[l[1]]; }).slice(lean ? -40 : tall ? -16 : -10).reverse().map(function (l) {
       var d = new Date(l[0] * 1000), k = DIARY[l[1]];
       return '<div class="r"><time>' + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + "</time>" + icon(k[0]) + "<span>" + k[1] + esc(l[2]) + "</span>" + (l[3] ? "<small>" + l[3] + " min</small>" : "") + "</div>"; }).join("") || none("Nothing yet", "L")); });
     part("Reputation", ["reps"], function () {
-      var R = table(b.R).filter(function (r) { return r[0]; }), size = tall ? 14 : 16, count = Math.max(1, Math.ceil(R.length / size));
+      var R = table(b.R).filter(function (r) { return r[0]; }), size = lean ? 200 : tall ? 14 : 16, count = Math.max(1, Math.ceil(R.length / size));
       repPage %= count;
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
-      id("reps").style.setProperty("--columns", !tall && R.length > 8 ? 2 : 1);
+      id("reps").style.setProperty("--columns", !tall && !lean && R.length > 8 ? 2 : 1);
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
         return '<div class="rep"><span class="cutoff">' + esc(r[0]) + '</span><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><b>' + (STANDING[+r[1]] || "") + "</b></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
   }
-  id("status").addEventListener("pointerdown", function (e) { e.stopPropagation(); statusOpen = true; draw(); });
-  id("moreRep").addEventListener("pointerdown", function () { repPage++; draw(); });
+  id("status").addEventListener(TAP, function (e) { e.stopPropagation(); statusOpen = true; draw(); });
+  id("moreRep").addEventListener(TAP, function () { repPage++; draw(); });
   // The helper opens the download page on this PC. The note in the header has then done its work; Connection keeps saying it.
   id("stage").addEventListener("pointerdown", function (e) {
     if (e.target.closest("[data-edge]")) return void fetch(FEED + "/edge", { method: "POST", headers: { "X-Glasswright": "1" } }).catch(function () { });
@@ -949,7 +1255,7 @@
   // ---------------------------------------------------------------- how each piece is doing
   // The same page waits for the first reading and, later, opens from the header when something needs a look.
   var statusOpen = false;
-  var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
+  var PARTS = { I: "Character", T: "Supplies", G: "Gear", B: "Bags", Q: "Quests", P: "Professions", R: "Reputation", Z: "Zone", M: "Places", S: "Townsfolk", A: "Map picture", W: "World map", N: "Session", L: "Diary", E: "Dungeons", F: "Flight", Y: "Game clock", recipes: "Recipes", place: "Position", you: "Your numbers", way: "Way to the step", form: "Form", speed: "Frame rate", frame: "Live numbers" };
   function higher(a, b) {                               // is version a the higher one?
     a = String(a).split("."); b = String(b).split(".");
     for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];
@@ -965,14 +1271,14 @@
     var addon = H.addon && H.addon[1], best = [helper && feed.helper, addon, VERSION].filter(Boolean).sort(function (x, y) { return higher(x, y) ? 1 : -1; }).pop();
     // The add-ons keep their number until there is something new in them, so any since ADDONS will do.
     function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
-    list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
+    list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", PHONE ? "Can't reach your PC. Is it on, and is this on the same Wi-Fi?" : "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
     var state = helper ? feed.status || "" : "";
-    list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : game && +game[2] > +game[3] ? "note" : "ok",
-      !helper ? "Unknown" : /not running/.test(state) ? "Not running: start World of Warcraft: Forever" : /minimised/.test(state) ? "Minimised: bring it back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
-    var playing = helper && !/not running/.test(state);
-    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
-    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
-    if (helper) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
+    list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : /is starting/.test(state) ? "note" : game && +game[2] > +game[3] ? "note" : "ok",
+      !helper ? "Unknown" : /not running/.test(state) ? "Not found: start World of Warcraft: Forever, or restart it if it's open" : /is starting/.test(state) ? "Starting: its window isn't up yet" : /minimised/.test(state) ? "Minimised: the game is open but hidden, so bring its window back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
+    var playing = helper && !/not running|is starting/.test(state);
+    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|is starting|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
+    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? !seen ? "Optional add-on, waiting for the game" : "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    if (helper && !PHONE) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
@@ -989,10 +1295,39 @@
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
-    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
+    put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE && FULL ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE || PHONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
       return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-' + (p[4] || "update") + ">" + p[3] + "</button>" : "") + "</div>"; }).join(""));
   }
   id("stage").addEventListener("pointerdown", function (e) { if (e.target.closest("[data-status]")) { statusOpen = !statusOpen; draw(); } });
+
+  // ---------------------------------------------------------------- what is new
+  // Comes up by itself once after an update, never in a fight and never for someone who has only just arrived. Under Session it can be opened again.
+  var NEWS = [["1.2.0","1 January 2027",["Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose Phone or tablet, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.","Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.","Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.","Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.","Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.","Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.","Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.","Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.","Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.","New mail: a badge with an envelope at the top while something waits in your mailbox.","Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.","Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.","Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.","Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.","Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.","Map: near the edge of a map, your arrow stays clear of the buttons and the small map.","Diary: going in and out of a dungeon writes one line each way.","In the game, Glasswright has its own icon in the AddOn List and a button by the minimap. Point at it to see whether it is on. A click moves its strip to the next corner, a right-click switches it off or on. /glasswright minimap hides the button.","What's new: after an update the panel shows these notes once. The last few versions stay on the Session page."]],["1.1.1","31 December 2026",["The helper finds the strip when Windows draws a border over the edge of the game, as Windows 11 can in a window or borderless full screen. Before, Glasswright and the Quill & Compass guide could stay on waiting.","The strip is two pixels high, or three on a tall screen such as 4K, so that a row is left to read under a border. It is no brighter. A height you set yourself stays as it is.","Connection says what to do when the add-on was seen but its line can't be read, and that Polestar is an optional add-on.","Map: when the game's own picture can't be shown, the map says why. Connection gives the reason too.","At the highest level the bar says so, instead of 0%."]],["1.1.0","30 December 2026",["Updates: Glasswright now updates itself, add-ons included, while the game is closed. If a new version arrives while you play, it asks you to close the game when it suits you. A version that will not run on your PC is swapped back for the one that did. You can switch it off.","Setting up: one download and one window. The helper finds the game, puts the add-ons in and starts with Windows if you like. Nothing to extract, no folders to find.","Edge Panel: import it once more, and from then on it takes new versions from the helper. You can drag the file straight into iCUE. Set-up asks whether you have an Edge or a second monitor, and shows you the file or opens the window.","Edge Panel: its icon in iCUE's widget list is a window with panes again, not a solid shape.","Companion: the glass fills tall, square and extra wide windows, with no dark bands, and so does the waiting page.","The stained glass is there from the first moment. On a slower start it could stay plain until you changed page.","Touch buttons: turning them on adds the add-on they need, if yours came without it.","Add-ons from CurseForge are only called old when there is something new in them.","The helper has a new name and icon: Cloudchaser Addons, the plane by the clock. It can serve my Quill & Compass guide as well. Each has its own tick in the menu, and only the one you came for is on.","Quill & Compass: with its tick on, the guide follows your character while you play. No code to copy and no logging out.","Uninstall it in Windows' Installed apps, or from the plane's menu. It takes everything with it, the add-ons in the game and the start-up entry included."]],["1.0.3","30 December 2026",["One addon download: Touch buttons are now inside glasswright-addon, still off until you turn them on in the helper. They no longer have a download of their own. glasswright-addon-display-only comes without them, as CurseForge does.","Touch buttons: the addon now takes no keys while you play. It borrows them for the moment of a touch and gives them straight back.","Touch buttons: Guide me to now follows Polestar's own menu of nearby services, both in what the button says and in where the arrow goes. Before, it could send you home with your Hearthstone to save a few seconds, when what you wanted was a minute's walk away. Now it suggests the Hearthstone only for a trip of three minutes or more that it shortens by at least two.","Map: over some rivers and out at sea, where the game names no zone, the last zone's map stays up until the next one. Before, the whole continent could flash up.","Session: zones you only fly over no longer fill the log. The one you land in still goes in."]]];       // from CHANGELOG.md, by tools/news.py
+  var newsOpen = false, newsOf = 0, newsSeen = store("glasswright:news") || (USED ? "0" : VERSION);
+  if (newsSeen === VERSION) store("glasswright:news", VERSION);
+  function read() { newsOpen = false; newsSeen = VERSION; store("glasswright:news", VERSION); }
+  function news(ready) {
+    if (ready && !DEMO && !newsOpen && !statusOpen && !settingsOpen && higher(VERSION, newsSeen)) { newsOf = 0; newsOpen = true; }
+    var up = newsOpen && ready && !feed.combat, box = id("news"), n = NEWS[newsOf];
+    box.style.display = up ? "flex" : "none";
+    if (!up) return false;
+    put("news", "<h2>What's new in " + n[0] + (n[1] ? "<small>" + n[1] + "</small>" : "") + "<span>" + NEWS.map(function (v, i) { return '<button data-version="' + i + '"' + (i === newsOf ? ' class="on"' : "") + ">" + v[0] + "</button>"; }).join("") + "</span><button>Close</button></h2><ul>" +
+      n[2].map(function (t) { var c = /^([A-Z][^:.,]{2,24}): (.)(.*)$/.exec(t); return "<li>" + (c ? "<b>" + esc(c[1]) + "</b> " + esc(c[2].toUpperCase() + c[3]) : esc(t)) + "</li>"; }).join("") + "</ul>");
+    var list = box.lastChild, key = [newsOf, tall, lean, box.clientHeight, !!(document.fonts && document.fonts.check("26px Alegreya"))].join();
+    if (list.localName !== "ul" || list.fitted === key) return true;
+    list.fitted = key; list.style.fontSize = "";
+    // As large as the page has room for.
+    for (var size = tall ? 46 : 36; !lean && size >= 20; size--) { list.style.fontSize = size + "px"; if (list.scrollWidth <= list.clientWidth + 1 && list.scrollHeight <= list.clientHeight + 1) break; }
+    return true;
+  }
+  id("stage").addEventListener(TAP, function (e) {
+    var v = e.target.closest("[data-version]");
+    if (v) newsOf = +v.dataset.version;
+    else if (e.target.closest("[data-news]")) { newsOf = 0; newsOpen = true; }
+    else if (e.target.closest("#news")) read();
+    else return;
+    e.stopPropagation(); draw();
+  }, true);
 
   // ---------------------------------------------------------------- the settings page, for the edition without iCUE
   // Made from the same list in index.html that iCUE makes its own from.
@@ -1024,8 +1359,68 @@
     if (e.target.closest("[data-full]")) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
   });
 
+  // ---------------------------------------------------------------- a picture of the panel
+  // The panel draws itself again, with every picture and letter packed inside, and the helper keeps it under Pictures. A phone keeps its own.
+  var saved = "", saving = false, HOME = ALONE || DEMO ? "" : "http://127.0.0.1:47841/", CAMERA = '<svg viewBox="0 0 40 34" width="32" height="27" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M3 9H11L14 4H26L29 9H37V31H3Z"/><circle cx="20" cy="19.500" r="6.500"/></svg>';
+  function packed(url) {                     // a file as text that can stand inside a page
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(url); return r.blob(); }).then(function (f) {
+      return new Promise(function (done, failed) { var r = new FileReader(); r.onload = function () { done(r.result); }; r.onerror = failed; r.readAsDataURL(f); }); });
+  }
+  function address(src) { return /^art\//.test(src) ? HOME + src : src; }
+  function loaded(src, open) { return new Promise(function (done, failed) { var i = new Image(); if (open) i.crossOrigin = "anonymous"; i.onload = function () { done(i); }; i.onerror = failed; i.src = src; }); }
+  function flat(canvas) {                    // iCUE's own copy of the pictures can't be read back, so there the wall is painted once more from the helper's
+    try { return Promise.resolve(canvas.toDataURL()); }
+    catch (e) {
+      if (canvas.id !== "wall" || !canvas.again || !canvas.from) return Promise.resolve("");
+      return Promise.all(canvas.from.map(function (src) { return loaded(HOME + src.slice(src.lastIndexOf("art/")), true); })).then(function (p) { var c = document.createElement("canvas"); canvas.again(c, p[0], p[1]); return c.toDataURL(); });
+    }
+  }
+  function picture() {
+    var stage = id("stage"), w = parseInt(stage.style.width, 10) || 2560, h = parseInt(stage.style.height, 10) || 720, copy = stage.cloneNode(true), jobs = [], css = "", scale = lean ? 2 : 1, files = {};
+    var from = stage.querySelectorAll("canvas"), to = copy.querySelectorAll("canvas"), shown = document.querySelector(".page.on");
+    function file(url) { return files[url] = files[url] || packed(url).catch(function () { return ""; }); }
+    if (lean && shown) h = id("head").offsetHeight + 24 + shown.scrollHeight;
+    [].forEach.call(from, function (c, n) {
+      if (!c.width || !c.offsetWidth) return void (to[n].style.display = "none");
+      jobs.push(flat(c).then(function (data) {
+        var i = document.createElement("img"), s = getComputedStyle(c);
+        i.id = c.id; i.className = c.className; i.src = data;
+        i.setAttribute("style", "position:" + (s.position === "static" ? "relative" : s.position) + ";display:block;margin:0;filter:none;left:" + s.left + ";top:" + s.top + ";width:" + (c.id === "wall" ? "100%" : c.offsetWidth + "px") + ";height:" + (c.id === "wall" ? "100%;object-fit:cover" : c.offsetHeight + "px") + ";grid-area:" + s.gridArea.replace(/"/g, "'"));
+        if (!data) i.style.visibility = "hidden";
+        to[n].parentNode.replaceChild(i, to[n]);
+      }));
+    });
+    [].forEach.call(copy.querySelectorAll(".do,[data-saved],#zoom,.page:not(.on),#setup,#settings,#news" + (lean ? ",nav" : "")), function (e) { if (e.className !== "touch") e.remove(); });
+    [].forEach.call(copy.querySelectorAll("img[src],image[href]"), function (e) {
+      var name = e.hasAttribute("href") ? "href" : "src", src = e.getAttribute(name);
+      if (!/^data:/.test(src)) jobs.push(file(address(src)).then(function (data) { if (data) e.setAttribute(name, data); else e.remove(); }));
+    });
+    jobs.push(fetch(HOME + "styles/main.css").then(function (r) { return r.text(); }).then(function (text) {
+      var urls = (text.match(/url\([^)]*\)/g) || []).filter(function (u, n, all) { return all.indexOf(u) === n; });
+      return Promise.all(urls.map(function (u) { return file(HOME + u.slice(4, -1).replace("../", "")).then(function (data) { text = text.split(u).join("url(" + data + ")"); }); })).then(function () { css = text; });
+    }));
+    copy.style.zoom = ""; copy.style.left = copy.style.top = "0"; copy.style.width = w + "px"; copy.style.height = h + "px";
+    return Promise.all(jobs).then(function () {
+      var page = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w * scale + '" height="' + h * scale + '" viewBox="0 0 ' + w + " " + h + '"><foreignObject width="' + w + '" height="' + h + '"><div xmlns="http://www.w3.org/1999/xhtml"><style>' +
+        css.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "#rest{animation:none}#stage.lean .page{overflow:visible;flex:none}</style>" + new XMLSerializer().serializeToString(copy) + "</div></foreignObject></svg>";
+      return loaded("data:image/svg+xml;charset=utf-8," + encodeURIComponent(page));
+    }).then(function (i) { return new Promise(function (done) { setTimeout(function () { done(i); }, 250); }); })      // the letters inside take a moment
+      .then(function (i) {
+        var c = document.createElement("canvas"); c.width = w * scale; c.height = h * scale; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+        return new Promise(function (done) { c.toBlob(done, "image/png"); });
+      });
+  }
+  id("stage").addEventListener(TAP, function (e) {
+    if (!e.target.closest("[data-picture]") || saving) return;
+    saving = true; saved = "SAVING"; draw();
+    picture().then(function (file) {
+      if (PHONE || DEMO) { var a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = "Glasswright.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); return "SAVED"; }
+      return new Response(file).arrayBuffer().then(function (bytes) { return fetch(FEED + "/picture", { method: "POST", headers: { "X-Glasswright": "1" }, body: bytes }); }).then(function (r) { return r.json(); }).then(function (d) { return d.said === "ok" ? "SAVED IN PICTURES" : "NOT SAVED"; });
+    }).catch(function (x) { console.error(x); return "NOT SAVED"; }).then(function (said) { saving = false; saved = said; draw(); setTimeout(function () { saved = ""; draw(); }, 3500); });
+  });
+
   var DRAW = { character: character, map: map, quests: quests, bags: bags, crafting: crafting, session: session };
-  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
+  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town", "loot", "dq"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
   function draw() {
     var b = feed && feed.blocks, ready;
     faults = {};
@@ -1033,12 +1428,14 @@
     ready = !!(b && (b.I || faults.I) && (b.Z || faults.Z) && feed.protocol === PROTOCOL);
     if (ready) cls = (table(b.I)[0] || [])[1] || cls;
     classArt();
+    part("Game clock", [], function () { sky(b); });
     rail();
     settingsPage();
-    var pages = ready && !statusOpen;
-    PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && p[0] === page); });
-    id("setup").style.display = pages || settingsOpen ? "none" : "flex";
-    id("head").style.display = pages && !settingsOpen ? "" : "none";
+    var fresh = news(ready), pages = ready && !statusOpen;
+    PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && !fresh && p[0] === page); });
+    id("setup").style.display = pages || settingsOpen || fresh ? "none" : "flex";
+    id("head").style.display = pages && !settingsOpen && !fresh ? "" : "none";
+    if (fresh) return panes();
     if (!pages || settingsOpen) { setup(ready); return panes(); }
     part("Header", [], function () { head(b); });
     part(PAGES.filter(function (p) { return p[0] === page; })[0][1], BOXES[page], function () { DRAW[page](b); });
@@ -1049,13 +1446,13 @@
   function whole() {
     var fonts = !!(document.fonts && document.fonts.check("800 26px Alegreya"));
     [].forEach.call(document.querySelectorAll(".page.on .r span, .page.on .cutoff, .page.on .two b, .page.on .two small, .page.on .many u, #step b"), function (e) {
-      var key = [e.textContent, fonts, tall].join("\u0001"), st = e.style;
+      var key = [e.textContent, fonts, tall, lean && e.clientWidth].join("\u0001"), st = e.style;
       if (e.fitted === key || e.querySelector("u") || !e.clientWidth) return;
       e.fitted = key;
       st.fontSize = st.whiteSpace = st.lineHeight = st.display = st.webkitLineClamp = st.webkitBoxOrient = "";
       if (e.scrollWidth <= e.clientWidth) return;
       var size = parseFloat(getComputedStyle(e).fontSize), fits = e.clientWidth / e.scrollWidth;
-      st.fontSize = size * Math.max(.78, fits * .985) + "px";
+      st.fontSize = size * Math.max(.78, fits * .96) + "px";      // a little to spare: the widths are told in whole pixels
       if (fits > .79 || e.closest("h2")) return;
       st.whiteSpace = "normal"; st.lineHeight = "1"; st.display = "-webkit-box"; st.webkitLineClamp = 2; st.webkitBoxOrient = "vertical";
       var row = e.closest("#near .r"), roomy = Math.min(size * .92, row ? (row.clientHeight - e.previousSibling.offsetHeight - 5) / 2 : e.parentNode.clientHeight / 2.15);       // larger again where the row is tall enough for two lines of it
@@ -1067,13 +1464,33 @@
   // iCUE gives a panel a little less height than the Edge has, so the room is a touch wider than the panel's own shape: the glass fills it.
   var side = 0, above = 0;
   // At its own size nothing is scaled at all, which keeps the text sharp. Some Edges run one row short, at 2560 by 719: that counts as full size.
-  function fit() {
-    var w = window.innerWidth, h = window.innerHeight, shape = ALONE && w / h < 2.6;
-    if (shape !== tall) {
-      tall = shape; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
-      id("stage").classList.toggle("tall", tall); pictures();
+  // A phone's camera cut-out, round corners and home bar: the glass runs under them, everything else keeps clear.
+  var rim = null;
+  function rims() {
+    if (DEMO || !PHONE) return [0, 0, 0, 0];
+    if (!rim) {
+      rim = document.body.appendChild(document.createElement("div"));
+      rim.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+      if (window.ResizeObserver) new ResizeObserver(function () { fit(); draw(); }).observe(rim, { box: "border-box" });
     }
-    var H = tall ? 1440 : 720, s = Math.min(w / 2560, h / H) || 1, stage = id("stage").style;
+    var s = getComputedStyle(rim);
+    return [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(function (v) { return parseFloat(v) || 0; });
+  }
+  function fit() {
+    var edge = rims(), w = DEMO ? DEMO.room.clientWidth : window.innerWidth, h = DEMO ? DEMO.room.clientHeight : window.innerHeight, flows = DEMO ? DEMO.shape === "phone" : !!PHONE && (w < 1280 || h > w), shape = !flows && (DEMO ? DEMO.shape === "monitor" : ALONE && w / h < 2.6);
+    if (shape !== tall || flows !== lean) {
+      tall = shape; lean = flows; id("mapBox").style.height = ""; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
+      id("stage").classList.toggle("tall", tall); id("stage").classList.toggle("lean", lean); pictures();
+    }
+    if (lean) {                              // the words at a size to read in the hand, and as many columns as there is room for
+      var clear = w - edge[1] - edge[3], small = Math.min(.54, clear / 640), st = id("stage").style;
+      wide = clear / small >= 1300; st.padding = edge.map(function (v) { return Math.ceil(v / small) + "px"; }).join(" "); id("stage").classList.toggle("wide", wide);
+      side = above = 0; st.zoom = small; st.width = Math.round(w / small) + "px"; st.height = Math.round(h / small) + "px"; st.left = st.top = "0";
+      st.setProperty("--side", "0px"); st.setProperty("--above", "0px");
+      return;
+    }
+    var H = tall ? 1440 : 720, s = Math.min((w - 2 * Math.max(edge[1], edge[3])) / 2560, (h - 2 * Math.max(edge[0], edge[2])) / H) || 1, stage = id("stage").style;
+    stage.padding = "";
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
     var over = Math.max(0, (w / s - 2560) / 2), under = Math.max(0, (h / s - H) / 2);
     side = Math.min(2560, Math.ceil(over)); above = Math.min(2 * H, Math.ceil(under));
@@ -1082,12 +1499,12 @@
     stage.left = over - side + "px"; stage.top = under - above + "px";      // in the middle of what is left over
   }
   window.addEventListener("resize", function () { fit(); draw(); });
-  if (ALONE) document.title = "Glasswright";
+  if (ALONE && !DEMO) document.title = "Glasswright";
   fit();
 
   function ask() {
     var stop = new AbortController(), late = setTimeout(function () { stop.abort(); }, 2000);
-    fetch(FEED, { cache: "no-store", signal: stop.signal }).then(function (r) { return r.json(); })
+    (DEMO ? DEMO.reading() : fetch(FEED, { cache: "no-store", signal: stop.signal })).then(function (r) { if (PHONE && r.status === 403) location.reload(); return r.json(); })      // no longer let in: the helper says what to do
       .then(function (d) { feed = d; failures = 0; renew(); sight(); }, function () { failures++; })
       .then(function () {
         clearTimeout(late);
@@ -1095,6 +1512,7 @@
         setTimeout(ask, failures ? 2000 : page === "map" && feed.live ? 200 : 500);
       });
   }
+  if (DEMO) DEMO.again = function () { fit(); chosen = page; draw(); };
   draw();
   ask();
 })();

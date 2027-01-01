@@ -202,18 +202,33 @@ local BUFFS = {
   MAGE = { { "owl", 1459, 23028 }, { "snow", 168, 7302 }, { "crystal", 6117 } },
 }
 local function spellName(id) return Text((Ask(C_Spell and C_Spell.GetSpellName or GetSpellInfo, id))) end
-local function buffNames()
+local function buffNames()                            -- what is up, by name and by number, each with when it ends (0 if it does not say)
   local up = {}
   for i = 1, 40 do
-    local name
+    local name, id, ends = ""
     if C_UnitAuras and C_UnitAuras.GetBuffDataByIndex then
       local aura = Ask(C_UnitAuras.GetBuffDataByIndex, "player", i)
-      name = type(aura) == "table" and Text(aura.name) or ""
-    else name = Text((Ask(UnitBuff, "player", i))) end
-    if name == "" then break end
-    up[name] = true
+      if type(aura) ~= "table" then break end
+      name, id, ends = Text(aura.name), Num(aura.spellId), Num(aura.expirationTime)
+    else
+      local n, _, _, _, _, e, _, _, _, s = Ask(UnitBuff, "player", i)
+      if n == nil then break end
+      name, id, ends = Text(n), Num(s), Num(e)
+    end
+    if name ~= "" then up[name] = ends or 0 end       -- one the game keeps to itself does not hide the rest
+    if id then up[id] = ends or 0 end
   end
   return up
+end
+-- The campfire. Forever has no question to ask about one, only these spells: a fire is near (about 100 yards), sitting beside
+-- one, and what a minute there gives. The minute is counted here, from sitting down.
+local NEAR, SITTING, CAMP, MINUTE = { 1283391 }, { 1229739, 1289723 }, { 1229741 }, 60
+local satDown
+local function anyOf(up, ids)
+  for _, id in ipairs(ids) do
+    local ends = up[id] or up[spellName(id)]
+    if ends then return ends end
+  end
 end
 
 -- "T": "key value" rows, already in the order to show them; "item" rows carry a name and a count. Where the game has a
@@ -263,8 +278,14 @@ local function buildTile()
     local main, _, _, _, off = Ask(GetWeaponEnchantInfo)
     add("poison", (True(main) or True(off)) and 1 or 0)
   end
+  local up = buffNames()
+  local near, sitting, camp = anyOf(up, NEAR), anyOf(up, SITTING), anyOf(up, CAMP)
+  satDown = sitting and (satDown or GetTime()) or nil
+  if near or sitting or camp then                     -- "camp", a fire near or not, sitting by it or not, when its buffs end, when they begin if they have yet to
+    add("camp", (near or sitting) and 1 or 0, sitting and 1 or 0, camp and camp > 0 and floor(time() + camp - GetTime() + 0.5) or 0,
+      sitting and not camp and floor(time() + satDown + MINUTE - GetTime() + 0.5) or 0)
+  end
   if BUFFS[class] then                                -- "buff", part, up or not, its name (the first of them if none is up)
-    local up = buffNames()
     for _, b in ipairs(BUFFS[class]) do
       local on, name, seen = 0, spellName(b[2]), b[2]
       for i = 2, #b do local n = spellName(b[i]) if n ~= "" and up[n] then on, name, seen = 1, n, b[i] end end
@@ -356,7 +377,7 @@ local function buildQuests()
         elseif p and zone ~= "" and not goals[q.questID] and min(p[1], p[2], 1 - p[1], 1 - p[2]) > 0.03 then goals[q.questID] = zone end
         out[#out + 1] = row(q.questID, Num(q.level), done and 1 or 0, heading, Text(q.title),
           p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
-          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "", p and map)
+          Text(type(tag) == "table" and tag.tagName or ""), done and goalOf(q.questID) or "", p and map, type(tag) == "table" and Num(tag.tagID))
       end
     end
   end
@@ -378,6 +399,7 @@ local function continent()
   if whole.of ~= map then whole.of, whole.map = map, continentOf(map) end
   return whole.map
 end
+LL.Continent = continent
 -- Where a spot on one map falls on another, from 0 to 1.
 local function onto(map, x, y, big)
   if not big then return nil end
@@ -386,6 +408,7 @@ local function onto(map, x, y, big)
   l, r, t, b = Num(l), Num(r), Num(t), Num(b)
   if l and r and t and b and r > l and b > t then return l + x * (r - l), t + y * (b - t) end
 end
+LL.Onto = onto
 -- How many yards a map is across and down.
 local function yards(map)
   if not (map and CreateVector2D) then return nil end
@@ -425,6 +448,8 @@ local function buildZone()
 end
 
 -- "M": what the game itself marks on this zone's map: kind, name, x, y. Flight points, then towns and other places.
+-- The game's list also holds the four towers in the Eastern Plaguelands, where no flight master stands, and Nighthaven's two, which only fly druids.
+local NOT_A_STOP, DRUIDS_ONLY = { [84] = true, [85] = true, [86] = true, [87] = true }, { [62] = true, [63] = true }
 local function buildMarks()
   local map = here()
   if not map then return LL.SetBlock("M", { "0" }) end
@@ -435,9 +460,10 @@ local function buildMarks()
   end
   local side = UnitFactionGroup("player") == "Alliance" and 2 or 1      -- the game's numbers: 0 both, 1 Horde, 2 Alliance
   for _, n in ipairs(Ask(C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap, map) or {}) do
-    local f = Num(n.faction)
+    local f, id = Num(n.faction), Num(n.nodeID) or 0
     local left = Text(n.name):sub(1, 2) == "zz"                 -- how the game marks places it no longer uses
-    if (not f or f == 0 or f == side) and not left then add("flight", n.name, n.position) end
+    local open = not NOT_A_STOP[id] and (not DRUIDS_ONLY[id] or select(2, UnitClass("player")) == "DRUID")
+    if (not f or f == 0 or f == side) and not left and open then add("flight", n.name, n.position) end
   end
   for _, id in ipairs(Ask(C_AreaPoiInfo and C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
     local p = Ask(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
@@ -520,7 +546,18 @@ local function buildWays()
   LL.SetBlock("D", out)
 end
 
-LL.builders = { W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
+-- "Y": the game's own clock, as minutes ahead of this PC's (so it only changes when one of them is set), and 1 by day, 0 by night.
+local function buildClock()
+  local hour, minute = Ask(GetGameTime)
+  hour, minute = Num(hour), Num(minute)
+  local day = Ask(C_DateAndTime and C_DateAndTime.IsDayTime)
+  local ahead = hour and minute and (hour * 60 + minute - floor(time() / 60)) % 1440
+  if ahead and LL.clock and math.abs(ahead - LL.clock) <= 1 then ahead = LL.clock end      -- the two do not turn over on the same second
+  LL.clock = ahead
+  LL.SetBlock("Y", { row(ahead, type(day) == "boolean" and (day and 1 or 0) or "") })
+end
+
+LL.builders = { Y = buildClock, W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
 
 -- ------------------------------------------------------------------ the fast part: 46 bytes of numbers in every frame
 local function guideDistance(g)          -- in yards; nil where the game gives no position or on another continent
