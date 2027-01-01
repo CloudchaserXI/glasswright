@@ -51,6 +51,8 @@ static class Uninstall
             foreach (var name in Kept) s.Append(" \"%a\\SavedVariables\\" + name + ".lua*\"");
             s.Append(" & ");
         }
+        string seen = Home.Seen;
+        if (seen != null && seen != game && AddOns.IsGame(seen)) s.Append("rd /s /q \"" + Path.Combine(seen, "Interface", "AddOns", AddOns.Helper) + "\" & ");
         return s.Append("reg delete \"HKCU\\" + Key + "\" /f)").ToString();
     }
 

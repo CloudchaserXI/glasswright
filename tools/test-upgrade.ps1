@@ -71,7 +71,7 @@ Clear-All; $n = Join-Path $at "new"; Unpack helper $version $n; $new = Join-Path
 $p = Start-Process $new -PassThru; Until "someone new: the set-up window finds the game" { [Glass.Tray]::Said($p.Id).Contains($game) }; Start-Sleep 1; Picture $p.Id "setup"
 Is "nothing is written before the button is pressed" (!(Test-Path $home_) -and !(In "Glasswright") -and (Place) -eq $null)
 Is "Set up is there to press" ([Glass.Tray]::Click($p.Id, "Set up")); Until "it runs, from its own folder" { (Ask).helper -eq $version -and (Get-Process $name | Select-Object -First 1).Path -eq $mine }
-Until "the three add-ons are in the game" { All-In }; Until "it starts with Windows" { (Place) -eq ('"' + $mine + '"') }; Until "and is in the Start menu" { Test-Path $menu }; Until "and in Windows' list of installed apps" { (Listed).DisplayVersion -eq $version }
+Until "the three add-ons are in the game" { All-In }; Until "and a note of which helper this is" { (In "Glasswright_Helper") -eq $version }; Until "it starts with Windows" { (Place) -eq ('"' + $mine + '"') }; Until "and is in the Start menu" { Test-Path $menu }; Until "and in Windows' list of installed apps" { (Listed).DisplayVersion -eq $version }
 Until "one copy is left, with its icon by the clock" { (Copies) -eq 1 -and (Icon) }; Is "its page opens" (Page); Is "Touch is off" ((Ask).touch -eq $false); Is "and so is Quill & Compass" ((Quill).on -eq $false -and !(In $live))
 Until "a window opens by itself" { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match "--app=http://127.0.0.1:47841" }).Count -gt 0 }
 Is "Windows will not ask about it again" (!(Get-Item $mine -Stream Zone.Identifier -ErrorAction SilentlyContinue))

@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.2.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.2.0")]
 
 static class Program
 {
@@ -195,11 +195,13 @@ static class Program
             // Said once each time the helper runs, and not during a fight.
             string told = null;
             icon.BalloonTipClicked += delegate { if (told != null && Update.Waiting == null) Update.Open(); };
-            bool looked = false;
+            bool looked = false; int beat = 0;
             var quiet = DateTime.MinValue;                                 // the last time the game was seen
             var tell = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
             tell.Tick += delegate
             {
+                if (Home.Here && beat++ % 10 == 0)                          // the add-on reads from this which helper it has
+                    try { AddOns.Word(Home.GameFolder ?? AddOns.Near(gameFolder) ?? Home.Seen); } catch (Exception e) { if (!AddOns.Usual(e)) throw; }
                 var said = Update.Answer();                                // you asked
                 if (said != null)
                 {

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.2.2 (1 January 2027)
+- Updates: the add-on tells you in the game's chat when the helper on your PC is missing or too old for it, and what to do. It says so once a day at most, when you log in. For this the helper keeps one small folder in the game, `Glasswright_Helper`, with nothing in it but its version number. Uninstalling takes it away.
+- Dungeons: Gyth gets his tick when Warchief Rend Blackhand falls. Before, he was ticked only if you looted him or had his body targeted.
+- Dungeons: a boss you tapped lets go when another one falls or you come to another floor. Before, the map stayed on his floor until you left.
+- Dungeons: where the game says which floor you are on, the map follows you there.
+- Dungeons: a boss that falls is ticked at once, even if the fight goes on.
+
 ## 1.2.1 (1 January 2027)
 - Dungeons: Stratholme's Undead side opens as the Undead side when you go in by the Service Gate. Before, it could show you the Live side. Dire Maul and Scarlet Monastery open on the wing you walked into as well, and Blackrock Spire on Upper or Lower.
 - Dungeons: the page comes up sooner when you walk in. Before, one missed moment could leave "Inside Stratholme" over an empty map for a minute or more.
