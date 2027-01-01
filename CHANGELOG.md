@@ -2,6 +2,7 @@
 
 ## 1.3.0 (1 January 2027)
 - Battlegrounds (beta): walk into one and the Map page becomes the match, as it does in a dungeon. It shows who holds what, the score and how it is likely to end, the flags, where your team is, and the next respawn. When it is over, both teams' table comes up. It opens by itself, unless you switch that off. **It has not been played in a real match yet**, so a part may stay blank or be wrong. Tell me what you see: after a match, type `/glasswright battle` and send me what it prints.
+- Flights: a flight you have not taken before has a running countdown too, such as ~1:20. The ~ says it is an estimate. From the second time on it is exact.
 - Dungeons: on a phone, the name of the boss you picked no longer hides behind the dungeon's name or the floor button.
 - Helper: with two World of Warcraft games open, it reads Forever's.
 - Helper: **Start with Windows** in the plane's menu shows no tick when you have switched it off in Task Manager or Windows' settings. Ticking it there switches it back on.

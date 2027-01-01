@@ -37,11 +37,13 @@ local function expected(slot)
   local to = nodes[slot]
   local known = times()[here.id .. ">" .. to.id]
   if known then return known, true end
+  local back = times()[to.id .. ">" .. here.id]              -- the way back takes about as long
+  if back then return back, false end
   local across, down = LL.Yards(big)
   local sum, from = 0, here
   for i = 1, math.max(1, Num(Ask(GetNumRoutes, slot)) or 1) do
     local stop = nodes[Num(Ask(TaxiGetNodeSlot, slot, i, false)) or slot] or to
-    local leg = times()[from.id .. ">" .. stop.id]
+    local leg = times()[from.id .. ">" .. stop.id] or times()[stop.id .. ">" .. from.id]
     if not leg then
       if not (across and from.x and from.y and stop.x and stop.y) then return nil end
       leg = math.sqrt(((stop.x - from.x) * across) ^ 2 + ((stop.y - from.y) * down) ^ 2) * BEND / SPEED
