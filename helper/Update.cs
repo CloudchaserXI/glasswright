@@ -1,6 +1,6 @@
 // Cloudchaser Addons: is there a newer version, and fetching it. The one thing it uses the internet for.
 //
-// Once after it starts and once a day it asks GitHub which release is the latest. If there is a newer one it downloads the
+// Once after it starts, once a day, and when the add-on in the game is newer than itself, it asks GitHub which release is the latest. If there is a newer one it downloads the
 // helper from that release, and from nowhere else, checks it against the checksum published there, and keeps it until the game is
 // closed (see Home.cs). It sends nothing about you, your PC or your character; as with any page you open, GitHub sees your
 // internet address. The tray icon's menu switches all of it off.
@@ -34,6 +34,15 @@ static class Update
         try { if (on) File.Delete(Off); else File.WriteAllText(Off, "The helper does not look for new versions, so it does not update itself. Switch it back on from the helper's icon, or delete this file while the helper is closed."); }
         catch (Exception e) { if (!(e is IOException || e is UnauthorizedAccessException)) throw; }        // it holds until the helper closes
         if (on) Now.Set();
+    }
+
+    // An add-on that came from CurseForge can be newer than this helper, which then can't wait for tomorrow. Once for each version.
+    static string ahead;
+    public static void AddOnIs(string version)
+    {
+        if (version == ahead || newer != null || !Regex.IsMatch(version, @"^\d{1,4}\.\d{1,4}\.\d{1,4}$") || new Version(version) <= new Version(Mine())) return;
+        ahead = version;
+        Now.Set();
     }
 
     public static void Start()

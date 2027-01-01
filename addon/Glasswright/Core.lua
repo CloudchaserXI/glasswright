@@ -7,7 +7,7 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.2.0"
+LL.VERSION = "1.2.1"
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 
@@ -158,11 +158,11 @@ end
 LL.CHUNK = 49
 local ORDER = { "H", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "J", "C", "K" }
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
-local TWICE = { "F", "A", "Z", "D", "M", "S", "Q", "C", "K" }
+local TWICE = { "E", "F", "A", "Z", "D", "M", "S", "Q", "C", "K", "J" }
 local SELDOM = { C = true, K = true, J = true }       -- on every third round: only a program that starts late needs them
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
-local turn, round = 0, 0
+local turn, round, between = 0, 0, false
 
 function LL.SetBlock(kind, lines, early)       -- early: it goes before the others that are waiting
   local text = kind .. "\n" .. table.concat(lines, "\n")
@@ -180,13 +180,18 @@ local function take(kind, from) from[kind] = nil ahead[kind] = nil return blocks
 local function nextBlock()
   for _, kind in ipairs(FIRST) do if changed[kind] then return take(kind, changed) end end      -- a new map does not wait behind the quest log
   for _, kind in ipairs(ORDER) do if changed[kind] and ahead[kind] then return take(kind, changed) end end
-  for _, kind in ipairs(ORDER) do if changed[kind] then return take(kind, changed) end end
+  for _, kind in ipairs(ORDER) do
+    if kind == "J" and again.E then return take("E", again) end      -- all the drops take a quarter of a minute, and the dungeon's page can't wait for that
+    if changed[kind] then return take(kind, changed) end
+  end
   -- What the map needs goes out again once nothing else waits: the helper may miss a frame, and a turn comes round slowly.
   for _, kind in ipairs(TWICE) do if again[kind] then return take(kind, again) end end
   again = {}
   for _ = 1, #ORDER do
     turn = turn % #ORDER + 1
     if turn == 1 then round = round + 1 end
+    between = LL.inside and blocks.E and turn % 5 == 0 and not between      -- in a dungeon, its page again between every few of the others
+    if between then turn = turn - 1 return blocks.E, true, "E", true end
     if blocks[ORDER[turn]] and (not SELDOM[ORDER[turn]] or round % 3 == 0) then return blocks[ORDER[turn]], false end
   end
 end
@@ -196,7 +201,11 @@ end
 local function stepAside()
   local kind, left = sending.kind, #sending.text - sending.at
   if left <= 0 and not sending.spare then return false end
-  if sending.spare then return next(changed) ~= nil and not (sending.second and left <= 0) end      -- a repeat gives way to anything new
+  if sending.spare then                        -- a repeat gives way to anything new, but the dungeon's page not to what comes after it
+    if sending.second and left <= 0 then return false end
+    for other in pairs(changed) do if kind ~= "E" or not SELDOM[other] then return true end end
+    return false
+  end
   if kind == "A" then return false end
   if changed.A then return true end
   if (cut[kind] or 0) >= 2 then return false end

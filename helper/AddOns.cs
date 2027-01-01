@@ -14,8 +14,8 @@ static class AddOns
 {
     // The last version in which the add-ons themselves changed. Anything from here on works with this helper, whatever number it carries,
     // so add-ons that came from CurseForge are left alone until there is something in it for them. In 1.1.1 the strip
-    // became tall enough to be read where Windows draws a border over the edge of the game.  1.2.0 brought flights, dungeons and the clock.
-    public const string Changed = "1.2.0", ChangedForQuill = "1.2.0";
+    // became tall enough to be read where Windows draws a border over the edge of the game.  1.2.0 brought flights, dungeons and the clock. 1.2.1 knows the wing you are in.
+    public const string Changed = "1.2.1", ChangedForQuill = "1.2.0";
     public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live";
     static readonly string[] Glass = { Main, "Glasswright_Polestar", Touch }, Quill = { Live };
     public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live };

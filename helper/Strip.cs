@@ -6,7 +6,7 @@ using System.Text;
 
 public sealed class Strip
 {
-    public const string Version = "1.2.0";
+    public const string Version = "1.2.1";
     public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6, Rows = 6;
     static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
 
@@ -150,7 +150,11 @@ public sealed class Strip
         pieces.Clear(); pieceId = -1;
         string text = Encoding.UTF8.GetString(all);
         if (text.Length >= 2 && text[1] == '\n') blocks[text[0]] = text.Substring(2);
+        if (text.StartsWith("H\n") && AddOnIs != null)
+            foreach (var line in text.Split('\n')) if (line.StartsWith("addon\t")) AddOnIs(line.Split('\t')[1]);
     }
+    // Told the version of the add-on in the game, each time it says so.
+    public Action<string> AddOnIs;
 
     // Only pictures the panel is showing may be asked for: the numbers in these blocks and no others. In "A" and "W" (the
     // zone and the continent) they end each line, with commas between. In the lists it is the one column that holds a picture.
