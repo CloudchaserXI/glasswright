@@ -1,6 +1,6 @@
 # Changes
 
-## 1.2.0 (not out yet)
+## 1.2.0 (1 January 2027)
 - Phone and tablet: Glasswright on a phone or tablet at home, with a layout of its own. Right-click the plane by the clock, choose **Phone or tablet**, tick the box and scan the code. It is off until you do, works only on your own network, and only shows: nothing on the phone can press a key in the game.
 - Dungeons: walk into one and the Map page becomes its map, with a number on each boss, its portrait where the game has one, and a tick once it is down. Your quests for it stand beside the map, and the bosses' names run across the top of what each one drops. It opens by itself, unless you switch that off.
 - Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.
