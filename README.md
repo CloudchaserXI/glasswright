@@ -45,7 +45,9 @@ While you rest at an inn or in a city, or settle by a campfire, each window does
 ## The other pages
 
 - **Map:** where you are, your quests here and the way to anyone you need. On a flight it counts down to the landing. The first time you take a flight that is an estimate, and after that it is timed.
-- **In a dungeon:** the map becomes the dungeon's own, with each boss numbered and ticked off as it falls, your quests for it, and what each boss drops. What you have seen drop yourself is marked. The game has no maps of the dungeons that are new in Forever; the Dungeon Journal addon does, and with it installed they show here.
+- **In a dungeon:** the map becomes the dungeon's own, with each boss numbered and ticked off as it falls, your quests for it, and what each boss drops, beside the boss's portrait where the game has one. What you have seen drop yourself is marked. The game has no maps of the dungeons that are new in Forever; the Dungeon Journal addon does, and with it installed they show here.
+![A dungeon on a Xeneon Edge](pictures/edge-7-dungeon.jpg)
+
 - **The camera button** at the top saves a picture of the page you are on in your Pictures folder, under Glasswright.
 
 ![Quests](pictures/edge-3-quests.jpg)
@@ -56,6 +58,10 @@ While you rest at an inn or in a city, or settle by a campfire, each window does
 **The Companion, on an ordinary monitor**
 
 ![The Companion's Character page](pictures/companion-1-character.jpg)
+
+**On a phone**
+
+<img src="pictures/phone-1-dungeon.jpg" alt="A dungeon on a phone" width="360">
 
 ## Touch buttons
 
@@ -90,7 +96,7 @@ Not working? See [Troubleshooting](TROUBLESHOOTING.md).
 ## Is it safe?
 
 - **In game** it only shows information, unless you turn on [Touch buttons](#touch-buttons). They are off until you do.
-- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. The camera button saves its picture in your Pictures folder and sends it nowhere. Only your own PC can open the Companion.
+- **The helper**, which runs as **Cloudchaser Addons**, reads that strip off your screen, and map and item pictures out of your game folder. It does not look into the running game. In the game's folder it writes nothing but its own add-on folders, and only if you leave that ticked. The camera button saves its picture in your Pictures folder and sends it nowhere. Only your own PC can open the Companion, unless you turn on **Phone or tablet**.
 - **Phone or tablet** is off until you tick it. Then a device you let in by scanning the code can see the pages too, over your own network. It only shows: from there nothing can be pressed, updated or opened. The code works only while its window is open, and **Remove** in the same window puts a device out at once. What it shows travels your home network unencrypted, and never the internet, so leave it off on a network you share with strangers.
 - **It can also serve my other project**, the [Quill & Compass](https://cloudchaserxi.com/quill-and-compass/) guide. That stays off unless you tick **Use Quill & Compass** in the menu or set it up yourself. While it is on, that one web page may ask your PC for your class, race, sex, side, level, gold, professions and quest numbers, never your name. No other website gets an answer.
 - **Once a day it asks GitHub** whether there is a newer version. If there is, it downloads it from this page's releases and nowhere else, checks it against the checksum published with it, and swaps it in while the game is closed. It sends nothing about you or your character, though GitHub sees your internet address, as it does when you open this page. To switch it off, right-click the plane and untick **Keep up to date**.

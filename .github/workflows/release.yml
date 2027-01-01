@@ -113,3 +113,15 @@ jobs:
           if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" != false ]; then echo "Nothing was sent: this release is not published."; exit 0; fi
           version="${GITHUB_REF_NAME#v}"
           python3 tools/curseforge.py 1915716 Glasswright "$version" "out/glasswright-addon-display-only-$version.zip" CHANGELOG.md
+
+  curseforge-key:
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Is the CurseForge key stored?
+        env:
+          STORED: ${{ secrets.CF_API_KEY != '' }}
+        run: |
+          echo "Stored: $STORED"
+          [ "$STORED" = true ] || echo "::warning::No CF_API_KEY. A release would not reach CurseForge."

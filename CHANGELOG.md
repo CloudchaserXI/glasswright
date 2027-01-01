@@ -10,6 +10,8 @@
 - Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.
 - Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.
 - Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.
+- New mail: a badge with an envelope at the top while something waits in your mailbox.
+- Long lists: in a dungeon, quests and drops that don't fit scroll with a finger.
 - Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
 - Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
 - Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
