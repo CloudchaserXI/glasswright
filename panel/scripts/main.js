@@ -1216,7 +1216,7 @@
       p.letter = p.letter || "\u2022"; letters[p.letter] = true;
       p.left = p.until ? p.until - now : 0;
       p.hot = p.state === "taking" || p.state === "losing";
-      p.short = many && p.name.replace(/ (Graveyard|Bunker)$/, "").replace(/^(Dun Baldar|Iceblood|West Frostwolf|East Frostwolf) Tower$/, "$1") || p.name;
+      p.short = many && p.name.replace(/ (Graveyard|Bunker)$/, "").replace(/^(Stormpike|Frostwolf) (?=Aid |Relief )/, "").replace(/^(Dun Baldar|Iceblood|West Frostwolf|East Frostwolf) Tower$/, "$1") || p.name;
     });
     id("map").classList.toggle("over", state === "over" && !!b.X);
     if (state === "over" && b.X) { part("Battlegrounds", ["endUs", "endThem", "foes"], function () { ending(b, head, side, score); }); return further(); }
