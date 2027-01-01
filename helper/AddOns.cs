@@ -15,7 +15,7 @@ static class AddOns
     // The last version in which the add-ons themselves changed. Anything from here on works with this helper, whatever number it carries,
     // so add-ons that came from CurseForge are left alone until there is something in it for them. In 1.1.1 the strip
     // became tall enough to be read where Windows draws a border over the edge of the game.  1.2.0 brought flights, dungeons and the clock.
-    public const string Changed = "1.2.0", ChangedForQuill = "1.1.1";
+    public const string Changed = "1.2.0", ChangedForQuill = "1.2.0";
     public const string Main = "Glasswright", Touch = "Glasswright_Touch", Live = "QuillCompass_Live";
     static readonly string[] Glass = { Main, "Glasswright_Polestar", Touch }, Quill = { Live };
     public static readonly List<string> All = new List<string> { Main, "Glasswright_Polestar", Touch, Live };
@@ -29,7 +29,12 @@ static class AddOns
             return all;
         }
     }
-    static Version Needed(string folder) { return new Version(folder == Live || Products.On(Products.Quill) ? ChangedForQuill : Changed); }
+    // With both switched on, Glasswright's strip carries the guide's facts too, so it has to be new enough for either.
+    static Version Needed(string folder)
+    {
+        Version glass = new Version(Changed), quill = new Version(ChangedForQuill);
+        return folder == Live ? quill : Products.On(Products.Quill) && quill > glass ? quill : glass;
+    }
     static readonly string[] Games = { "Wow", "WowClassic", "WowT", "WowB" };
 
     public static bool Playing()
@@ -117,6 +122,14 @@ static class AddOns
         var old = new List<string>();
         if (IsGame(game)) foreach (var folder in Ours) if (Has(game, folder) && !Linked(game, folder) && Number(game, folder) < Needed(folder)) old.Add(folder);
         return old;
+    }
+
+    // The folders of what is switched on that carry this very version: a download opened again over the same version writes them afresh.
+    public static List<string> Level(string game)
+    {
+        var same = new List<string>();
+        if (IsGame(game)) foreach (var folder in Ours) if (Has(game, folder) && !Linked(game, folder) && Number(game, folder) == new Version(Strip.Version)) same.Add(folder);
+        return same;
     }
 
     // The folders to write when you ask for the add-ons: all of them the first time. Afterwards only what is missing or old.

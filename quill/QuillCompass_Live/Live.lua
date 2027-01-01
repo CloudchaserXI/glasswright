@@ -35,7 +35,7 @@ end
 local BYTES, CHUNK, SYNC = 96, 49, { 7, 0, 7, 0, 1, 4, 2, 7 }
 local CORNERS = { tl = "TOPLEFT", tr = "TOPRIGHT", bl = "BOTTOMLEFT", br = "BOTTOMRIGHT" }
 local CELL, LEVEL = 3, 0.25
-local strip, squares, shown, frame = nil, {}, {}, {}
+local strip, squares, shown, frame, laidFor = nil, {}, {}, {}, nil
 
 local function colour(i, v)
   if shown[i] == v then return end
@@ -57,6 +57,7 @@ local function layout()
     end
   end
   local _, high = GetPhysicalScreenSize()
+  laidFor = high
   high = high and high > 0 and high or 1080
   local pixel = 768 / high
   local tall = (high >= 1800 and 3 or 2) * pixel      -- Windows can draw a border over the outermost row: the helper then reads the next one in
@@ -119,7 +120,8 @@ clock:SetScript("OnUpdate", function(_, elapsed)
     return
   end
   if not blocks.C then return end
-  if not strip then layout() end
+  local _, high = GetPhysicalScreenSize()                                   -- another resolution or window size: whole pixels again
+  if not strip or high ~= laidFor then layout() end
   strip:Show()
   paint()
 end)

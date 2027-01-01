@@ -82,8 +82,10 @@ Remove-Item (Join-Path $addons "Glasswright_Touch") -Recurse; Start-Process $new
 # Windows is told what this program is made for, or it can ask after a removal whether it ran correctly.
 Is "it names the Windows it is made for" ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mine)).Contains("{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"))
 # Another build with the same number takes the place of the one that is there.
+$core = Join-Path $addons "Glasswright\Core.lua"; $asIs = (Get-FileHash $core).Hash; Add-Content $core "-- an older build"
 $other = Join-Path $n "Set up Glasswright again.exe"; [IO.File]::WriteAllBytes($other, [IO.File]::ReadAllBytes($new) + [byte[]](1, 2, 3)); $p = Start-Process $other "/quiet" -PassThru; $p.WaitForExit(40000) | Out-Null
 Until "another build of the same version goes in over it" { (Get-FileHash $mine).Hash -eq (Get-FileHash $other).Hash -and (Copies) -eq 1 -and (Icon) -and (Ask).helper -eq $version }
+Until "and so do its add-ons, one you took out still out" { (Get-FileHash $core).Hash -eq $asIs -and !(In "Glasswright_Touch") }
 Is "with its place in Windows as before" ((Place) -eq ('"' + $mine + '"') -and (Listed).DisplayVersion -eq $version)
 
 # For a Xeneon Edge: no window, the panel's file is shown instead.
@@ -109,6 +111,9 @@ Until "only its own small add-on is in the game" { (In $live) -eq $version -and 
 Until "the guide opens by itself, on its own page" { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -match "--app=https://cloudchaserxi.com/quill-and-compass/#live" }).Count -gt 0 }
 Is "only the guide's own site may ask for it" ((Invoke-WebRequest "http://127.0.0.1:47841/quill" -Headers @{ Origin = "https://cloudchaserxi.com" } -UseBasicParsing).StatusCode -eq 200 -and $(try { Invoke-WebRequest "http://127.0.0.1:47841/quill" -Headers @{ Origin = "https://example.com" } -UseBasicParsing | Out-Null; $false } catch { $true }))
 Start-Process $new "/quiet"; Until "then they set up Glasswright too: both are on" { (Quill).on -eq $true -and (Ask).status -notmatch "Switched off" -and (All-In) -and (In $live) }; Until "still one copy" { (Copies) -eq 1 -and (Icon) }
+# Both are on and it has just updated itself from 1.1.1: every add-on has to follow, Glasswright's own included.
+foreach ($f in $three + $live) { $t = Join-Path $addons "$f\$f.toc"; (Get-Content $t -Raw) -replace "## Version: \S+", "## Version: 1.1.1" | Set-Content $t -NoNewline }
+Is "both on, with the add-ons of 1.1.1" ((In "Glasswright") -eq "1.1.1" -and (In $live) -eq "1.1.1"); Get-Process $name | Stop-Process -Force; Start-Sleep 1; Start-Process $mine; Until "all of them are brought up to date" { (All-In) -and (In $live) -eq $version }
 Start-Sleep 4; Until "and it stays one" { (Copies) -eq 1 -and (Icon) }   # a second one opened by the set-up only shows the window, and closes
 $t = (Get-Process $name).Id; [Glass.Tray]::Menu($t); Start-Sleep 2; Picture $t "menu"; [Glass.Tray]::Menu($t)
 Remove-Item (Join-Path $home_ "Quill and Compass is on.txt"); Set-Content (Join-Path $home_ "Quill and Compass leaves the game.txt") "x"; Until "the guide switched off, its add-on leaves the game" { !(In $live) -and (All-In) -and (Quill).on -eq $false }
