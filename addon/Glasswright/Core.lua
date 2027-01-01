@@ -121,6 +121,7 @@ function LL.LayoutStrip()
     LL.strip = strip
   end
   local _, screenHeight = GetPhysicalScreenSize()
+  LL.laidFor = screenHeight
   if not screenHeight or screenHeight <= 0 then screenHeight = 1080 end
   local pixel = 768 / screenHeight          -- one screen pixel, for a frame with no parent
   local width, height = LL.Setting("cell") * pixel, LL.Height(screenHeight) * pixel

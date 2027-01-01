@@ -15,6 +15,7 @@
 - Camera button: it saves a picture of the panel in your Pictures folder, under Glasswright. On a phone it goes to the phone's downloads.
 - Map: no more flight points at the four towers in the Eastern Plaguelands, where no flight master stands. Nighthaven's show for druids only.
 - Connection: the Game line helps when the game is open but not found, and says when it is still starting. The plane's menu says whether the add-ons are in the game.
+- Changing the game's resolution or the size of its window while you play no longer leaves Glasswright waiting.
 - What's new: after an update the panel shows these notes once. The last few versions stay on the Session page.
 
 ## 1.1.1 (31 December 2026)

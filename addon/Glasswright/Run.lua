@@ -49,6 +49,8 @@ local function onUpdate(_, elapsed)
   if sinceTick < TICK then return end
   sincePaint, sinceText, sinceRefresh = sincePaint + sinceTick, sinceText + sinceTick, sinceRefresh + sinceTick
   sinceTick = 0
+  local _, tall = GetPhysicalScreenSize()          -- another resolution, or a window made larger or smaller: the squares have to be whole pixels again
+  if tall ~= LL.laidFor then LL.LayoutStrip() end
   if sinceRefresh >= REFRESH then sinceRefresh = 0 Want("Z", 0) Want("I", 0) Want("N", 0) Want("Y", 0) for part in pairs(LL.faults) do if LL.builders[part] then Want(part, 1) end end end
   LL.Try("event flight", LL.WatchFlight)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
