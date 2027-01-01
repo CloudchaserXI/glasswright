@@ -47,6 +47,7 @@ Press the button at the top right of the guide. It says what is in the way.
 
 ## Other things
 
+- **It stops when the game is full screen at a low resolution.** Glasswright reads a thin line in the top right corner of the game. At a lower resolution than your monitor's, that line can end up stretched or covered. Set the game to your monitor's own resolution. If it still stops, type `/glasswright corner tl` to move the line to the top left.
 - **The helper will not start, and mentions a port.** Another program is using port 47841. Restart the PC and open the helper first.
 - **"Windows protected your PC".** Choose More info, then Run anyway. It asks once: updates do not bring it back.
 - **Something is left after the folder was deleted by hand.** Uninstall **Cloudchaser Addons** in Windows' Settings, Apps, Installed apps. It still works, and clears the rest.
