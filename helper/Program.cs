@@ -150,6 +150,8 @@ static class Program
         };
         var look = new ToolStripMenuItem(Home.Here ? "Keep up to date" : "Look for new versions");
         look.Click += delegate { Update.Switch(); };
+        var check = new ToolStripMenuItem("");
+        check.Click += delegate { Update.Ask(); };
         var fresh = new ToolStripMenuItem("");
         fresh.Click += delegate { if (Update.Waiting != null) now = true; else Update.Open(); };
         var edge = new ToolStripMenuItem("Xeneon Edge: show the panel file");
@@ -172,8 +174,8 @@ static class Program
         remove.Click += delegate { Process.Start(new ProcessStartInfo(Home.Program, "/uninstall") { UseShellExecute = false }); };       // the same as from Windows' list: it asks, and closes this one
         var exit = new ToolStripMenuItem("Exit");
         exit.Click += delegate { Application.Exit(); };
-        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, phone, edge, start, look, new ToolStripSeparator() { Visible = Home.Here }, addons, remove, exit });
-        menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On;
+        menu.Items.AddRange(new ToolStripItem[] { state, fresh, new ToolStripSeparator(), open, guide, new ToolStripSeparator(), glass, quill, new ToolStripSeparator() { Visible = Home.Here }, touch, phone, edge, start, look, check, new ToolStripSeparator() { Visible = Home.Here }, addons, remove, exit });
+        menu.Opening += delegate { lock (Lock) state.Text = status + (Pictures.Fault == null ? "" : ". Map: " + Pictures.Fault); start.Checked = StartsWithWindows(); touch.Checked = Touch.On; look.Checked = Update.On; check.Enabled = !Update.Busy; check.Text = Update.Busy ? "Checking for updates..." : "Check for updates";
             glass.Checked = Products.On(Products.Glass); quill.Checked = Products.On(Products.Quill);
             string folder = Home.GameFolder; bool there = AddOns.IsGame(folder) && (!glass.Checked || AddOns.Has(folder, AddOns.Main)) && (!quill.Checked || AddOns.Has(folder, AddOns.Live));
             addons.Text = there ? "Add-ons are in the game. Change..." : "Add-ons are not in the game. Put them in...";
@@ -198,6 +200,15 @@ static class Program
             var tell = new System.Windows.Forms.Timer { Interval = 2000, Enabled = true };
             tell.Tick += delegate
             {
+                var said = Update.Answer();                                // you asked
+                if (said != null)
+                {
+                    string v = said[0];
+                    bool ready = v != null && v != "" && v == Update.Waiting;
+                    if (!string.IsNullOrEmpty(v)) told = v;
+                    icon.ShowBalloonTip(10000, v == null ? "GitHub did not answer" : v == "" ? "You are up to date" : "Cloudchaser Addons " + v + (ready ? " is ready" : " is out"),
+                        v == null ? "Is this PC online? Try again in a moment." : v == "" ? "Cloudchaser Addons " + Strip.Version + " is the newest version." : ready ? AddOns.Playing() ? "It goes in when you close the game." : "It goes in now." : said[1] == "coming" ? "Its files are still on their way. It fetches them by itself within the hour." : "Click here for the download page.", ToolTipIcon.None);
+                }
                 if (AddOns.Playing()) { quiet = DateTime.UtcNow; now = false; looked = false; }
                 else if (Home.Here && (now || DateTime.UtcNow - quiet > TimeSpan.FromSeconds(5)))
                 {
