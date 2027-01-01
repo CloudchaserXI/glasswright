@@ -221,8 +221,9 @@ local function buffNames()                            -- what is up, by name and
   return up
 end
 -- The campfire. Forever has no question to ask about one, only these spells: a fire is near (about 100 yards), sitting beside
--- one, and what a minute there gives.
-local NEAR, SITTING, CAMP = { 1283391 }, { 1229739, 1289723 }, { 1229741 }
+-- one, and what a minute there gives. The minute is counted here, from sitting down.
+local NEAR, SITTING, CAMP, MINUTE = { 1283391 }, { 1229739, 1289723 }, { 1229741 }, 60
+local satDown
 local function anyOf(up, ids)
   for _, id in ipairs(ids) do
     local ends = up[id] or up[spellName(id)]
@@ -279,8 +280,10 @@ local function buildTile()
   end
   local up = buffNames()
   local near, sitting, camp = anyOf(up, NEAR), anyOf(up, SITTING), anyOf(up, CAMP)
-  if near or sitting or camp then                     -- "camp", a fire near or not, sitting by it or not, when its benefits end
-    add("camp", (near or sitting) and 1 or 0, sitting and 1 or 0, camp and camp > 0 and floor(time() + camp - GetTime() + 0.5) or 0)
+  satDown = sitting and (satDown or GetTime()) or nil
+  if near or sitting or camp then                     -- "camp", a fire near or not, sitting by it or not, when its buffs end, when they begin if they have yet to
+    add("camp", (near or sitting) and 1 or 0, sitting and 1 or 0, camp and camp > 0 and floor(time() + camp - GetTime() + 0.5) or 0,
+      sitting and not camp and floor(time() + satDown + MINUTE - GetTime() + 0.5) or 0)
   end
   if BUFFS[class] then                                -- "buff", part, up or not, its name (the first of them if none is up)
     for _, b in ipairs(BUFFS[class]) do

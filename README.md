@@ -40,7 +40,7 @@ Open each of your profession windows once in game, so that the Crafting page can
 
 Cracks spread as your gear wears. The quest lantern lights for a hand-in, the chest dims as your bags fill, the forge burns when you can make something, and the sand runs down as you near your next level. All of it is also written as text or a number, so nothing depends on colour.
 
-While you rest at an inn or in a city, or settle by a campfire, each window does something of its own. By a campfire its light plays up the glass, and the panel shows the minutes left on your camp benefits. The glass brightens and dims with the game's day and night.
+While you rest at an inn or in a city, or settle by a campfire, each window does something of its own. By a campfire its light plays up the glass, and the panel counts down to your camp buffs, then shows the minutes left on them. The glass brightens and dims with the game's day and night.
 
 ## The other pages
 

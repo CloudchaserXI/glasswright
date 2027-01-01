@@ -6,7 +6,7 @@
 - Dungeons: every boss lists what it drops, in the dungeons that are new in Forever too, with nothing else to install. What you have seen drop yourself is marked and comes first, and what several bosses share says so. The lists are from LibForeverLoot.
 - Dungeons: the maps are the game's own. It has none for the dungeons that are new in Forever; with Dungeon Journal installed, those show too. Without it, the bosses are listed by name.
 - Map: on a flight, a countdown to the landing, a line to where you will land, and your quests there. The first time you take a flight it is an estimate. From then on it is timed.
-- Campfires: settle by one and its light plays up your class window. The panel counts down the minutes left on your camp benefits.
+- Campfires: settle by one and its light plays up your class window. The panel counts down to your camp buffs, then shows the minutes left on them.
 - Resting: every class window has something of its own while you rest, at an inn, in a city or by a campfire. Embers rise from the brazier, the town's windows light up, leaves fall.
 - Day and night: the glass follows the game's own time of day. A light moves across it with the hours, and it dims at night. You can switch it off.
 - Worn gear: it cracks the glass itself. The panes split and lose pieces inside their leads.
