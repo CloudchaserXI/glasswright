@@ -361,5 +361,19 @@ window.Glass = (function () {
     if (on) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = 3; g.shadowColor = p.accent; g.shadowBlur = 12; g.stroke(); g.restore(); }
   }
 
-  return { accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
+  // A small slip of leaded glass with its corners cut, like the corners of the frames. Dark where figures stand on it.
+  function slip(canvas, w, h, cls, on, seed, dark) {
+    var g = sheet(canvas, w, h), p = palette(cls), r = dice(seed * 31 + 3), m = 4, c = Math.min(14, h * .24), pts = [[m + c, m], [w - m - c, m], [w - m, m + c], [w - m, h - m - c], [w - m - c, h - m], [m + c, h - m], [m, h - m - c], [m, m + c]];
+    g.save(); trace(g, pts); g.clip(); g.fillStyle = "#0b0e13"; g.fillRect(0, 0, w, h);
+    cut(w, h, dark ? 58 : 44, seed + 40).forEach(function (q) {
+      var k = q.points.split(" ").map(function (c) { return c.split(",").map(Number); });
+      piece(g, k, on ? mix(mix(p.mid, p.top, r() * .5), p.deep, .25) : mix(p.deep, p.mid, r() * .6), on ? .6 + r() * .2 : dark ? .05 + r() * .05 : .16 + r() * .12, seed + q.x);
+      trace(g, k); g.strokeStyle = "#07080b"; g.lineWidth = 3; g.stroke();
+    });
+    g.fillStyle = on ? "rgba(5,6,9,.34)" : dark ? "rgba(5,6,9,.6)" : "rgba(5,6,9,.42)"; g.fillRect(0, 0, w, h); g.restore();
+    lead(g, pts, 7);
+    if (on || dark) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = on ? 3 : 2; if (on) { g.shadowColor = p.accent; g.shadowBlur = 9; } g.stroke(); g.restore(); }
+  }
+
+  return { slip: slip, accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
 })();

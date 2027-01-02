@@ -41,7 +41,8 @@
   function pic(n) { n = String(n || "").replace("i:", ""); if (MOODS[n]) return '<i class="pic own"><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round"><circle cx="20" cy="20" r="14.5" fill="var(--a)" stroke="#07080b" stroke-width="3"/><path d="' + MOODS[n] + '" stroke="#07080b" stroke-width="3"/><circle cx="15" cy="16.5" r="2.1" fill="#07080b"/><circle cx="25" cy="16.5" r="2.1" fill="#07080b"/></svg></i>';
     if (/^art:/.test(n)) return '<i class="pic own"><img src="art/' + n.slice(4) + '.webp"></i>'; if (n === "wolf" || n === "imp") return '<i class="pic beast"><img src="art/' + (n === "wolf" ? "hunter-wolf" : "warlock-imp") + '.webp"></i>'; return '<i class="pic">' + (+n ? '<img src="' + FEED + "/art/" + (+n) + (DEMO ? ".jpg" : "") + '">' : "") + "</i>"; }
   document.addEventListener("error", function (e) { if (e.target.closest && e.target.closest(".pic,#face,#pins image")) e.target.remove(); }, true);
-  function row(picture, name, value, note, count) { return '<div class="r">' + (picture === null ? "" : pic(picture)) + (count > 1 ? '<span class="many"><u>' + esc(name) + "</u><em>\u00d7" + count + "</em></span>" : "<span>" + esc(name) + "</span>") + (note ? "<small>" + esc(note) + "</small>" : "") + "<b>" + esc(value) + "</b></div>"; }
+  function row(picture, name, value, note, count, low) { return '<div class="r">' + (picture === null ? "" : pic(picture)) + (count > 1 ? '<span class="many"><u>' + esc(name) + "</u><em>\u00d7" + count + "</em></span>" : "<span>" + esc(name) + "</span>") + (note ? "<small>" + esc(note) + "</small>" : "") + (low ? LOW(low) : "") + "<b>" + esc(value) + "</b></div>"; }
+  function LOW(word) { return '<span class="tag low">' + (word === true ? "LOW" : word) + "</span>"; }
   function rows(list) { return list.map(function (r) { return row(null, r[0], r[1]); }).join(""); }
   // What to say in an empty box. If the add-on could not read that part (its letter is given), it says that instead.
   var faults = {}, slips = {};
@@ -174,7 +175,7 @@
     var short = page === "character" && !(lean && wide), pause = stopped(), flying = flight(b);
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : '<span class="more"> ' + esc(title(cls)) + "</span>") + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
-      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : '<span class="more">: ' + esc(flying.place) + "</span>") : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + clockFact() + fact("Hearth" + (short || !who[6] ? "" : '<span class="more">: ' + esc(who[6]) + "</span>"), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + '<button class="do" data-picture aria-label="Save a picture">' + CAMERA + "</button>" + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
+      fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : '<span class="more">: ' + esc(flying.place) + "</span>") : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + clockFact() + fact("Hearth" + (short || !who[6] ? "" : '<span class="more">: ' + esc(who[6]) + "</span>"), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + (feed.combat ? "" : '<button class="do shoot" data-picture aria-label="Save a picture">' + CAMERA + "</button>") + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
     var box = id("head").querySelector(".in") || id("head").appendChild(document.createElement("div"));
     if (box.shown !== html) { box.shown = html; box.innerHTML = html; box.fits = null; }
     snug(box);
@@ -339,11 +340,15 @@
       if (shape) T.unshift(["line", shape[0], cls === "ROGUE" && now.name ? "On" : now.name.replace(/ (form|stance)$/, "") || shape[1], aura ? aura[3] : FORMS[last.form] ? "art:" + cls.toLowerCase() + "-" + FORMS[last.form][1].replace("leaves", "leaf") : ""]);
       if (left) T.unshift(["line", "Camp buffs", left + " min", "art:mage-fire"]);
       T = T.filter(function (r) { return say[r[0]] && !(r[0] === "petstate" && r[1] === "here"); });
-      if (T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, "art:tab-bags"]);
-      if (T.length < 6 && bag[5]) T.push(+bag[6] < 100 ? ["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair"] : ["line", "Gear", "No wear", "art:mark-repair"]);
+      // What is running out carries the word LOW. Bags and gear have a line of their own only where there is room, but always when they are low.
+      var few = { ammo: function (r) { return r[1] < (feed.level < 40 ? 200 : 400); }, petfood: function (r) { return r[1] < 5; }, mood: function (r) { return +r[1] < 3 && "FEED"; } };
+      var full = feed.slots > 0 && feed.free < 6, torn = bag[5] && +bag[6] < 30;
+      if (full || torn) T = T.slice(0, 8 - !!full - !!torn);
+      if (full || T.length < 7) T.push(["line", "Bag space", feed.free + " of " + feed.slots, "art:tab-bags", full]);
+      if (bag[5] && (torn || T.length < 6)) T.push(+bag[6] < 100 ? ["line", "Most worn: " + (SLOTS[+bag[5]] || "gear").toLowerCase(), bag[6] + "%", "art:mark-repair", torn] : ["line", "Gear", "No wear", "art:mark-repair"]);
       put("tile", T.slice(0, 8).map(function (r) {
-        var p = r[r.length - 1], s = say[r[0]](r);
-        return row(/^(i|art):/.test(p) ? p : r[0] === "mood" ? "mood" + r[1] : r[0] === "pet" && cls === "HUNTER" ? (r[3] === "Wolf" ? "wolf" : 0) : r[0] === "pet" ? "imp" : r[0] === "petstate" ? (cls === "HUNTER" ? "wolf" : "imp") : r[0] === "poison" ? "art:rogue-daggers" : 0, s[0], s[1]);
+        var p = r[0] === "line" ? r[3] : r[r.length - 1], s = say[r[0]](r);
+        return row(/^(i|art):/.test(p) ? p : r[0] === "mood" ? "mood" + r[1] : r[0] === "pet" && cls === "HUNTER" ? (r[3] === "Wolf" ? "wolf" : 0) : r[0] === "pet" ? "imp" : r[0] === "petstate" ? (cls === "HUNTER" ? "wolf" : "imp") : r[0] === "poison" ? "art:rogue-daggers" : 0, s[0], s[1], "", 0, r[0] === "line" ? r[4] : few[r[0]] && few[r[0]](r));
       }).join("") || none("Nothing yet", "T")); });
 
     part("Stats", ["stats"], function () {
@@ -357,7 +362,7 @@
       id("gear").style.setProperty("--n", deep); id("gear").className = deep < 9 ? "roomy" : "";
       put("gearNote", condition === null ? "" : condition + "%" + (bag[8] ? ", repairs " + money(+bag[8]) : ""));
       put("gear", !worn.length ? none("Nothing worn", "G") : worn.map(function (g) {
-        return '<div class="g">' + pic(g[2]) + '<div><span class="cutoff">' + SLOTS[+g[0]] + "</span>" + (g[1] === "" ? '<small class="cutoff">' + esc(g[3]) + "</small>" : '<div class="wear"><i style="width:' + g[1] + '%"></i></div>') + "</div><b>" + (g[1] === "" ? "" : g[1] + "%") + "</b></div>";
+        return '<div class="g">' + pic(g[2]) + '<div><span class="cutoff">' + SLOTS[+g[0]] + "</span>" + (g[1] === "" ? '<small class="cutoff">' + esc(g[3]) + "</small>" : '<div class="wear"><i style="width:' + g[1] + '%"></i></div>') + "</div>" + (g[1] !== "" && +g[1] < 30 ? LOW(true) : "") + "<b>" + (g[1] === "" ? "" : g[1] + "%") + "</b></div>";
       }).join("")); });
   }
 
@@ -564,7 +569,7 @@
     if (!svg) return;
     me = at(seen.x, seen.y); dx = look.left - box.base[0]; dy = look.top - box.base[1];
     svg.querySelector(".ground").setAttribute("transform", "translate(" + dx.toFixed(2) + " " + dy.toFixed(2) + ")");
-    [].forEach.call(svg.querySelectorAll("[data-end]"), function (p) { p.setAttribute("d", p.dataset.end + "L" + (me[0] - dx).toFixed(2) + " " + (me[1] - dy).toFixed(2)); });
+    [].forEach.call(svg.querySelectorAll("[data-way]"), function (g) { var w = ways[g.dataset.way]; if (w) relay(g, laid(w[0].concat([[me[0] - dx, me[1] - dy]]), w[1])); });
     svg.lastChild.setAttribute("transform", "translate(" + me[0].toFixed(2) + " " + me[1].toFixed(2) + ") rotate(" + (-seen.f).toFixed(1) + ")");
   }
   function at(px, py) { return [VIEW_W / 2 + (px * MAP_W - look.x) * look.zoom, middle + (py * MAP_H - look.y) * look.zoom]; }
@@ -600,13 +605,18 @@
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { id("view").addEventListener(t, function (e) {
     var p = pressed; moving = pressed = null;
     if (t !== "pointerup" || !p || p.id !== e.pointerId || Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 14 || Date.now() - p.at > 1000) return;
-    if (/^quest:/.test(p.town)) { open(p.town.slice(6)); return draw(); }
-    one = null; town = town === p.town ? null : p.town; townNear = false; townTouched = Date.now(); aim = null; lone = true;
+    if (/^quest:/.test(p.town)) {
+      var ids = p.town.slice(6).split(",");
+      if (ids.length === 1) { bunch = null; open(ids[0]); }
+      else { bunch = bunch && bunch[0] === ids[0] && !one ? null : ids; one = town = aim = null; id("nearList").scrollTop = 0; draw(); if (lean && bunch) id("near").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      return draw();
+    }
+    one = bunch = null; town = town === p.town ? null : p.town; townNear = false; townTouched = Date.now(); aim = null; lone = true;
     draw(); if (lean && town) id("town").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }); });
 
   // One quest, whole: from its mark on the map or its line in the list. A second tap closes it.
-  var one = null, lone = false;
+  var one = null, lone = false, bunch = null;      // bunch: the quests of one spot, when their shared mark was tapped
   function open(q) { one = one === q ? null : q; town = aim = null; id("one").scrollTop = 0; }
   (function () {                              // a finger that moves scrolls the list, one that doesn't opens the quest under it
     var put1 = null;
@@ -615,6 +625,7 @@
     id("nearList").addEventListener("pointercancel", function () { put1 = null; });
     id("nearList").addEventListener("pointerup", function () { var p = put1; put1 = null; if (p && Date.now() - p.at < 1000) { open(p.q); draw(); } });
   })();
+  id("near").addEventListener(TAP, function (e) { if (e.target.closest("[data-all]")) { bunch = null; draw(); } });
   id("one-box").addEventListener(TAP, function (e) { if (e.target.closest("[data-shut]")) { one = aim = null; draw(); } });
   // The game's words for a quest come for those on the map you are on. They don't change, so what has been read is kept, the last sixty.
   var tales = store("glasswright:words") || [], wordsOf = null;
@@ -769,7 +780,9 @@
       near = !flying.names ? near : all.filter(function (q) { return flying.names.some(function (n) { return n.length > 3 && (q[2] === "1" && q[9] ? sameLand(q[9], n) : (q[3] + " ").indexOf(n + " ") === 0 || endsIn(q, n)); }); });
     }
     else put("guide", next ? "<h2>" + esc(next.by) + '<small class="cutoff">' + esc(next.say) + "</small></h2><b>" + esc(next.title) + (next.zone ? " <small>in " + esc(next.zone) + "</small>" : "") + "</b>" : "<h2>Next step</h2>" + none("No guide running"));
-    put("nearName", flying && flying.names ? "Quests there" : "Quests here"); put("nearNote", near.length || "");
+    if (bunch) { var those = near.filter(function (q) { return bunch.indexOf(q[0]) >= 0; }); if (flying || those.length < 2) bunch = null; else near = those; }
+    put("nearName", bunch ? "On this spot" : flying && flying.names ? "Quests there" : "Quests here"); put("nearNote", near.length || "");
+    id("near").classList.toggle("bunch", !!bunch);
     put("nearList", (near.map(function (q) {
       return '<div class="r' + (q[0] === one ? " on" : "") + '" data-quest="' + esc(q[0]) + '">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div>" + (q.away ? "<em>" + (q.away.far < 10 ? "Here" : number(q.away.far) + " yd") + "</em>" : "") + "</div>"; }).join("") || none("None in this zone", "Q")));
     id("map").classList.toggle("reading", !!one); if (one) whole1(told1, told1[5] !== "" && placed && away(+told1[5], +told1[6]), Z[1]);
@@ -829,7 +842,38 @@
     if (flown.length > 400) flown.shift();
     return { to: M[0] && +M[0][0] === feed.map && to && M.slice(1).filter(function (m) { return m[0] === "flight" && (m[1] === F[3] || m[1].split(/,\s*/)[0] === to); })[0] };
   }
+  // The ways are laid in leaded glass, pane by pane, cut from the painted windows. Ahead of you the panes are lit and each ends in a point, the way to go;
+  // where you have been they are dark, narrower and straight. They are laid from the end that stands still, so they don't crawl as you move.
+  var ways = [], GLASS = {w:  1968, h:  192, k:  3, m:  5, cells: [["lit", 26, 6, 0, 126, 69], ["lit", 20, 6, 132, 108, 69], ["lit", 29, 6, 246, 135, 69], ["lit", 22, 6, 387, 114, 69], ["lit", 18, 6, 507, 102, 69], ["lit", 27, 6, 615, 129, 69], ["dim", 23, 2, 750, 99, 57], ["dim", 28, 2, 855, 114, 57], ["dim", 19, 2, 975, 87, 57], ["dim", 26, 2, 1068, 108, 57], ["bead", 26, 0, 1182, 78, 78], ["bead", 26, 0, 1266, 78, 78], ["bead", 26, 0, 1350, 78, 78], ["you", 64, 0, 1434, 192, 192], ["on", 48, 0, 1632, 144, 144], ["land", 60, 0, 1782, 180, 180]]}, glassDefs = "", pane = {};
+  GLASS.cells.forEach(function (c, n) { var k = GLASS.k; (pane[c[0]] = pane[c[0]] || []).push([n, c[1], c[2], c[4] / k, c[5] / k]);
+    glassDefs += '<symbol id="pane' + n + '" viewBox="' + c[3] + " 0 " + c[4] + " " + c[5] + '"><image href="art/path.webp" width="' + GLASS.w + '" height="' + GLASS.h + '"/></symbol>'; });
+  function sized(name) { return Math.max(.6, Math.min(1.8, (+setting(name, 100) || 100) / 100)); }      // the two sliders: your arrow, and the lines with what stands at their end
+  function bit(p, x, y, turn, back, big, far) { return '<use href="#pane' + p[0] + '" width="' + p[3].toFixed(1) + '" height="' + p[4].toFixed(1) + '" transform="translate(' + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + turn.toFixed(1) + ") scale(" + (big * (far || 1)).toFixed(3) + " " + big.toFixed(2) + ") translate(" + -back + " " + (-p[4] / 2).toFixed(1) + ')"/>'; }
+  function arrow() { var c = GLASS.cells[pane.you[0][0]], u = 27 * sized("arrowSize"); return '<svg x="' + -u + '" y="' + -u + '" width="' + 2 * u + '" height="' + 2 * u + '" viewBox="' + c[3] + " 0 " + c[4] + " " + c[5] + '"><image href="art/path.webp" width="' + GLASS.w + '" height="' + GLASS.h + '"/></svg>'; }
+  function laid(pts, kind) {
+    var at = [0], n, all, out = [], d = 0, k = 0, set = pane[kind], big = sized("lineSize");
+    for (n = 1; n < pts.length; n++) at.push(at[n - 1] + Math.hypot(pts[n][0] - pts[n - 1][0], pts[n][1] - pts[n - 1][1]));
+    all = at[at.length - 1] - (kind === "lit" ? 26 * sized("arrowSize") : 0); if (all < 6) return [];
+    function spot(d) { for (var i = 1; i < pts.length - 1 && at[i] < d; i++); var q = (d - at[i - 1]) / (at[i] - at[i - 1] || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * q, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * q]; }
+    if (kind === "bead") { for (d = 14 + 16 * sized("arrowSize"); d < all - 22; d += 19 * big, k++) { var b = spot(d), p = set[k % set.length]; out.push(bit(p, b[0], b[1], 0, p[3] / 2, big)); } return out; }
+    for (; d < all - 1; k++) {
+      var p = set[(kind === "lit" ? [0, 1, 2, 4, 3, 5, 1, 0, 4, 2] : [0, 1, 2, 3, 1, 0, 3, 2])[k % (kind === "lit" ? 10 : 8)]], long = p[1] * big, end = all - d - long < 10 * big ? all : d + long, a = spot(d), e = spot(end);
+      // laid from the landing, so a lit pane's point lies at the near end of its stretch: it is turned to face the way you go
+      out.push(kind === "lit" ? bit(p, e[0], e[1], Math.atan2(a[1] - e[1], a[0] - e[0]) * 180 / Math.PI, GLASS.m + p[2], big, (end - d) / long) : bit(p, a[0], a[1], Math.atan2(e[1] - a[1], e[0] - a[0]) * 180 / Math.PI, GLASS.m, big, (end - d) / long)); d = end;
+    }
+    return out;
+  }
+  function relay(g, now) {                   // while you move, only the panes beside you change; the rest stay as they lie
+    var was = g.was || [], same = 0;
+    while (same < was.length && was[same] === now[same]) same++;
+    if (same === was.length && same === now.length) return;
+    while (g.childNodes.length > same) g.removeChild(g.lastChild);
+    if (same < now.length) g.insertAdjacentHTML("beforeend", now.slice(same).join(""));
+    g.was = now;
+  }
   function marks(spots, guide, quests, afar, air) {
+    ways = [];
+    function lay(pts, kind) { ways.push([pts, kind]); s += '<g data-way="' + (ways.length - 1) + '" data-kind="' + kind + '">' + laid(pts.concat([[x, y]]), kind).join("") + "</g>"; }
     function edge(to, inside) {                  // the last point in view on the way there
       var dx = to[0] - x, dy = to[1] - y, k = 1;
       [[dx, x, VIEW_W], [dy, y, VIEW_H]].forEach(function (a) { if (a[0]) k = Math.min(k, ((a[0] > 0 ? a[2] - inside : inside) - a[1]) / a[0]); });
@@ -837,14 +881,12 @@
     }
     var list = [], s = "", flag = "", goal = null, me = at(seen.x, seen.y), x = me[0], y = me[1];
     function way(to, dash) {
-      var end = "M" + to[0].toFixed(1) + " " + to[1].toFixed(1), d = '<path data-end="' + end + '" d="' + end + "L" + x.toFixed(1) + " " + y.toFixed(1) + '" stroke=';
-      s += d + '"#0b0c0e" stroke-width="14" stroke-linecap="round" opacity=".9"/>' + d + '"#fff6da" stroke-width="7" stroke-dasharray="' + dash + '" stroke-linecap="round"/>';
+      lay([to], dash === "1 14" ? "bead" : "lit");
     }
     if (air) {
       guide = afar = null;
-      var come = "M" + flown.map(function (p) { p = at(p[0], p[1]); return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L"), line = '<path class="flown" data-end="' + come + '" d="' + come + "L" + x.toFixed(1) + " " + y.toFixed(1) + '" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke=';
-      s += line + '"#0b0c0e" stroke-width="11" opacity=".75"/>' + line + '"#fff6da" stroke-width="5"/>';
-      if (air.to) { goal = at(+air.to[2], +air.to[3]); way(goal, "4 15"); s += '<circle cx="' + goal[0].toFixed(0) + '" cy="' + goal[1].toFixed(0) + '" r="27" fill="none" stroke="#0b0c0e" stroke-width="10"/><circle cx="' + goal[0].toFixed(0) + '" cy="' + goal[1].toFixed(0) + '" r="27" fill="none" stroke="#fff6da" stroke-width="5"/>'; }
+      if (flown.length) lay(flown.map(function (p) { return at(p[0], p[1]); }), "dim");
+      if (air.to) { goal = at(+air.to[2], +air.to[3]); way(goal, "4 15"); flag = bit(pane.land[0], goal[0], goal[1], 0, 30, sized("lineSize")); }
     }
     var g = guide && guide.map === feed.map && layers.guide && at(guide.x, guide.y), beyond = null;
     if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }
@@ -860,7 +902,15 @@
       }
     }
     if (aim) { var t = at(aim.x, aim.y); way(t, "1 14"); }
-    quests.forEach(function (q) { if (q[5] !== "") { var p = at(+q[5], +q[6]); list.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1], "quest:" + q[0]]); } });
+    // Quests that would lie on top of each other share one mark with their number, which opens their list. One to hand in leads.
+    var spots1 = [];
+    quests.slice().sort(function (a, b) { return (b[2] === "1") - (a[2] === "1"); }).forEach(function (q) {
+      if (q[5] === "") return;
+      var p = at(+q[5], +q[6]), g = spots1.filter(function (m) { return Math.hypot(m[2] - p[0], m[3] - p[1]) < 32; })[0];
+      if (g) { g[4] += "," + q[0]; g[5]++; } else spots1.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1], "quest:" + q[0], 1]);
+    });
+    list = list.concat(spots1);
+    function ringed1(key) { return !!key && (/^quest:/.test(key) ? key.slice(6).split(",").some(function (q) { return one ? q === one : bunch && q === bunch[0]; }) : !one && key === town); }
     // people who would sit on top of each other share one house, which opens their list
     var groups = [];
     spots.forEach(function (o) {
@@ -906,8 +956,8 @@
       }
       far = last || Math.max(50, long);
       goal = [x + ux * far, y + uy * far];
-      way([goal[0] - ux * 24, goal[1] - uy * 24], "20 12");
-      flag = '<path class="onward" transform="translate(' + goal[0].toFixed(0) + " " + goal[1].toFixed(0) + ") rotate(" + (Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0) + ')" d="M14 0L-22 -20L-22 20Z" fill="#fff6da" stroke="#0b0c0e" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/>';
+      way([goal[0] - ux * 8, goal[1] - uy * 8], "20 12");
+      flag = '<g class="onward">' + bit(pane.on[0], goal[0], goal[1], Math.atan2(uy, ux) * 180 / Math.PI, 24, sized("lineSize")) + "</g>";
       pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
       var wide = afar && afar.zone ? pen.measureText(afar.zone).width : 0;
       if (wide) [1, -1].some(function (side) {
@@ -924,25 +974,29 @@
     var taken = list.map(function (m) { return [m[2] - 24, m[3] - 24, m[2] + 24, m[3] + 24]; });
     taken = taken.concat([[x - 30, y - 30, x + 30, y + 30]], covers, tag ? [tag] : []);
     pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
+    // A name keeps off the ways if it can.
+    function crossed(box) { return ways.some(function (w) { var p = w[0].concat([[x, y]]); return p.some(function (to, n) { if (!n) return false; var f = p[n - 1], steps = Math.ceil(Math.hypot(to[0] - f[0], to[1] - f[1]) / 8) || 1, i, cx, cy;
+      for (i = 0; i <= steps; i++) { cx = f[0] + (to[0] - f[0]) * i / steps; cy = f[1] + (to[1] - f[1]) * i / steps; if (cx > box[0] - 10 && cx < box[2] + 10 && cy > box[1] - 8 && cy < box[3] + 8) return true; } return false; }); }); }
     var top = "", under;
     list.forEach(function (m) {
       under = s; s = "";
       var w = pen.measureText(m[1]).width, text = "";
-      if (m[1] && !(m[0] === "town" && land.ready)) [1, -1].some(function (side) {
-        var ringed = m[4] && m[4] === (one ? "quest:" + one : town) ? 14 : 0, from = side > 0 ? m[2] + 28 + ringed : m[2] - 28 - ringed - w, box = [from, m[3] - 16, from + w, m[3] + 16];
-        if (box[0] < 6 || box[2] > VIEW_W - 6 || taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) return false;
+      if (m[1] && !(m[0] === "town" && land.ready)) [1, -1, 2, -2].some(function (side, turn) {
+        side = side > 0 ? 1 : -1;
+        var ringed = ringed1(m[4]) ? 14 : 0, from = side > 0 ? m[2] + 28 + ringed : m[2] - 28 - ringed - w, box = [from, m[3] - 16, from + w, m[3] + 16];
+        if (box[0] < 6 || box[2] > VIEW_W - 6 || taken.some(function (t) { return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; }) || turn < 2 && crossed(box)) return false;
         taken.push(box);
         text = '<text x="' + (29 + ringed) * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(m[1]) + "</text>";
         return true;
       });
-      s += '<g transform="translate(' + m[2].toFixed(1) + " " + m[3].toFixed(1) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (m[4] && m[4] === (one ? "quest:" + one : town) ? '<circle r="31" stroke="#0b0c0e" stroke-width="9"/><circle r="31" stroke="#fff6da" stroke-width="4"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
+      s += '<g transform="translate(' + m[2].toFixed(1) + " " + m[3].toFixed(1) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (ringed1(m[4]) ? '<circle r="31" stroke="#0b0c0e" stroke-width="9"/><circle r="31" stroke="#fff6da" stroke-width="4"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
       if (isQuest(m)) { top += s; s = under; } else s = under + s;
     });
     s += top + flag;
     // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
     s = '<g class="ground">' + s + '</g><g class="you" transform="translate(' + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + (-seen.f).toFixed(1) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
-      (feed.hasFacing ? '<path d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g>";
-    return '<svg width="' + VIEW_W + '" height="' + VIEW_H + '" fill="none">' + s + "</svg>";
+      (feed.hasFacing ? bit(pane.you[0], 0, 0, 0, 32, .85 * sized("arrowSize")) : '<circle r="16"/>') + "</g>";
+    return '<svg width="' + VIEW_W + '" height="' + VIEW_H + '" fill="none">' + glassDefs + s + "</svg>";
   }
 
   // ---------------------------------------------------------------- Quests
@@ -1300,7 +1354,7 @@
     mates.forEach(function (m, i) { var e = box.children[i], jump = !e.at || Math.hypot(e.at[0] - m[0], e.at[1] - m[1]) > .1; e.at = m; e.style.transition = jump ? "none" : ""; e.style.transform = "translate(" + px(m[0]).toFixed(1) + "px," + py(m[1]).toFixed(1) + "px)"; e.style.visibility = px(m[0]) < 0 || px(m[0]) > w || py(m[1]) < 0 || py(m[1]) > h ? "hidden" : ""; });
     var you = id("me");
     you.style.display = me ? "" : "none";
-    if (me) { you.style.transform = "translate(" + px(me[0]).toFixed(1) + "px," + py(me[1]).toFixed(1) + "px)"; put("me", '<svg viewBox="-40 -40 80 80" width="64" height="64"><g fill="#fff" stroke="#101215" stroke-width="7" stroke-linejoin="round">' + (feed.hasFacing ? '<path transform="rotate(' + (-feed.facing).toFixed(0) + ')" d="M0-32L20 20L0 9L-20 20Z"/>' : '<circle r="16"/>') + "</g></svg>"); }
+    if (me) { you.style.transform = "translate(" + px(me[0]).toFixed(1) + "px," + py(me[1]).toFixed(1) + "px)"; put("me", '<svg viewBox="-40 -40 80 80" width="64" height="64">' + (feed.hasFacing ? '<g transform="rotate(' + (-feed.facing).toFixed(0) + ')">' + arrow() + "</g>" : '<circle r="16" fill="#fff" stroke="#101215" stroke-width="7"/>') + "</svg>"); }
 
     // ------------------------------------------------ the score and who holds what
     var WORDS = { us: "Ours", them: "Theirs", taking: "Being taken by us", losing: "Being taken by them", down: "Destroyed", nobody: "Nobody's", unknown: "\u2013" }, SHORT = { taking: "Taking it", losing: "Losing it" };
@@ -1408,7 +1462,7 @@
     });
     // The free and total figures are for the ordinary bags. The add-on lists a reagent bag's things too, so whatever is over is in there.
     var over = tiles.length - (feed.slots - feed.free);
-    put("free", "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + (over > 1 ? " items" : " item") + " in your reagent bag</small>" : ""));
+    put("free", (feed.free < 6 ? LOW(true) : "") + "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + (over > 1 ? " items" : " item") + " in your reagent bag</small>" : ""));
     tiles = tiles.slice(0, most);
     var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
     // the largest squares that let everything fit
@@ -1502,18 +1556,19 @@
   function timerBox(t) {
     var at = new Date((timer.end || 0) * 1000), hour = ("0" + at.getHours()).slice(-2) + ":" + ("0" + at.getMinutes()).slice(-2), L = lengths(), box = id("timer-box");
     function b(what, text, c) { return '<button data-timer="' + what + '" class="gl ' + (c || "") + '"><canvas></canvas><span>' + text + "</span></button>"; }
-    put("timer-box",
-      '<div class="time"><small>' + { set: "Session timer", run: "Ends at " + hour, held: "Paused", done: t.len + " minutes" }[t.is] + "</small><b></b>" + "<small>" + { set: "Tap the hourglass to start", run: "Tap the hourglass to pause", held: "Tap the hourglass to carry on", done: "" }[t.is] + "</small></div>" +
-      (t.is === "set" ? L.map(function (n) { return b(n, "<b>" + n + "</b><small>" + (n === t.len ? "✓ min" : "min") + "</small>", n === t.len ? "len on" : "len"); }).join("") : "") +
-      (t.is === "set" ? "" : b("reset", '<svg viewBox="0 0 24 24"><path d="M12 4A8 8 0 1 0 20 12H16.9A4.9 4.9 0 1 1 12 7.1V11L19 5.6L12 0Z"/></svg>Reset', "act")));
-    var e = box.querySelector(".time b"), said = t.is === "done" ? "Time’s up" : clockOf(t.left); if (e.textContent !== said) e.textContent = said;
-    box.className = "p " + t.is; id("turn").className = (lean ? "p " : "") + t.is; stained(box);
-    var sand = id("hourglass"), turn = id("turn"); if (lean) { if (sand.parentNode !== turn) turn.appendChild(sand); } else if (sand.parentNode === turn) turn.parentNode.insertBefore(sand, turn);
+    put("timer-box", "<h2>Session timer</h2><p>" + { set: "Tap the hourglass <br class=w>to start", run: "Ends at " + hour + "<br>Tap the hourglass <br class=w>to pause", held: "Paused<br>Tap the hourglass <br class=w>to carry on", done: "" }[t.is] + "</p>" +
+      (t.is === "set" ? L.map(function (n) { return b(n, n + " min" + (n === t.len ? " \u2713" : ""), n === t.len ? "slip on" : "slip"); }).join("") :
+      b("reset", '<svg viewBox="0 0 24 24"><path d="M12 4A8 8 0 1 0 20 12H16.9A4.9 4.9 0 1 1 12 7.1V11L19 5.6L12 0Z"/></svg>Reset', "slip")));
+    var said = t.is === "done" ? "Time’s up" : clockOf(t.left); put2(said);
+    box.className = t.is; id("turn").className = (lean ? "p " : "") + t.is; stained(box);
+    var sand = id("hourglass"), turn = id("turn"); if (lean) { if (sand.parentNode !== turn) { turn.appendChild(sand); turn.appendChild(id("plate")); } } else if (sand.parentNode === turn) { turn.parentNode.insertBefore(sand, turn); turn.parentNode.insertBefore(id("plate"), turn); }
     id("session").classList.toggle("up", up); if (up) {
       var back = PAGES.filter(function (p) { return p[0] === (before || "session"); })[0][1].toLowerCase();
       put("up", "<h1>Time’s up</h1><p>" + t.len + ' minutes</p><div>' + b("away", before && before !== "session" ? "Back to " + (before === "character" ? "your character" : before === "map" ? "the map" : "your " + back) : "Done", "act on") + b("more", "Another " + t.len, "act") + "</div>"); stained(id("up")); }
   }
-  function stained(box) { [].forEach.call(box.querySelectorAll(".gl"), function (e, n) { var c = e.firstChild, w = e.offsetWidth, h = e.offsetHeight, lit = e.classList.contains("on"); if (w) painted(c, [cls, w, h, lit].join(), function () { Glass.lancet(c, w, h, cls, lit, n + 5); }); }); }
+  // The time stands on the base of the painted hourglass, engraved in its metal plate: one straight line of figures of equal width, so nothing moves but the figure that changes.
+  function put2(said) { put("figures", [["cut-lip", 1625], ["cut-ink", 1620]].map(function (k) { return '<text class="' + k[0] + '" x="489" y="' + k[1] + '">' + said + "</text>"; }).join("")); }
+  function stained(box) { [].forEach.call(box.querySelectorAll(".gl"), function (e, n) { var c = e.firstChild, w = e.offsetWidth, h = e.offsetHeight, lit = e.classList.contains("on"); if (w) painted(c, [cls, w, h, lit].join(), function () { Glass[e.classList.contains("slip") ? "slip" : "lancet"](c, w, h, cls, lit, n + 5); }); }); }
   // When the sand runs out the Session page comes up over whatever is open and stays until it is tapped away. A fight is never covered: there
   // the header says so, and the page comes up when the fight is over.
   var up = false, before = null, upSince = 0, answered = timer.end && timer.end < Date.now() / 1000 - 3600 ? timer.end : 0;
@@ -1534,7 +1589,7 @@
   id("session").addEventListener(TAP, function (e) {
     var b = e.target.closest("[data-timer]"), t = ticking(), now = Date.now() / 1000, w;
     if (!b) return;
-    w = b.dataset.timer; if (w === "glass") w = t.is === "run" ? "stop" : "start";
+    w = b.dataset.timer; if (w === "glass") w = t.is === "run" ? "stop" : t.is === "done" ? "reset" : "start";
     if (+w) timer = { len: +w, end: 0, left: null };
     else if (w === "start") timer = { len: t.len, end: now + t.left, left: null };
     else if (w === "stop") timer = { len: t.len, end: 0, left: t.left };
@@ -1560,7 +1615,7 @@
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
       id("reps").style.setProperty("--columns", !tall && !lean && R.length > 8 ? 2 : 1);
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
-        return '<div class="rep"><span class="cutoff">' + esc(r[0]) + '</span><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><b>' + (STANDING[+r[1]] || "") + "</b></div>"; }).join("") || none("Nobody knows you yet", "R"));
+        return '<div class="rep"><span class="cutoff">' + esc(r[0]) + "</span><b>" + (STANDING[+r[1]] || "") + '</b><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><small>' + (+r[1] === 8 || !+r[3] ? "" : number(+r[2]) + " / " + number(+r[3])) + "</small></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
   }
   id("status").addEventListener(TAP, function (e) { e.stopPropagation(); statusOpen = true; draw(); });
@@ -1604,6 +1659,7 @@
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
+    if (helper && outdated()) list.push(["Edge Panel", "note", "New settings are waiting in iCUE: import it once more", "Show me the file", "edge"]);
     if (helper && feed.newer) list.push(["Update", "note"].concat(feed.waiting && playing ? [feed.newer + " is ready. Close the game and it updates itself"] : feed.waiting ? [feed.newer + " is here", "Update now"] : [feed.newer + " is out", "Download page"]));
     return list;
   }
@@ -1614,6 +1670,21 @@
     if (Date.now() - last < 600000 && last <= Date.now()) return;
     store("glasswright:renewed", Date.now()); location.reload();
   }
+  // Almost everything reaches an imported Edge Panel by itself. Two things stay as they were imported: its settings in iCUE and the starter in boot.js.
+  // Only when a version brings new ones is a new import asked for: put the newest setting's name here, and the starter's number if that had to change.
+  var NEWEST = "arrowSize", STARTER = 0;
+  function outdated() {
+    function has(name) { return !!document.head.querySelector('meta[name="x-icue-property"][content="' + name + '"]'); }      // the page's head is still the imported one
+    return !ALONE && !DEMO && !!feed && !!feed.edge && ((window.glasswrightStarter || 0) < STARTER || has("showMap") && !has(NEWEST));
+  }
+  function importNote(ready) {
+    var up = ready && !statusOpen && !settingsOpen && !feed.combat && outdated() && store("glasswright:imported") !== NEWEST + STARTER;
+    id("again").style.display = up ? "flex" : "none";
+    if (up) put("again", "<h2>Import this panel once more</h2><div class=\"both\"><div><p>Glasswright updates its pages by itself. This version also has new settings for iCUE, and those only come with a new import:</p><ul><li>How large your arrow and the line are on the map</li><li>Your own three times for the session timer</li></ul><p>Until then everything works, in the usual sizes and times.</p></div><div>" +
+      '<div class="how"><i>1</i><span>Tap <b>Show me the file</b>. A folder opens on your PC with the file selected.</span></div><div class="how"><i>2</i><span>Drag that file into the iCUE window.</span></div><div class="act"><button data-edge>Show me the file</button><button data-later>Not now</button></div></div></div>');
+    return up;
+  }
+  id("again").addEventListener(TAP, function (e) { if (!e.target.closest("[data-later]")) return; store("glasswright:imported", NEWEST + STARTER); e.stopPropagation(); draw(); });
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
     var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
@@ -1629,6 +1700,7 @@
   if (newsSeen === VERSION) store("glasswright:news", VERSION);
   function read() { newsOpen = false; newsSeen = VERSION; store("glasswright:news", VERSION); }
   function news(ready) {
+    id("again").style.display = "none";
     if (ready && !DEMO && !newsOpen && !statusOpen && !settingsOpen && higher(VERSION, newsSeen)) { newsOf = 0; newsOpen = true; }
     var up = newsOpen && ready && !feed.combat, box = id("news"), n = NEWS[newsOf];
     box.style.display = up ? "flex" : "none";
@@ -1661,6 +1733,7 @@
     [].forEach.call(document.querySelectorAll('meta[name="x-icue-property"]'), function (m) {
       var d = m.dataset, standard = d.default.replace(/'/g, "");
       all[m.content] = { name: words(d.label), kind: d.type, standard: d.type === "switch" ? standard === "true" : standard, choices: [] };
+      if (d.type === "slider") for (var n = +d.min; n <= +d.max; n += 20) all[m.content].choices.push([String(n), n + "%"]);      // here a tap moves on by a fifth
       (d.values || "").replace(/'key':'([^']*)','value':tr\('([^']*)'\)/g, function (x, key, value) { all[m.content].choices.push([key, value]); });
     });
     settingsPage.all = all;
@@ -1683,7 +1756,7 @@
 
   // ---------------------------------------------------------------- a picture of the panel
   // The panel draws itself again, with every picture and letter packed inside, and the helper keeps it under Pictures. A phone keeps its own.
-  var saved = "", saving = false, HOME = ALONE || DEMO ? "" : "http://127.0.0.1:47841/", CAMERA = '<svg viewBox="0 0 40 34" width="32" height="27" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M3 9H11L14 4H26L29 9H37V31H3Z"/><circle cx="20" cy="19.500" r="6.500"/></svg>';
+  var saved = "", saving = false, HOME = ALONE || DEMO ? "" : "http://127.0.0.1:47841/", CAMERA = '<img src="art/mark-camera.webp" alt="">';
   function packed(url) {                     // a file as text that can stand inside a page
     return fetch(url).then(function (r) { if (!r.ok) throw new Error(url); return r.blob(); }).then(function (f) {
       return new Promise(function (done, failed) { var r = new FileReader(); r.onload = function () { done(r.result); }; r.onerror = failed; r.readAsDataURL(f); }); });
@@ -1754,7 +1827,7 @@
     if (ready) timeUp();
     rail();
     settingsPage();
-    var fresh = news(ready), pages = ready && !statusOpen;
+    var fresh = news(ready) || importNote(ready), pages = ready && !statusOpen;
     PAGES.forEach(function (p) { id(p[0]).classList.toggle("on", pages && !settingsOpen && !fresh && p[0] === page); });
     id("setup").style.display = pages || settingsOpen || fresh ? "none" : "flex";
     id("head").style.display = pages && !settingsOpen && !fresh ? "" : "none";

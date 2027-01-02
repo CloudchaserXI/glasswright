@@ -6,6 +6,8 @@
   <title>tr('Glasswright')</title>
   <link rel="icon" type="image/png" href="resources/window.png" />
   <link rel="stylesheet" href="styles/main.css" />
+  <meta name="x-icue-property" content="arrowSize" data-label="tr('Arrow size on the map')" data-type="slider" data-default="100" data-min="60" data-max="180" data-step="5" data-unit-label="'%'" />
+  <meta name="x-icue-property" content="lineSize" data-label="tr('Line size on the map')" data-type="slider" data-default="100" data-min="60" data-max="180" data-step="5" data-unit-label="'%'" />
   <meta name="x-icue-property" content="showCharacter" data-label="tr('Character page')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="showMap" data-label="tr('Map page')" data-type="switch" data-default="true" />
   <meta name="x-icue-property" content="showQuests" data-label="tr('Quests page')" data-type="switch" data-default="true" />
@@ -27,7 +29,7 @@
   <meta name="x-icue-property" content="timer2" data-label="tr('Session timer, second time')" data-type="combobox" data-default="'45'" data-values="[{'key':'5','value':tr('5 minutes')},{'key':'10','value':tr('10 minutes')},{'key':'15','value':tr('15 minutes')},{'key':'20','value':tr('20 minutes')},{'key':'25','value':tr('25 minutes')},{'key':'30','value':tr('30 minutes')},{'key':'40','value':tr('40 minutes')},{'key':'45','value':tr('45 minutes')},{'key':'50','value':tr('50 minutes')},{'key':'60','value':tr('60 minutes')},{'key':'75','value':tr('75 minutes')},{'key':'90','value':tr('90 minutes')},{'key':'120','value':tr('120 minutes')},{'key':'150','value':tr('150 minutes')},{'key':'180','value':tr('180 minutes')},{'key':'240','value':tr('240 minutes')}]" />
   <meta name="x-icue-property" content="timer3" data-label="tr('Session timer, third time')" data-type="combobox" data-default="'90'" data-values="[{'key':'5','value':tr('5 minutes')},{'key':'10','value':tr('10 minutes')},{'key':'15','value':tr('15 minutes')},{'key':'20','value':tr('20 minutes')},{'key':'25','value':tr('25 minutes')},{'key':'30','value':tr('30 minutes')},{'key':'40','value':tr('40 minutes')},{'key':'45','value':tr('45 minutes')},{'key':'50','value':tr('50 minutes')},{'key':'60','value':tr('60 minutes')},{'key':'75','value':tr('75 minutes')},{'key':'90','value':tr('90 minutes')},{'key':'120','value':tr('120 minutes')},{'key':'150','value':tr('150 minutes')},{'key':'180','value':tr('180 minutes')},{'key':'240','value':tr('240 minutes')}]" />
   <script id="x-icue-groups" type="application/json">
-[ { "title": "tr('Pages')", "properties": ["showCharacter", "showMap", "showQuests", "showBags", "showCrafting", "showSession", "firstPage", "bagsAtVendor", "mapInFlight", "dungeonInside", "battleInside"] }, { "title": "tr('Your character')", "properties": ["role", "lightUp", "showCracks", "dayAndNight"] }, { "title": "tr('Map')", "properties": ["mapStyle", "usePolestar"] }, { "title": "tr('Session timer')", "properties": ["timer1", "timer2", "timer3"] } ]
+[ { "title": "tr('Map')", "properties": ["arrowSize", "lineSize", "mapStyle", "usePolestar"] }, { "title": "tr('Pages')", "properties": ["showCharacter", "showMap", "showQuests", "showBags", "showCrafting", "showSession", "firstPage", "bagsAtVendor", "mapInFlight", "dungeonInside", "battleInside"] }, { "title": "tr('Your character')", "properties": ["role", "lightUp", "showCracks", "dayAndNight"] }, { "title": "tr('Session timer')", "properties": ["timer1", "timer2", "timer3"] } ]
   </script>
 </head>
 <body>
@@ -54,7 +56,7 @@
           <div id="world"><canvas></canvas><b></b><i></i></div></div>
       </section>
       <section class="p" id="guide"></section>
-      <section class="p" id="near"><h2><span id="nearName"></span><small id="nearNote"></small><button id="moreNear"></button></h2><div id="nearList"></div></section>
+      <section class="p" id="near"><h2><span id="nearName"></span><small id="nearNote"></small><button id="moreNear"></button></h2><div id="nearList"></div><button class="back" data-all>‹ All quests here</button></section>
       <section class="p" id="town"></section>
       <section class="p" id="one-box"><h2><i id="oneMark"></i><span id="oneName"></span><button id="moreOne"></button></h2><div id="one"></div><button class="back" data-shut>‹ Back</button></section>
       <section class="p" id="dq-box"><h2>Dungeon quests<small id="dqNote"></small><button id="moreQuests"></button></h2><div id="dq"></div></section>
@@ -85,16 +87,17 @@
     </main>
 
     <main class="page" id="session">
-      <svg id="hourglass" viewBox="0 0 960 1560"></svg><button id="turn" data-timer="glass" aria-label="Start or stop the session timer"></button><div id="up"></div>
+      <svg id="hourglass" viewBox="0 0 960 1560"></svg><svg id="plate" viewBox="0 0 960 1560"><g id="figures"></g></svg><button id="turn" data-timer="glass" aria-label="Start or stop the session timer"></button><div id="up"></div>
       <section class="p" id="total-box"><h2>This session</h2><div id="totals"></div><button id="status"></button></section>
       <section class="p" id="diary-box"><h2>Diary<button data-news>What's new</button></h2><div class="rows" id="diary"></div></section>
-      <section class="p" id="timer-box"></section>
+      <section id="timer-box"></section>
       <section class="p" id="rep-box"><h2>Reputation<button id="moreRep"></button></h2><div id="reps"></div></section>
     </main>
 
     <section class="p" id="setup"></section>
     <section class="p" id="settings"></section>
     <section class="p" id="news"></section>
+    <section class="p" id="again"></section>
   </div>
   <script src="scripts/boot.js"></script>
 </body>

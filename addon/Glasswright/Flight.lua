@@ -4,7 +4,7 @@ local ADDON, LL = ...
 local Num, Text, True, Ask = LL.Num, LL.Text, LL.True, LL.Ask
 
 local SPEED = 30                 -- yards a second, once in the air
-local BEND = 1.2                 -- how much longer the way is than a straight line, as a rule
+local BEND = 1.5                 -- how much longer the way is than a straight line, as a rule
 local chosen                     -- picked at the flight master, not yet in the air
 local first                      -- the first look after a loading screen has not been taken yet
 
