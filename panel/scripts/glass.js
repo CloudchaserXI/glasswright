@@ -342,7 +342,7 @@ window.Glass = (function () {
     if (!painting) return;
     var over = document.createElement("canvas"), o, k = cut[1], top = above + cut[3] - cut[2] * k, end = above + Math.min(cut[4], cut[3] + (painting.naturalHeight - cut[2]) * k); over.width = w; over.height = h; o = over.getContext("2d"); o.imageSmoothingQuality = "high";
     o.drawImage(painting, side - cut[0] * k, top, painting.naturalWidth * k, painting.naturalHeight * k); o.globalCompositeOperation = "destination-in"; f = o.createLinearGradient(0, 0, 0, h);
-    (top > 0 ? [[top, 0], [top + 90, 1]] : [[0, 1]]).concat([[end - 190, 1], [end, 0]]).forEach(function (s) { f.addColorStop(Math.max(0, Math.min(1, s[0] / h)), "rgba(0,0,0," + s[1] + ")"); }); o.fillStyle = f; o.fillRect(0, 0, w, h);
+    (cut[5] ? [[above + cut[5], 0], [above + cut[5] + 150, 1]] : top > 0 ? [[top, 0], [top + 90, 1]] : [[0, 1]]).concat([[end - 190, 1], [end, 0]]).forEach(function (s) { f.addColorStop(Math.max(0, Math.min(1, s[0] / h)), "rgba(0,0,0," + s[1] + ")"); }); o.fillStyle = f; o.fillRect(0, 0, w, h);
     g.drawImage(over, 0, 0);
   }
 

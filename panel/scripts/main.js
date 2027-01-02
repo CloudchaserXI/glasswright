@@ -73,8 +73,8 @@
     i.src = from + "page-" + p + ".jpg";
   });
   }
-  // On an Edge that stands upright each painting is cut to its subject: the left of the cut, the size it is drawn at, a height in the painting, where that comes on the panel, and where it has gone over into plain glass.
-  var CUTS = { quests: [1196, .62, 200, 268, 900], bags: [850, .52, 330, 300, 850], crafting: [1230, .5414, 130, 268, 950], session: [933, 1, 365, 296, 1130], up: [1185, 1.45, 695, 1290, 2420] };
+  // On an Edge that stands upright each painting is cut to its subject: the left of the cut, the size it is drawn at, a height in the painting, where that comes on the panel, and where it has gone over into plain glass. Where the painting stands under the text, the last figure is where it begins to come out of the glass.
+  var CUTS = { quests: [1196, .62, 200, 1772, 2700, 1716], bags: [850, .52, 330, 1890, 2700, 1796], crafting: [1230, .5414, 130, 1774, 2700, 1706], session: [933, 1, 365, 1672, 2900, 1576], up: [1185, 1.45, 695, 1290, 2420] };
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && !newsOpen && scenes[page];
     var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
