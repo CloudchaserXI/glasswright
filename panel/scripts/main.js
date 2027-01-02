@@ -1025,8 +1025,8 @@
   }
   function card(q, place) {
     var done = q[2] === "1", level = hard(+q[1]);
-    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("handin") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] && !(place !== undefined && q[8] === "Dungeon") ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (place ? ' <small>' + esc(place) + "</small>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
-      (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
+    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("handin") : "") + '<div class="t"><b>' + esc(q[4]) + (upright ? "</b>\u00a0<small>" : "</b> <small>") + esc(q[1]) + (level ? " " + (upright ? level.replace(/ /g, "\u00a0") : level) : "") + "</small>" + (q[8] && !(place !== undefined && q[8] === "Dungeon") ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (place ? ' <small>' + esc(place) + "</small>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
+      (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(upright ? o.slice(1).replace(/ (\d+\/\d+)$/, "\u00a0$1") : o.slice(1)) + "</small>"; }).join("")) + "</div>";
   }
   function quests(b) {
     var all = table(b.Q).filter(function (q) { return q[4]; }), zone = (table(b.Z)[0] || [])[1], groups = {}, order = [], log = id("log");
@@ -1035,7 +1035,7 @@
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
     var key = [b.Q, !!faults.Q, zone, feed.level, tall, lean, upright, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
     if (ready.length) list.push(["Ready to hand in \u00b7 " + ready.length, ready]);
-    order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + " \u00b7 " + groups[z].length, groups[z]]); });
+    order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? upright ? " \u25c6\u00a0here" : " \u25c6 here" : "") + (upright ? "\u00a0\u00b7\u00a0" : " \u00b7 ") + groups[z].length, groups[z]]); });
     if (log.key !== key + (upright && log.clientHeight) && log.clientWidth) {
       log.key = key + (upright && log.clientHeight); log.shown = "";
       log.pages = list.length ? layOut(log, list) : null;
@@ -1063,9 +1063,9 @@
       id("log-box").style.width = t[0] ? t[0] + "px" : "";
       log.style.setProperty("--q", t[2]); log.style.setProperty("--columns", t[1]); log.classList.toggle("dense", t[2] < .9);
       log.innerHTML = "<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(function (q) { return card(q); }).join(""); }).join("") + "</div>";
-      var high = log.clientHeight, cells = [].slice.call(log.firstChild.children), n = 0, columns = [], used = 0;
+      var high = log.clientHeight, cells = [].slice.call(log.firstChild.children);
       function tallness(e) { var c = getComputedStyle(e); return e.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom); }
-      list.forEach(function (g) {
+      function fill(high) { var n = 0, columns = [], used = 0; list.forEach(function (g) {
         var head = tallness(cells[n]), html = cells[n++].outerHTML;
         g[1].forEach(function (q, i) {
           var need = tallness(cells[n]), fresh = !columns.length || used + need + (i ? 0 : head) > high + parseFloat(getComputedStyle(cells[n]).marginBottom);      // the last card's gap may hang over
@@ -1073,7 +1073,12 @@
           if (!i) { columns[columns.length - 1] += html; used += head; }
           columns[columns.length - 1] += cells[n++].outerHTML; used += need;
         });
-      });
+      }); return columns; }
+      var columns = fill(high);
+      if (upright && t[1] > 1 && columns.length === t[1]) for (var low = 0, top = high; top - low > 6;) {      // both columns end at about the same height
+        var half = (low + top) / 2, even = fill(half);
+        if (even.length > t[1]) low = half; else { top = half; columns = even; }
+      }
       best = [];
       for (var c = 0; c < columns.length; c += t[1]) best.push(columns.slice(c, c + t[1]).map(function (h) { return "<div>" + h + "</div>"; }).join(""));
       return best.length === 1;
