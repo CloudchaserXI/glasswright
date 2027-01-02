@@ -21,7 +21,7 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Cloudchaser Addons")]
 [assembly: System.Reflection.AssemblyCompany("CloudchaserXI")]
 [assembly: System.Reflection.AssemblyCopyright("Copyright 2026 CloudchaserXI")]
-[assembly: System.Reflection.AssemblyVersion("1.3.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
 
 static class Program
 {

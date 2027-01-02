@@ -97,7 +97,7 @@ function LL.HelperWord()
     .. (store and "Update Cloudchaser Addons in the Microsoft Store, under Library, then start the game again." or "Close the game for a minute and it updates itself. If you see this again, run Set up from cloudchaserxi.com/glasswright.")
 end
 local function askAfterHelper()
-  if not LL.Setting("on") or not LL.HelperWord() or time() - (LL.Setting("helperSaid") or 0) < 20 * 3600 then return end
+  if not LL.Setting("on") or not LL.Setting("strip") or not LL.HelperWord() or time() - (LL.Setting("helperSaid") or 0) < 20 * 3600 then return end
   C_Timer.After(10, function() local word = LL.HelperWord() if word then LL.SetSetting("helperSaid", time()) print("Glasswright: " .. word) end end)
 end
 
@@ -157,16 +157,17 @@ SlashCmdList.GLASSWRIGHT = function(message)
   if word == "on" then LL.SetSetting("on", true) LL.Start() say("on.")
   elseif word == "off" then LL.SetSetting("on", false) LL.Stop() say("off.")
   elseif word == "corner" and CORNER[value] then LL.SetSetting("corner", value) apply() say("strip is now " .. CORNER[value] .. ".")
+  elseif word == "strip" then LL.SetSetting("strip", not LL.Setting("strip")) apply() say(LL.Setting("strip") and "strip shown." or "strip hidden, so the panel gets nothing. The data stays there for other add-ons.")
   elseif word == "battle" then for _, line in ipairs(LL.BattleWords()) do say(line) end
   elseif word == "minimap" and LL.ShowButton then say("its button by the minimap is " .. (LL.ShowButton() and "shown." or "hidden."))
   elseif RANGE[word] and tonumber(value) then
     local v = math.floor(math.max(RANGE[word][1], math.min(RANGE[word][2], tonumber(value))))
     LL.SetSetting(word, v) apply() say(word .. " is now " .. v .. ".")
   else
-    say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (CORNER[LL.Setting("corner")] or "top right")
+    say("version " .. LL.VERSION .. ", " .. (LL.Setting("on") and "on" or "off") .. ", strip " .. (LL.Setting("strip") and (CORNER[LL.Setting("corner")] or "top right") or "hidden")
       .. ", guide " .. (LL.guide and "linked" or "none") .. (LL.pace and string.format(" (longest hold on a frame: %.0f ms at first, %.0f since, %.0f for the rest; %d answers; %.0f while loading)", LL.pace.first or 0, LL.pace.since or 0, LL.pace.rest or 0, LL.pace.questions or 0, LL.pace.loading or 0) or "") .. (LL.lastError and (". Last fault: " .. LL.lastError) or "."))
-    if LL.HelperWord() then say(LL.HelperWord()) end
-    say("/glasswright on, off, minimap (shows or hides the button), battle (what the game gave in your last battleground), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
+    if LL.Setting("strip") and LL.HelperWord() then say(LL.HelperWord()) end
+    say("/glasswright on, off, minimap (shows or hides the button), battle (what the game gave in your last battleground), strip (shows or hides the strip alone), corner (tl, tr, bl or br), cell 2 to 6, height 1 to 6, dim 10 to 100")
   end
 end
 
@@ -178,7 +179,7 @@ function Glasswright_MenuEnter(_, button)
   GameTooltip:SetOwner(button, "ANCHOR_LEFT")
   GameTooltip:SetText("Glasswright " .. LL.VERSION, 1, 0.82, 0)
   local on = LL.Setting("on")
-  GameTooltip:AddLine(on and "On, with its strip at the " .. (CORNER[LL.Setting("corner")] or CORNER.tr) or "Switched off", 1, 1, 1)
+  GameTooltip:AddLine(on and not LL.Setting("strip") and "On, with its strip hidden" or on and "On, with its strip at the " .. (CORNER[LL.Setting("corner")] or CORNER.tr) or "Switched off", 1, 1, 1)
   if on then GameTooltip:AddLine("Click: move the strip to the next corner", 0.8, 0.8, 0.8) end
   GameTooltip:AddLine("Right-click: switch it " .. (on and "off" or "on"), 0.8, 0.8, 0.8)
   GameTooltip:Show()

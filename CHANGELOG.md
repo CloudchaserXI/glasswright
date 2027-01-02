@@ -1,5 +1,17 @@
 # Changes
 
+## 1.4.0 (2 January 2027)
+- Map: **Quests here** runs nearest first, with the distance on each row, and scrolls. Tap a quest, or any mark on the map, to open it: what to do, where to hand it in, the reward and the story.
+- Map: a question mark is a quest to hand in, as in the game. A target is a quest still to do. Several on one spot share one mark with their number. Tap it for the list.
+- Map: with Polestar, the right column shows the quest it is leading you to. **Guide me to** brings back the list of places.
+- Map: the way to your next step and your flight path are made of stained glass now. You can set how large your arrow and the line are.
+- Session: a timer. Pick a time and tap the hourglass to start it, and again to pause. When it runs out, the Session page comes up and stays until you tap it away.
+- Session: reputation shows its figures.
+- Bags: your items are in groups, and what is new stands above the junk.
+- Character and Bags: **LOW** stands beside ammunition, pet food, bag space and gear when they run short.
+- Flights: the estimate for a flight you have not taken before is closer.
+- Xeneon Edge: import the panel into iCUE once more for the timer and size settings. The panel tells you itself whenever that is needed.
+
 ## 1.3.1 (2 January 2027)
 - Helper: Microsoft Defender flagged the 1.3.0 set-up file as a trojan (Sabsik.FL.A!ml). 1.3.1 is the same program built afresh, and it passed a Defender scan before release. If Defender blocked 1.3.0 for you, leave that copy blocked and download 1.3.1.
 

@@ -3,7 +3,7 @@
 -- Gives eleven key combinations one fixed meaning each. When Touch buttons are switched on in Cloudchaser Addons,
 -- one touch on the panel presses one of them, once. This add-on presses nothing itself, and nothing here casts, moves,
 -- targets, buys, sells or loots. In a fight it does nothing. A key you already use is left alone.
-local VERSION = "1.3.1"
+local VERSION = "1.4.0"
 
 -- The numbers are shared with the helper (Touch.cs) and the panel. F4 is left out on purpose: with Alt or Ctrl it closes things.
 local KEYS = { "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12" }

@@ -7,14 +7,14 @@
 -- This file: settings, guards against values the game hides, and the strip itself.
 local ADDON, LL = ...
 
-LL.VERSION = "1.3.1"
+LL.VERSION = "1.4.0"
 LL.HELPER = "1.2.2"                        -- the oldest helper this add-on is at home with: raise it only when it needs something new of it
 LL.PROTOCOL = 2
 LL.TESTED = 16001                          -- the newest game version this has been checked on
 
 local floor, min, max = math.floor, math.min, math.max
 
-LL.DEFAULTS = { on = true, corner = "tr", cell = 3, dim = 25 }       -- height: see LL.Height
+LL.DEFAULTS = { on = true, strip = true, corner = "tr", cell = 3, dim = 25 }       -- height: see LL.Height
 
 function LL.Setting(key)
   local saved = GlasswrightDB and GlasswrightDB.settings
@@ -137,6 +137,7 @@ function LL.LayoutStrip()
     squares[i]:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1) * width, 0)
     shown[i] = nil
   end
+  strip:SetAlpha(LL.Setting("strip") and 1 or 0)        -- unseen, not hidden: a hidden frame would stop the clock in Run.lua
   for i, v in ipairs(SYNC) do colour(i, v) end
   LL.Paint()
 end
@@ -168,7 +169,7 @@ local turn, round, between = 0, 0, false
 function LL.SetBlock(kind, lines, early)       -- early: it goes before the others that are waiting
   local text = kind .. "\n" .. table.concat(lines, "\n")
   if #text > 60000 then text = text:sub(1, 60000) end
-  if blocks[kind] ~= text then blocks[kind] = text changed[kind] = true ahead[kind] = early or nil again[kind] = true end
+  if blocks[kind] ~= text then blocks[kind] = text changed[kind] = true ahead[kind] = early or nil again[kind] = true LL.Tell(kind) end
 end
 
 function LL.TextWaiting()
@@ -263,6 +264,14 @@ end
 function Glasswright.SetCode(kind, text)
   if (kind == "C" or kind == "K") and type(text) == "string" and not hidden(text) then LL.SetBlock(kind, { text }) end
 end
+
+-- What Glasswright has read, for an add-on that wants to show it in a window of its own. Glasswright.GetBlock("Q") gives one block as text,
+-- a line for each row, its fields parted by tabs, or nil if there is none yet. Glasswright.OnBlock(fn) calls fn(kind) whenever one changes.
+-- The comments in Data.lua say what each block holds. /glasswright strip switches off the strip alone, for who doesn't use the panel.
+local listeners = {}
+function LL.Tell(kind) for _, fn in ipairs(listeners) do LL.Ask(fn, kind) end end
+function Glasswright.GetBlock(kind) local text = blocks[kind] return text and text:sub(#kind + 2) end
+function Glasswright.OnBlock(fn) if type(fn) == "function" then listeners[#listeners + 1] = fn end end
 
 function Glasswright.HasTouch() return LL.touch ~= nil end
 function Glasswright.SetPace(pace) LL.pace = type(pace) == "table" and pace or nil end      -- shown by /glasswright

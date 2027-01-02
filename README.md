@@ -90,6 +90,7 @@ One touch presses one key, once: Ctrl and Shift with F1, F2, F3 or F5 to F12. No
 - **Edge Panel:** the widget's settings in iCUE.
 - **Companion:** the gear button at the top right.
 - **The strip in game:** Glasswright draws a faint line, two or three pixels high, in the top right corner of the game. If something covers it, move it with `/glasswright corner tl` (or `tr`, `bl`, `br`), or click the Glasswright button by the minimap. `/glasswright minimap` hides or shows that button. `/glasswright off` hides it and stops the addon.
+- **For add-on authors:** `Glasswright.GetBlock("Q")` hands another add-on what Glasswright has read, and `Glasswright.OnBlock(fn)` tells it when something changed. The comments in `addon/Glasswright/Data.lua` say what each block holds. `/glasswright strip` hides the strip alone, if you don't use the panel.
 - **[Polestar](https://www.curseforge.com/wow/addons/polestar)**, which is optional, adds your next step and the townsfolk to the map. The map follows Polestar's own waypoints, which already use the shortest path. A route set in Shortest Path Forever won't show, so in `/polestar options`, **Integrations**, leave **Hand guiding to Shortest Path Forever** off.
 
 Not working? See [Troubleshooting](TROUBLESHOOTING.md).
@@ -110,7 +111,7 @@ You can also build it yourself: run `helper\build.cmd`, which uses the compiler 
 
 It updates itself, add-ons included, while the game is closed. If a new version arrives while you play, the helper and the panel say so: close the game when it suits you, and a few seconds later you can play on. If a new version will not run on your PC, the old one comes back by itself.
 
-The Edge Panel takes its pages from the helper, so it only needs importing once.
+The Edge Panel takes its pages from the helper, so an update rarely needs another import. When one does, the panel says so.
 
 **Coming from 1.0.3 or older?** One last time by hand: download `glasswright-helper`, open it and press **Set up**. The helper is now called Cloudchaser Addons and has a plane for its icon. It replaces the old one and keeps your settings. You can delete the old folder. On an Edge, import the new panel file in iCUE too.
 

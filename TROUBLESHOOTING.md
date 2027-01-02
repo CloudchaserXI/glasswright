@@ -25,7 +25,7 @@ The add-on shows nothing without its helper, the plane by the clock. Close the g
 
 1. Type `/glasswright` in game. If nothing answers, the addon is not installed or not ticked in the AddOns list.
 2. If it says "off", type `/glasswright on`.
-3. Look at the top right corner of the game. If a window, overlay or another addon covers it, type `/glasswright corner tl` to move the strip to the top left.
+3. Look at the top right corner of the game. If a window, overlay or another addon covers it, click the Glasswright button by the minimap: each click moves the strip to the next corner. Typing `/glasswright corner tl` does the same, and puts it at the top left.
 4. If the game is in exclusive full screen, try windowed full screen.
 5. Sharpening, colour filters or picture scaling can blur the strip. Try `/glasswright cell 5`, then `/glasswright dim 60`. To go back: `/glasswright cell 3` and `/glasswright dim 25`.
 
@@ -47,11 +47,11 @@ Press the button at the top right of the guide. It says what is in the way.
 
 - **"Cloudchaser Addons didn't answer".** Open it from the Start menu.
 - **"The browser has been told not to let this page reach the program".** Press the icon at the left of the address and allow it there.
-- **It is connected, but nothing arrives.** Close the game and open it again: it only finds new add-ons as it starts. If a window or overlay covers the top right corner of the game, type `/qclive corner tl`, or with Glasswright `/glasswright corner tl`.
+- **It is connected, but nothing arrives.** Close the game and open it again: it only finds new add-ons as it starts. If a window or overlay covers the top right corner of the game, move the strip to another one: with Glasswright, click its button by the minimap. Without it, type `/qclive corner tl`.
 
 ## Other things
 
-- **It stops when the game is full screen at a low resolution.** Glasswright reads a thin line in the top right corner of the game. At a lower resolution than your monitor's, that line can end up stretched or covered. Set the game to your monitor's own resolution. If it still stops, type `/glasswright corner tl` to move the line to the top left.
+- **It stops when the game is full screen at a low resolution.** Glasswright reads a thin line in the top right corner of the game. At a lower resolution than your monitor's, that line can end up stretched or covered. Set the game to your monitor's own resolution. If it still stops, click the Glasswright button by the minimap: each click moves the line to the next corner. Typing `/glasswright corner tl` puts it at the top left.
 - **The helper will not start, and mentions a port.** Another program is using port 47841. Restart the PC and open the helper first.
 - **"Windows protected your PC".** Choose More info, then Run anyway. It asks once: updates do not bring it back.
 - **Something is left after the folder was deleted by hand.** Uninstall **Cloudchaser Addons** in Windows' Settings, Apps, Installed apps. It still works, and clears the rest.
