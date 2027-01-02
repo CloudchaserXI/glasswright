@@ -1632,7 +1632,8 @@
       put("up", "<h1>Time’s up</h1><p>" + t.len + ' minutes</p><div>' + b("away", before && before !== "session" ? "Back to " + (before === "character" ? "your character" : before === "map" ? "the map" : "your " + back) : "Done", "act on") + b("more", "Another " + t.len, "act") + "</div>"); stained(id("up")); }
   }
   // The time stands on the base of the painted hourglass, engraved in its metal plate: one straight line of figures of equal width, so nothing moves but the figure that changes.
-  function put2(said) { put("figures", [["cut-lip", 1625], ["cut-ink", 1620]].map(function (k) { return '<text class="' + k[0] + '" x="489" y="' + k[1] + '">' + said + "</text>"; }).join("")); }
+  // Words are cut smaller than figures, to stay inside the plate.
+  function put2(said) { var size = /[a-z]/.test(said) ? 116 : 152, up = (152 - size) * .32; put("figures", [["cut-lip", 1625], ["cut-ink", 1620]].map(function (k) { return '<text class="' + k[0] + '" x="489" y="' + (k[1] - up).toFixed(0) + '" style="font-size:' + size + 'px">' + said + "</text>"; }).join("")); }
   function stained(box) { [].forEach.call(box.querySelectorAll(".gl"), function (e, n) { var c = e.firstChild, w = e.offsetWidth, h = e.offsetHeight, lit = e.classList.contains("on"); if (w) painted(c, [cls, w, h, lit].join(), function () { Glass[e.classList.contains("slip") ? "slip" : "lancet"](c, w, h, cls, lit, n + 5); }); }); }
   // When the sand runs out the Session page comes up over whatever is open and stays until it is tapped away. A fight is never covered: there
   // the header says so, and the page comes up when the fight is over.
