@@ -13,7 +13,7 @@
   // it keeps its own settings and, on a screen of the usual shape, uses the tall layout.
   // A phone or tablet at home gets the same page through an address of its own, which starts with its key. There the pages may scroll.
   var PHONE = (/^\/[0-9a-f]{32}(?=\/)/.exec(location.pathname) || [""])[0], DEMO = window.glasswrightDemo, FEED = DEMO ? "demo" : (PHONE || "http://127.0.0.1:47841") + "/glasswright";      // DEMO: the one to try on the website, with invented characters and no helper
-  var ALONE = !!PHONE || location.port === "47841" || /[?&]companion/.test(location.search), tall = null, lean = false, wide = false, TAP = PHONE || DEMO ? "click" : "pointerdown";      // where a page scrolls, a finger put down may only be the start of that
+  var ALONE = !!PHONE || location.port === "47841" || /[?&]companion/.test(location.search), tall = null, lean = false, wide = false, upright = false, TAP = PHONE || DEMO ? "click" : "pointerdown";      // where a page scrolls, a finger put down may only be the start of that
 
   // ---------------------------------------------------------------- settings
   // iCUE makes each setting a global by name, and does not always say when one changes, so they are read afresh every time.
@@ -65,7 +65,7 @@
   // Pages with a painting of their own. Until it has loaded, or if it is missing, they stand on the plain glass.
   var scenes = {};
   function pictures() {
-  scenes = {}; var from = tall ? "art/tall/" : "art/", mine = scenes;
+  scenes = {}; var from = tall || upright ? "art/tall/" : "art/", mine = scenes;
   glass.src = (lean ? "art/tall/" : from) + "glass.jpg";
   if (!lean) ["quests", "bags", "crafting", "session"].forEach(function (p) {
     var i = new Image();
@@ -73,11 +73,14 @@
     i.src = from + "page-" + p + ".jpg";
   });
   }
+  // On an Edge that stands upright each painting is cut to its subject: the left of the cut, the size it is drawn at, a height in the painting, where that comes on the panel, and where it has gone over into plain glass.
+  var CUTS = { quests: [1196, .62, 200, 268, 900], bags: [850, .52, 330, 300, 850], crafting: [1230, .5414, 130, 268, 950], session: [933, 1, 365, 296, 1130], up: [1185, 1.45, 695, 1290, 2420] };
   function panes() {
     var wall = id("wall"), lamp = page === "character" ? (tall ? 700 : 460) : 1360, scene = !statusOpen && !settingsOpen && !newsOpen && scenes[page];
     var whole = glass.complete && glass.naturalWidth > 0;      // a picture knows its size before all of it has arrived, and drawn then it would stay empty
     if (lean) { if (whole) { var ww = parseInt(id("stage").style.width, 10), wh = parseInt(id("stage").style.height, 10), past = Math.min(0, (ww - wh * 16 / 9) / 2);      // the glass covers the screen, and what is past its sides is not seen
       painted(wall, [cls, ww, wh].join(), function () { (wall.again = function (c, picture) { Glass.wall(c, ww, wh, cls, picture, ww / 2, false, past, past < 0 ? 0 : (wh - ww * 9 / 16) / 2, null); })(wall, glass); }); } }
+    else if (upright) { if (whole) { var cut = scene && CUTS[up ? "up" : page], where = [720 + 2 * side, 2560 + 2 * above, side, above]; painted(wall, [cls, page === "character", cut ? scene.src + cut : "", where].join(), function () { (wall.again = function (c, picture, plain) { Glass.upright(c, where[0], where[1], cls, cut ? plain : picture, cut && picture, cut, where[2], where[3], page === "character"); })(wall, cut ? scene : glass, glass); wall.from = [(cut ? scene : glass).src, glass.src]; }); } }
     else if (scene || whole) painted(wall, [cls, lamp, scene ? page : "", (scene || glass).src, !!whole, side, above].join(), function () { var room = [2560 + 2 * side, (tall ? 1440 : 720) + 2 * above, side, above], both = whole; (wall.again = function (c, picture, plain) { Glass.wall(c, room[0], room[1], cls, picture, lamp + room[2], !!scene, room[2], room[3], plain); })(wall, scene || glass, both ? glass : null); wall.from = [(scene || glass).src, glass.src]; });
     [].forEach.call(document.querySelectorAll(".p"), function (p, n) {
       var w = p.offsetWidth, h = p.offsetHeight, c = p.querySelector("canvas.pane");
@@ -172,7 +175,7 @@
     var who = table(b.I)[0] || [], need = +who[4] || 0, wait = +who[7] || 0, Q = table(b.Q).filter(function (q) { return q[4]; }), ready = Q.filter(function (q) { return q[2] === "1"; }).length;
     function fact(name, value) { return '<div class="fact"><small>' + name + "</small><b>" + esc(value) + "</b></div>"; }
     function clockFact() { var t = ticking(); return page === "session" || t.is === "set" ? "" : t.is === "done" ? '<div class="tag">\u231b TIME\u2019S UP</div>' : fact(t.is === "held" ? "Timer stopped" : "Session", clockOf(t.left)); }
-    var short = page === "character" && !(lean && wide), pause = stopped(), flying = flight(b);
+    var short = page === "character" && !(lean && wide) && !upright, pause = stopped(), flying = flight(b);
     id("head").classList.toggle("short", short);
     var html = '<div class="name">' + esc(who[0]) + '</div><div class="who">Level ' + feed.level + (short ? "" : '<span class="more"> ' + esc(title(cls)) + "</span>") + '</div><div class="xp' + (pause ? " paused" : "") + '"><canvas></canvas><span></span>' + (pause ? '<em id="notice">' + pause + "</em>" : "") + "</div>" +
       fact("Gold", money(feed.copper)) + (short ? "" : fact("Quests", faults.Q ? "\u2013" : ready ? Q.length + ", " + ready + " ready" : Q.length)) + (flying && page !== "map" ? fact(flying.known ? "Landing" + (short || !flying.place ? "" : '<span class="more">: ' + esc(flying.place) + "</span>") : "Flight", flying.known ? flying.say : flying.place || "On the way") : "") + clockFact() + fact("Hearth" + (short || !who[6] ? "" : '<span class="more">: ' + esc(who[6]) + "</span>"), wait > 60 ? span(wait) : "Ready") + (feed.mail ? '<div class="post"><i><img src="art/mark-mail.webp" alt=""></i>New mail</div>' : "") + (trouble().length ? '<div class="tag" data-status>\u26a0 STATUS</div>' : "") + (feed.newer && store("glasswright:told") !== feed.newer && !(feed.waiting && feed.combat) ? '<div class="tag" data-update>\u2b06 ' + (feed.waiting ? "UPDATE READY: CLOSE THE GAME" : esc(feed.newer) + " IS OUT") + "</div>" : "") + (page === "bags" ? BAGS.map(function (o) { return button(o[0], o[1]); }).join("") : "") + (saved ? '<div class="tag" data-saved>' + saved + "</div>" : "") + (feed.combat ? "" : '<button class="do shoot" data-picture aria-label="Save a picture">' + CAMERA + "</button>") + (ALONE ? '<button class="do" data-settings>\u2699</button>' + (FULL ? '<button class="do" data-full>\u26f6</button>' : "") : "");
@@ -187,11 +190,13 @@
   // On a phone or tablet with room for two columns the header is one row. Where that is too much, the lesser words go first, then the bar
   // gets shorter, and only then do the figures take a row of their own. The buttons never leave the first row.
   function snug(box) {
-    var two = lean && wide, key = two + id("stage").style.width, last = box.lastElementChild;
+    var two = lean && wide, key = two + id("stage").style.width + upright, last = box.lastElementChild;
     if (box.fits === key) return;
     box.fits = key;
     ["in", "in trim", "in trim tight", "in split"].some(function (c) {
       box.className = c;
+      if (upright && box.querySelector(".touch")) box.className += " handy";      // the two buttons for the bags take the place of the level
+      if (upright) return ![].some.call(box.querySelectorAll(".fact,.tag,.post"), function (e, n, all) { return e.offsetTop > all[0].offsetTop + all[0].offsetHeight - 4; });
       return !two || last.offsetTop < box.firstChild.offsetTop + box.firstChild.offsetHeight;
     });
   }
@@ -527,7 +532,7 @@
       .filter(function (p) { return p[3] > p[1] && !(p[0] === "world" && id("world").classList.contains("big")); });
   }
   function fitView(x, y) {
-    var z = look.zoom = Math.max(look.zoom, tall || lean ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
+    var z = look.zoom = Math.max(look.zoom, tall || lean || upright ? VIEW_H / MAP_H : 0), w = VIEW_W / z / 2, h = VIEW_H / z / 2;
     if (look.follow) { look.x = x; look.y = y; }
     look.x = w * 2 > MAP_W ? MAP_W / 2 : Math.max(w, Math.min(MAP_W - w, look.x));
     middle = h * 2 > MAP_H ? VIEW_H / 2 : VIEW_H / 2 - 32;          // of the part above the buttons
@@ -711,7 +716,7 @@
     if (id("map").classList.contains("inside") !== inside) { id("map").classList.toggle("inside", inside); id("mapBox").style.height = ""; id("mapBox").key = ""; }
     if (fight) return battle(b);
     if (inside) return dungeon(b);
-    if (!lean) { VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522; }
+    if (!lean) { VIEW_W = upright ? 624 : tall ? 1732 : 1376; VIEW_H = upright ? 812 : tall ? 1242 : 522; }
     var Z = table(b.Z)[0] || [], who = (table(b.I)[0] || [])[0] || "", placed = feed.hasPosition && !!feed.map;
     var fresh = +Z[0] === feed.map, S = table(known("S", b.S, who, b)), M = table(known("M", b.M, who, b)), polestar = on("usePolestar"), guide = polestar ? feed.guide : null;      // names and lists arrive a moment after the numbers
     if (townZone !== feed.map) { townZone = feed.map; town = aim = pressed = null; mapSince = Date.now(); look.follow = true; }
@@ -945,7 +950,7 @@
     });
     // Nothing is marked half behind a button or the small map; it shows once the map has moved, and the lists have it meanwhile.
     var covers = [[0, 0, id("where").offsetWidth + 26, 140], [VIEW_W - 190, 0, VIEW_W, 70], [0, VIEW_H - 76, id("layers").offsetWidth + 26, VIEW_H], [VIEW_W - id("world").small[0], VIEW_H - id("world").small[1], VIEW_W, VIEW_H]];
-    if (lean) covers = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [e.offsetLeft - 8, e.offsetTop - 8, e.offsetLeft + e.offsetWidth + 8, e.offsetTop + e.offsetHeight + 8]; });
+    if (lean || upright) covers = ["where", "spot", "zoom", "layers", "world"].map(function (n) { var e = id(n); return [e.offsetLeft - 8, e.offsetTop - 8, e.offsetLeft + e.offsetWidth + 8, e.offsetTop + e.offsetHeight + 8]; });
     function clear(l, t, r, b) { return !covers.some(function (c) { return l < c[2] && r > c[0] && t < c[3] && b > c[1]; }); }
     // One that lies right on the edge is drawn just inside it, whole.
     list = list.filter(function (m) {
@@ -1027,11 +1032,11 @@
     var ready = all.filter(function (q) { return q[2] === "1"; });
     all.forEach(function (q) { if (q[2] === "1") return; if (!groups[q[3]]) { groups[q[3]] = []; order.push(q[3]); } groups[q[3]].push(q); });
     order.sort(function (p, q) { return (q === zone) - (p === zone) || (p < q ? -1 : 1); });
-    var key = [b.Q, !!faults.Q, zone, feed.level, tall, lean, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
+    var key = [b.Q, !!faults.Q, zone, feed.level, tall, lean, upright, !!(document.fonts && document.fonts.check("800 26px Alegreya"))].join("\u0001"), list = [];
     if (ready.length) list.push(["Ready to hand in \u00b7 " + ready.length, ready]);
     order.forEach(function (z) { list.push([esc(z || "Other") + (z === zone ? " \u25c6 here" : "") + " \u00b7 " + groups[z].length, groups[z]]); });
-    if (log.key !== key && log.clientWidth) {
-      log.key = key; log.shown = "";
+    if (log.key !== key + (upright && log.clientHeight) && log.clientWidth) {
+      log.key = key + (upright && log.clientHeight); log.shown = "";
       log.pages = list.length ? layOut(log, list) : null;
       if (!log.pages) { id("log-box").style.width = ""; put("log", none("Your quest log is empty", "Q")); }
     }
@@ -1046,13 +1051,13 @@
   id("more").addEventListener(TAP, function () { questPage++; draw(); });
   // The log is laid out by hand, and a group that runs on into the next column is not named twice. It takes the least room that holds
   // every quest: more of the painting shows with few of them, and with a full log the page is all log and the cards draw in.
-  var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85];
+  var ROOM = [[1420, 3, 1], [1884, 4, 1], [2348, 5, 1], [2348, 5, .92], [2348, 6, .86], [2348, 6, .78]], TALL = [1.4, 1.3, 1.2, 1.1, 1, .92, .85], UPRIGHT = [[0, 1, 1.25], [0, 1, 1.12], [0, 1, 1], [0, 1, .92], [0, 2, .92], [0, 2, .85], [0, 2, .78]];
   function layOut(log, list) {
     if (lean) {                              // here the page scrolls, so it is one list
       id("log-box").style.width = ""; log.style.setProperty("--q", 1); log.classList.remove("dense");
       return ["<div>" + list.map(function (g) { return "<h3>" + g[0] + "</h3>" + g[1].map(function (q) { return card(q); }).join(""); }).join("") + "</div>"];
     }
-    var tries = tall ? TALL.map(function (q) { return [0, 2, q]; }) : ROOM, best = null;
+    var tries = upright ? UPRIGHT : tall ? TALL.map(function (q) { return [0, 2, q]; }) : ROOM, best = null;
     tries.some(function (t) {
       id("log-box").style.width = t[0] ? t[0] + "px" : "";
       log.style.setProperty("--q", t[2]); log.style.setProperty("--columns", t[1]); log.classList.toggle("dense", t[2] < .9);
@@ -1096,7 +1101,7 @@
   }
   function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".png" : ""); }
   function pins(list, picked, w, h, plates) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
-    var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
+    var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : upright ? 18 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
     for (n = 0; n < 30; n++) for (i = 0; i < at.length; i++) for (k = i + 1; k < at.length; k++) {      // no two on top of each other
       var dx = at[k].x - at[i].x, dy = at[k].y - at[i].y, far = Math.hypot(dx, dy), push = (size * 2 + 3 - far) / 2;
       if (push <= 0) continue;
@@ -1357,7 +1362,7 @@
       if (picture) g.drawImage(picture, px(0) * k, py(0) * k, w * v[2] * k, h * v[2] * k);
     }
     var plate = id("where"), wide = plate.offsetWidth + 46;      // the name keeps to whichever side hides nobody
-    function hid(right) { return points.filter(function (p) { var x = px(p.x); return (right ? w - x : x) < wide && py(p.y) < 96; }).length; }
+    function hid(right) { return points.filter(function (p) { var x = px(p.x); return (right ? w - x : x) < wide && py(p.y) < (upright ? 126 : 96); }).length; }
     plate.classList.toggle("right", hid(false) > hid(true));
     put("pins", grounds(points, carried, flags, side, px, py, w, h, many, me));
     // Everybody keeps a dot of their own, which glides from one reading to the next.
@@ -1414,12 +1419,12 @@
     html += '<div class="facts four">' + [["Next respawn", due === null ? "\u2013" : (sure ? "" : "~") + countdown(due)], ["Team alive", alive || "\u2013"], ["Honour kills", head[7] === "" ? "\u2013" : head[7]], ["Your deaths", head[8] === "" ? "\u2013" : head[8]]].slice(html ? 1 : 0).map(function (f) { return "<div><b>" + f[1] + "</b><small>" + f[0] + "</small></div>"; }).join("") + "</div>";
     foes.sort(function (p, q) { return q[1] - p[1] || (p[0] < q[0] ? -1 : 1); });
     html += "<h3>Against you<small>" + (foes.reduce(function (n, f) { return n + f[1]; }, 0) || "") + '</small></h3><div class="foes">' + (foes.map(function (f) { return "<div><b>" + f[1] + "</b>" + esc(title(f[0])) + "</div>"; }).join("") || none("Nobody seen yet")) + "</div>";
-    html += '<h3>Latest</h3><div class="late">' + (late.sort(function (p, q) { return q[0] - p[0]; }).slice(0, lean ? 8 : tall ? 5 : 4).map(function (l) { return "<div><time>" + (began && l[0] >= began ? countdown(l[0] - began) : "") + '</time><span class="cutoff">' + esc(l[1]) + "</span></div>"; }).join("") || none("Nothing yet")) + "</div>";
+    html += '<h3>Latest</h3><div class="late">' + (late.sort(function (p, q) { return q[0] - p[0]; }).slice(0, lean ? 8 : upright ? 9 : tall ? 5 : 4).map(function (l) { return "<div><time>" + (began && l[0] >= began ? countdown(l[0] - began) : "") + '</time><span class="cutoff">' + esc(l[1]) + "</span></div>"; }).join("") || none("Nothing yet")) + "</div>";
     put("foes", html);
   }
   // The places on the map. A name goes to whichever side of its mark is free, and is left off if none is.
   function grounds(points, carried, flags, side, px, py, w, h, many, me) {
-    var size = (many ? 32 : 46) * (tall ? 1.4 : 1), letters = Math.round((many ? 21 : 25) * (tall ? 1.3 : 1)), over = "", s = "", plate = id("where"), turned = plate.classList.contains("right"), taken = [[turned ? w - plate.offsetWidth - 24 : 0, 0, turned ? w : plate.offsetWidth + 24, 66]];
+    var size = (many ? 32 : 46) * (tall ? 1.4 : 1), letters = Math.round((many ? 21 : 25) * (tall ? 1.3 : 1)), over = "", s = "", plate = id("where"), turned = plate.classList.contains("right"), taken = [[turned ? w - plate.offsetWidth - 24 : 0, 0, turned ? w : plate.offsetWidth + 24, upright ? plate.offsetHeight + 8 : 66]];
     pen.font = "800 " + letters + "px Alegreya, 'Segoe UI', sans-serif";
     points.forEach(function (p) { p.px = px(p.x); p.py = py(p.y); var r = size / 2 + (p.hot ? 7 : 1); taken.push([p.px - r, p.py - r, p.px + r, p.py + r]); });
     if (me) taken.push([px(me[0]) - 20, py(me[1]) - 20, px(me[0]) + 20, py(me[1]) + 20]);
@@ -1545,7 +1550,7 @@
     }).join("") || none("Empty", "B"));
     var junk = items.filter(function (r) { return r[2] === "0"; }), bill = h[8] ? 1 : 0, got = (came ? came.got : []).map(function (g) { var r = items.filter(function (i) { return i[0] === g[0]; })[0]; return r && [r, Math.min(g[1], +r[1]), g[2]]; }).filter(Boolean);
     // Seven lines between the two lists on the Edge. Junk and the repair bill keep at least three of them; what New leaves goes to junk.
-    var room = lean ? 40 : 7, want = junk.length + bill || 1, below = lean || tall ? room : Math.min(want, Math.max(3, room - Math.max(1, got.length))), above = lean || tall ? room : room - below;
+    var room = lean ? 40 : upright ? 10 : 7, want = junk.length + bill || 1, below = lean || tall ? room : Math.min(want, Math.max(upright ? 5 : 3, room - Math.max(1, got.length))), above = lean || tall ? room : room - below;
     function some(list, n, line) { var cut = list.length > n ? Math.max(0, n - 1) : n; return list.slice(0, cut).map(line).join("") + (list.length > cut ? row(null, "and " + (list.length - cut) + " more", "") : ""); }
     put("fresh", some(got, above, function (g) { var m = Math.floor((Date.now() - g[2]) / 60000); return row(g[0][4], g[0][0], "+" + g[1], m ? m + " min" : "Now"); }) || none("Nothing in the last 15 minutes", "B"));
     // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
@@ -1565,7 +1570,8 @@
     glow("crafting", make.length ? 1 : 0);          // the fire burns when there is something to make
     id("make").style.setProperty("--rows", Math.max(5, Math.ceil(Math.min(tall ? 14 : 10, make.length) / 2)));
     var near = P.filter(function (r) { return r[0] === "near"; }), room = lean ? 60 : tall ? 14 : 10, rows = Math.ceil(make.length / 2), lines = lean ? 8 : tall ? 7 : 5;
-    near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
+    if (upright) { room = 12; lines = 12; rows = make.length; near = near.slice(0, Math.max(0, lines - rows - 1)); }      // one column here
+    else near = near.slice(0, Math.max(0, Math.min(rows >= lines ? 0 : (lines - rows - (rows ? 1 : 0)) * 2, room)));
     put("make", make.slice(0, make.length > room ? room - 1 : room).map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b>" + (r[4] === "1" ? "<small>\u25b2 skill-up</small>" : "") + "</div><b>\u00d7" + r[2] + "</b></div>"; }).join("") +
       (make.length > room ? '<div class="r" style="max-height:none"><span>and ' + (make.length < 24 ? make.length - room + 1 + " more" : "more") + "</span></div>" : "") +
       (near.length ? "<h3>Short of one thing</h3>" + near.map(function (r) { return '<div class="r" style="max-height:none">' + pic(r[3]) + '<div class="two"><b' + (r[1].length > 22 ? ' class="long"' : "") + ">" + esc(r[1]) + "</b><small>needs " + esc(r[2]) + (r[4] === "1" ? " \u25b2" : "") + "</small></div></div>"; }).join("") : "") ||
@@ -1681,6 +1687,7 @@
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
       id("reps").style.setProperty("--columns", !tall && !lean && R.length > 8 ? 2 : 1);
       id("reps").style.setProperty("--figures", Math.max.apply(null, [0].concat(R.map(function (r) { return +r[1] === 8 || !+r[3] ? 0 : (number(+r[2]) + " / " + number(+r[3])).length; }))));      // every bar the same length, so that they compare
+      if (upright) id("reps").style.setProperty("--deep", R.length > 8 ? Math.max(5, Math.ceil(Math.min(size, R.length - repPage * size) / 2)) : 8);      // two columns of the same length
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
         return '<div class="rep"><span class="cutoff">' + esc(r[0]) + "</span><b>" + (STANDING[+r[1]] || "") + '</b><div class="bar"><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><small>' + (+r[1] === 8 || !+r[3] ? "" : number(+r[2]) + " / " + number(+r[3])) + "</small></div></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
@@ -1774,7 +1781,7 @@
     if (!up) return false;
     put("news", "<h2>What's new in " + n[0] + (n[1] ? "<small>" + n[1] + "</small>" : "") + "<span>" + NEWS.map(function (v, i) { return '<button data-version="' + i + '"' + (i === newsOf ? ' class="on"' : "") + ">" + v[0] + "</button>"; }).join("") + "</span><button>Close</button></h2><ul>" +
       n[2].map(function (t) { var c = /^([A-Z][^:.,]{2,24}): (.)(.*)$/.exec(t); return "<li>" + (c ? "<b>" + esc(c[1]) + "</b> " + esc(c[2].toUpperCase() + c[3]) : esc(t)) + "</li>"; }).join("") + "</ul>");
-    var list = box.lastChild, key = [newsOf, tall, lean, box.clientHeight, !!(document.fonts && document.fonts.check("26px Alegreya"))].join();
+    var list = box.lastChild, key = [newsOf, tall, lean, upright, box.clientHeight, !!(document.fonts && document.fonts.check("26px Alegreya"))].join();
     if (list.localName !== "ul" || list.fitted === key) return true;
     list.fitted = key; list.style.fontSize = "";
     // As large as the page has room for.
@@ -1910,7 +1917,7 @@
   function whole() {
     var fonts = !!(document.fonts && document.fonts.check("800 26px Alegreya"));
     [].forEach.call(document.querySelectorAll(".page.on .r span, .page.on .cutoff, .page.on .two b, .page.on .two small, .page.on .many u, #step b"), function (e) {
-      var key = [e.textContent, fonts, tall, lean && e.clientWidth].join("\u0001"), st = e.style;
+      var key = [e.textContent, fonts, tall, upright, lean && e.clientWidth].join("\u0001"), st = e.style;
       if (e.fitted === key || e.querySelector("u") || !e.clientWidth) return;
       e.fitted = key;
       st.fontSize = st.whiteSpace = st.lineHeight = st.display = st.webkitLineClamp = st.webkitBoxOrient = "";
@@ -1942,8 +1949,9 @@
   }
   function fit() {
     var edge = rims(), w = DEMO ? DEMO.room.clientWidth : window.innerWidth, h = DEMO ? DEMO.room.clientHeight : window.innerHeight, flows = DEMO ? DEMO.shape === "phone" : !!PHONE && (w < 1280 || h > w), shape = !flows && (DEMO ? DEMO.shape === "monitor" : ALONE && w / h < 2.6);
-    if (shape !== tall || flows !== lean) {
-      tall = shape; lean = flows; id("mapBox").style.height = ""; VIEW_W = tall ? 1732 : 1376; VIEW_H = tall ? 1242 : 522;
+    var stands = !flows && !DEMO && w / h < .36; if (stands) shape = false;      // an Edge turned upright: 720 by 2560, or the 696 by 2536 that iCUE may give
+    if (shape !== tall || flows !== lean || stands !== upright) {
+      tall = shape; lean = flows; upright = stands; id("stage").classList.toggle("upright", upright); id("mapBox").style.height = ""; VIEW_W = upright ? 624 : tall ? 1732 : 1376; VIEW_H = upright ? 812 : tall ? 1242 : 522;
       id("stage").classList.toggle("tall", tall); id("stage").classList.toggle("lean", lean); pictures();
     }
     if (lean) {                              // the words at a size to read in the hand, and as many columns as there is room for
@@ -1953,12 +1961,12 @@
       st.setProperty("--side", "0px"); st.setProperty("--above", "0px");
       return;
     }
-    var H = tall ? 1440 : 720, s = Math.min((w - 2 * Math.max(edge[1], edge[3])) / 2560, (h - 2 * Math.max(edge[0], edge[2])) / H) || 1, stage = id("stage").style;
+    var W = upright ? 720 : 2560, H = upright ? 2560 : tall ? 1440 : 720, s = Math.min((w - 2 * Math.max(edge[1], edge[3])) / W, (h - 2 * Math.max(edge[0], edge[2])) / H) || 1, stage = id("stage").style;
     stage.padding = "";
     stage.zoom = Math.abs(s - 1) < .004 ? "" : s;
-    var over = Math.max(0, (w / s - 2560) / 2), under = Math.max(0, (h / s - H) / 2);
-    side = Math.min(2560, Math.ceil(over)); above = Math.min(2 * H, Math.ceil(under));
-    stage.width = 2560 + 2 * side + "px"; stage.height = H + 2 * above + "px";
+    var over = Math.max(0, (w / s - W) / 2), under = Math.max(0, (h / s - H) / 2);
+    side = Math.min(W, Math.ceil(over)); above = Math.min(2 * H, Math.ceil(under));
+    stage.width = W + 2 * side + "px"; stage.height = H + 2 * above + "px";
     stage.setProperty("--side", side + "px"); stage.setProperty("--above", above + "px");
     stage.left = over - side + "px"; stage.top = under - above + "px";      // in the middle of what is left over
   }

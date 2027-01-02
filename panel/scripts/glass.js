@@ -327,6 +327,25 @@ window.Glass = (function () {
     g.fillStyle = f; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "source-over";
   }
 
+  /* The wall of a panel that stands upright, 720 by 2560: plain glass all the way, and on some pages a painting cut to its subject that goes over into it. */
+  function upright(canvas, w, h, cls, plain, painting, cut, side, above, window) {
+    var g = sheet(canvas, w, h), p = palette(cls), f, n, high = plain.naturalHeight - 24, from = (plain.naturalWidth - w) / 2;
+    for (n = 0; n * high < h; n++) { g.save(); g.translate(0, (n % 2 ? n + 1 : n) * high); g.scale(1, n % 2 ? -1 : 1); g.drawImage(plain, from, 12, w, high, 0, 0, w, high); g.restore(); }      // turned over at each end, so no join shows
+    if (painting) { g.fillStyle = "rgba(6,8,14,.45)"; g.fillRect(0, 0, w, h); }
+    g.globalCompositeOperation = "color"; g.globalAlpha = painting ? .4 : .55; g.fillStyle = mix(p.mid, p.deep, .3); g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1;
+    if (!painting || window) {
+      var y = above + (window ? 680 : 1180);
+      g.globalCompositeOperation = "color-dodge"; f = g.createRadialGradient(w / 2, y, 60, w / 2, y, 1250); f.addColorStop(0, mix(p.accent, "#000000", .52)); f.addColorStop(.4, mix(p.mid, "#000000", .64)); f.addColorStop(1, "#000000"); g.fillStyle = f; g.fillRect(0, 0, w, h);
+    }
+    g.globalCompositeOperation = "source-over";
+    if (!painting) return;
+    var over = document.createElement("canvas"), o, k = cut[1], top = above + cut[3] - cut[2] * k, end = above + Math.min(cut[4], cut[3] + (painting.naturalHeight - cut[2]) * k); over.width = w; over.height = h; o = over.getContext("2d"); o.imageSmoothingQuality = "high";
+    o.drawImage(painting, side - cut[0] * k, top, painting.naturalWidth * k, painting.naturalHeight * k); o.globalCompositeOperation = "destination-in"; f = o.createLinearGradient(0, 0, 0, h);
+    (top > 0 ? [[top, 0], [top + 90, 1]] : [[0, 1]]).concat([[end - 190, 1], [end, 0]]).forEach(function (s) { f.addColorStop(Math.max(0, Math.min(1, s[0] / h)), "rgba(0,0,0," + s[1] + ")"); }); o.fillStyle = f; o.fillRect(0, 0, w, h);
+    g.drawImage(over, 0, 0);
+  }
+
   /* A long bar of glass pieces, lit up to value; the pieces after that up to extra are half lit and carry a stroke across. */
   function bar(canvas, w, h, cls, value, extra, count) {
     var g = sheet(canvas, w, h), p = palette(cls), r = dice(count * 7 + 1), i, step = (w - 8) / count;
@@ -375,5 +394,5 @@ window.Glass = (function () {
     if (on || dark) { g.save(); trace(g, pts); g.strokeStyle = p.accent; g.lineWidth = on ? 3 : 2; if (on) { g.shadowColor = p.accent; g.shadowBlur = 9; } g.stroke(); g.restore(); }
   }
 
-  return { slip: slip, accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, pane: pane, bar: bar, lancet: lancet, mix: mix };
+  return { slip: slip, accent: accent, palette: palette, parts: parts, cracks: cracks, rest: rest, frame: frame, classWindow: classWindow, zone: zone, wall: wall, upright: upright, pane: pane, bar: bar, lancet: lancet, mix: mix };
 })();
