@@ -712,6 +712,7 @@
   function map(b) {
     var fight = inBattle(), inside = fight || inDungeon();
     if (id("map").classList.contains("battle") !== fight) { id("map").classList.toggle("battle", fight); id("map").classList.remove("over"); id("plan").firstChild.key = ""; }
+    if (!inside || fight) id("where").classList.remove("low"), id("plan").style.marginLeft = "";
     if (!inside) id("where").classList.remove("right");
     if (id("map").classList.contains("inside") !== inside) { id("map").classList.toggle("inside", inside); id("mapBox").style.height = ""; id("mapBox").key = ""; }
     if (fight) return battle(b);
@@ -1100,14 +1101,17 @@
     return p;
   }
   function face(o) { return FEED + "/art/" + o.face + (DEMO ? ".png" : ""); }
-  function pins(list, picked, w, h, plates) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
-    var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : upright ? 18 : 20) * (faces ? 1.45 : 1), at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
+  function pins(list, picked, w, h, plates, part) {        // a number for each, as in the list, or a tick once it is down, on its portrait. One the game has no portrait of has crossed swords in the same frame
+    var faces = list.some(function (o) { return o.face; }), size = (tall ? 27 : upright ? 16 : 20) * (faces ? 1.45 : 1), gap = upright && faces ? size * 2.7 : size * 2 + 3, at = list.map(function (o) { return { o: o, x: o.x * w, y: o.y * h }; }), n, i, k;
     for (n = 0; n < 30; n++) for (i = 0; i < at.length; i++) for (k = i + 1; k < at.length; k++) {      // no two on top of each other
-      var dx = at[k].x - at[i].x, dy = at[k].y - at[i].y, far = Math.hypot(dx, dy), push = (size * 2 + 3 - far) / 2;
+      var dx = at[k].x - at[i].x, dy = at[k].y - at[i].y, far = Math.hypot(dx, dy), push = (gap - far) / 2;
       if (push <= 0) continue;
       if (far < .5) { dx = 1; dy = 0; far = 1; }
       at[i].x -= dx / far * push; at[i].y -= dy / far * push; at[k].x += dx / far * push; at[k].y += dy / far * push;
+      if (part) [at[i], at[k]].forEach(inside);
     }
+    function inside(p) { var edge = size * 1.4 + 4; p.x = Math.max(part[0] + edge, Math.min(part[0] + part[2] - edge, p.x)); p.y = Math.max(edge, Math.min(h - edge, p.y)); }
+    if (part) at.forEach(inside);
     at.sort(function (p, q) { return (p.o === picked) - (q.o === picked); });
     pen.font = "800 26px Alegreya, 'Segoe UI', sans-serif";
     var over = "";                            // numbers and names go on last, so that no neighbour's portrait hides one
@@ -1128,6 +1132,18 @@
     }).join("") + over + "</svg>";
   }
   function thing(r) { return { id: r[1], name: r[2], quality: +r[3], picture: r[4], what: r[5], level: +r[6] || 0, seen: +r[7] || 0 }; }
+  function corners(list, left, top, w, h, view) {        // upright: the name goes to the corner where it hides nobody, the floor to one of the others
+    var taken = null, W = view.clientWidth, H = view.clientHeight;
+    [["where", ["", "right", "low", "low right"]], ["floor", ["", "right"]]].forEach(function (e) {
+      var box = id(e[0]), wide = box.offsetWidth + 56, high = box.offsetHeight + 52, best = null;
+      e[1].forEach(function (c, i) {
+        var right = /right/.test(c), low = e[0] === "floor" || /low/.test(c), spot = (low ? "low" : "") + right;
+        var n = list.filter(function (o) { var x = o.x * w - left, y = o.y * h + top; return (right ? W - x : x) < wide && (low ? H - y : y) < high; }).length + (spot === taken ? 99 : 0);
+        if (!best || n < best.n) best = { n: n, c: c, spot: spot };
+      });
+      taken = best.spot; box.classList.toggle("right", /right/.test(best.c)); box.classList.toggle("low", /low/.test(best.c));
+    });
+  }
   function dungeon(b) {
     var E = table(b.E), head = E[0] || [], sub = (table(b.Z)[0] || [])[2] || "", list = [], floors = [], boss = null, wing = "", down;
     E.slice(1).forEach(function (r) {
@@ -1174,7 +1190,14 @@
     var floor = floors[n - 1], view = id("view"), w, h;
     if (lean) id("mapBox").style.height = floor ? Math.round((id("mapBox").clientWidth - 48) / 1.5) + 48 + "px" : "auto";
     w = view.clientWidth; h = view.clientHeight;
-    if (w > h * 1.5) w = Math.round(h * 1.5); else h = Math.round(w / 1.5);
+    // Upright, the map is drawn larger and loses its sides, as far as every boss of the floor stays on it.
+    var part = null;
+    if (upright && floor) {
+      var xs = list.filter(function (o) { return o.floor === n && o.x >= 0; }).map(function (o) { return o.x; }), from = xs.length ? Math.min.apply(null, xs) : .5, to = xs.length ? Math.max.apply(null, xs) : .5, shown = w;
+      w = Math.round(Math.max(w, Math.min(h * 1.5, (w - 80) / Math.max(.01, to - from)))); h = Math.round(w / 1.5);
+      part = [Math.round(Math.max(0, Math.min(w - shown, (from + to) / 2 * w - shown / 2))), 0, shown];
+    }
+    else if (w > h * 1.5) w = Math.round(h * 1.5); else h = Math.round(w / 1.5);
 
     put("where", esc(head[1] || "Dungeon") + (list.length ? "<small>" + down + " of " + list.length + " down</small>" : ""));
     id("floor").style.display = floors.length > 1 ? "block" : "";
@@ -1185,18 +1208,19 @@
     put("nomap", !floor ? "" : picture.none ? esc(noPicture()) : "");
     if (floor) {
       var c = id("plan").firstChild, key = [floor.from, w, h, !!picture.picture].join();
-      id("plan").style.width = w + "px"; id("plan").style.height = h + "px";
+      id("plan").style.width = w + "px"; id("plan").style.height = h + "px"; id("plan").style.marginLeft = part ? -part[0] + "px" : "";
       if (c.key !== key) {
         c.key = key; c.width = w; c.height = h;
         if (picture.picture) { c.getContext("2d").imageSmoothingQuality = "high"; c.getContext("2d").drawImage(picture.picture, 0, 0, w, h); }
       }
       // The name and the floor keep to whichever side hides nobody.
-      [["where", 0], ["floor", 1]].forEach(function (e) {
+      if (part) corners(list.filter(function (o) { return o.floor === n && o.x >= 0; }), part[0], (view.clientHeight - h) / 2, w, h, view);
+      else [["where", 0], ["floor", 1]].forEach(function (e) {
         var box = id(e[0]), wide = box.offsetWidth + 40, high = box.offsetHeight + 36, left = (view.clientWidth - w) / 2, top = (view.clientHeight - h) / 2;
         function hid(right) { return list.filter(function (o) { var x = o.x * w + left, y = o.y * h + top; return o.floor === n && (right ? view.clientWidth - x : x) < wide && (e[1] ? view.clientHeight - y : y) < high; }).length; }
         box.classList.toggle("right", hid(false) > hid(true));
       });
-      put("pins", pins(list.filter(function (o) { return o.floor === n && o.x >= 0; }), boss, w, h, [id("where"), id("floor")].map(function (e) { var l = e.offsetLeft - (view.clientWidth - w) / 2, t = e.offsetTop - (view.clientHeight - h) / 2; return [l - 4, t - 4, l + e.offsetWidth + 4, t + e.offsetHeight + 4]; })));
+      put("pins", pins(list.filter(function (o) { return o.floor === n && o.x >= 0; }), boss, w, h, [id("where"), id("floor")].map(function (e) { var l = e.offsetLeft - (part ? -part[0] : (view.clientWidth - w) / 2), t = e.offsetTop - (view.clientHeight - h) / 2; return [l - 4, t - 4, l + e.offsetWidth + 4, t + e.offsetHeight + 4]; }), part));
     } else {                                 // the game has no map of the dungeons that are new in Forever
       put("bosses", list.slice(0, lean ? 99 : tall ? 24 : 12).map(function (o) {
         return '<div class="r' + (o === boss ? " on" : "") + (o.down ? " down" : "") + '" data-boss="' + esc(o.id) + '">' + icon(o.down ? "done" : "fight") + '<div class="two"><b>' + esc(o.name) + "</b><small>" + beaten(o) + "</small></div></div>";
@@ -1204,11 +1228,11 @@
     }
 
     // Everybody's name across the top. A wing begins a page of its own, and the page with the boss you are up to comes first.
-    var room = 8, pages = [], last = null;
+    var room = upright ? 12 : 8, pages = [], last = null;
     if (lean) pages = [list];
     else {
       list.forEach(function (o) { if (!pages.length || o.wing !== last) pages.push([]); pages[pages.length - 1].push(o); last = o.wing; });
-      if (pages.length > 1 || list.length > room) room = 7;
+      if (pages.length > 1 || list.length > room) room = upright ? 11 : 7;
       pages = [].concat.apply([], pages.map(function (p) { var parts = []; for (var i = 0; i < p.length; i += room) parts.push(p.slice(i, i + room)); return parts; }));
     }
     var at = bossPage === null ? Math.max(0, pages.map(function (p) { return p.indexOf(boss) >= 0; }).indexOf(true)) : bossPage % Math.max(1, pages.length);
