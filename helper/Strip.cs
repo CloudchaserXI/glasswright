@@ -61,11 +61,12 @@ public sealed class Strip
     }
 
     // ---------------------------------------------------------------- the latest reading
-    readonly SortedDictionary<int, byte[]> pieces = new SortedDictionary<int, byte[]>();
+    // Texts that haven't come whole yet, by number. Their missing pieces come with a later round; the add-on keeps a text's number until it changes.
+    class Partial { public int Total; public DateTime Seen; public readonly SortedDictionary<int, byte[]> Pieces = new SortedDictionary<int, byte[]>(); }
+    readonly Dictionary<int, Partial> partials = new Dictionary<int, Partial>();
     readonly Dictionary<char, string> blocks = new Dictionary<char, string>();
     byte[] frame;
     DateTime changedAt = DateTime.MinValue;
-    int pieceId = -1, pieceTotal;
 
     public bool Live(DateTime now) { return frame != null && (now - changedAt).TotalSeconds < 3; }
     public bool Fighting(DateTime now) { return Live(now) && (frame[2] & 1) != 0 || Following(now) && fight; }
@@ -122,21 +123,26 @@ public sealed class Strip
         {
             if (f[1] == alone) return;
             alone = f[1]; aloneAt = now; fight = (f[2] & 1) != 0;
-            AddPiece(f);
+            AddPiece(f, now);
             return;
         }
         if (frame != null && f[1] == frame[1]) return;
         frame = f; changedAt = now;
-        AddPiece(f);
+        AddPiece(f, now);
     }
 
-    void AddPiece(byte[] f)
+    void AddPiece(byte[] f, DateTime now)
     {
         int id = f[40], at = f[41] * 256 + f[42], total = f[43] * 256 + f[44], n = f[45];
         if (id == 0 || n == 0 || n > Chunk || at + n > total) return;
-        if (id != pieceId || total != pieceTotal) { pieces.Clear(); pieceId = id; pieceTotal = total; }
+        Partial part;
+        if (!partials.TryGetValue(id, out part) || part.Total != total || Math.Abs((now - part.Seen).TotalMinutes) > 10) partials[id] = part = new Partial { Total = total };
+        part.Seen = now;
+        var pieces = part.Pieces;
         var piece = new byte[n];
         Array.Copy(f, 46, piece, 0, n);
+        byte[] before;
+        if (pieces.TryGetValue(at, out before) && !Same(before, piece)) pieces.Clear();       // another text under the same number
         pieces[at] = piece;
         var all = new byte[total];
         int have = 0;
@@ -147,11 +153,17 @@ public sealed class Strip
             have += p.Value.Length;
         }
         if (have != total) return;
-        pieces.Clear(); pieceId = -1;
+        partials.Remove(id);
         string text = Encoding.UTF8.GetString(all);
         if (text.Length >= 2 && text[1] == '\n') blocks[text[0]] = text.Substring(2);
         if (text.StartsWith("H\n") && AddOnIs != null)
             foreach (var line in text.Split('\n')) if (line.StartsWith("addon\t")) AddOnIs(line.Split('\t')[1]);
+    }
+    static bool Same(byte[] a, byte[] b)
+    {
+        if (a.Length != b.Length) return false;
+        for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+        return true;
     }
     // Told the version of the add-on in the game, each time it says so.
     public Action<string> AddOnIs;

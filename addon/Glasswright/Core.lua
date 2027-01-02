@@ -160,10 +160,17 @@ end
 LL.CHUNK = 49
 local ORDER = { "H", "U", "V", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "X", "J", "C", "K", "O" }
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
-local TWICE = { "E", "V", "X", "F", "A", "Z", "D", "M", "S", "Q", "C", "K", "J" }
-local SELDOM = { C = true, K = true, J = true, O = true }       -- on every third round: only a program that starts late needs them
+local TWICE = { "H", "E", "V", "X", "F", "A", "Z", "D", "M", "S", "Q", "B", "G", "C", "K", "J" }
+local SELDOM = { C = true, K = true, J = true, O = true }       -- on the first round and every third: only a program that missed them needs them
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
+-- A text keeps its number for as long as it stays the same, so the helper can put it together from several rounds.
+local numbers, given = {}, math.random(255)
+local function numberOf(text)
+  local own = numbers[text:sub(1, 1)]
+  if not own or own.text ~= text then given = given % 255 + 1 own = { text = text, id = given } numbers[text:sub(1, 1)] = own end
+  return own.id
+end
 local turn, round, between = 0, 0, false
 
 function LL.SetBlock(kind, lines, early)       -- early: it goes before the others that are waiting
@@ -194,7 +201,7 @@ local function nextBlock()
     if turn == 1 then round = round + 1 end
     between = LL.inside and blocks.E and turn % 5 == 0 and not between      -- in a dungeon, its page again between every few of the others
     if between then turn = turn - 1 return blocks.E, true, "E", true end
-    if blocks[ORDER[turn]] and (not SELDOM[ORDER[turn]] or round % 3 == 0) then return blocks[ORDER[turn]], false end
+    if blocks[ORDER[turn]] and (not SELDOM[ORDER[turn]] or round % 3 == 1) then return blocks[ORDER[turn]], false end
   end
 end
 
@@ -218,7 +225,7 @@ end
 function LL.NextPiece()
   local aside = stepAside()
   if sending.spare and not aside and not sending.second and sending.at >= #sending.text then
-    sending.at, sending.second = 0, true       -- twice under one number: what the first round missed, the second fills in
+    sending.at, sending.second = 0, true       -- twice in a row: what the first round missed, the second fills in
   end
   if aside or sending.at >= #sending.text then
     local was = sending.kind
@@ -227,7 +234,7 @@ function LL.NextPiece()
     local text, urgent, kind, spare = nextBlock()
     if not text then return 0, 0, 0, "" end
     sending.text, sending.at, sending.urgent, sending.kind, sending.spare, sending.second = text, 0, urgent, kind, spare, nil
-    sending.id = sending.id % 255 + 1
+    sending.id = numberOf(text)
   end
   local at = sending.at
   local piece = sending.text:sub(at + 1, at + LL.CHUNK)

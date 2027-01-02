@@ -40,8 +40,9 @@ end
 
 -- ------------------------------------------------------------------ the clock
 -- Changed text goes out in a short burst. Otherwise the strip repaints only when a number on the panel changed, at
--- most four times a second. Standing still it ticks once a second, so the helper knows the game is alive.
-local TICK, CALM, BEAT, REFRESH = 0.066, 0.25, 1, 30
+-- most four times a second. Standing still it goes on at that pace with what has been sent before, a piece at a time: whoever
+-- switches away from the game just after logging in misses the burst, and has the rest within a minute of coming back.
+local TICK, CALM, BEAT, REFRESH = 0.066, 0.25, 0.25, 30
 local sinceTick, sincePaint, sinceText, sinceRefresh, last = 0, 9, 9, 0, ""
 
 local function onUpdate(_, elapsed)

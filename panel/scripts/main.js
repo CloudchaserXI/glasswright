@@ -46,7 +46,7 @@
   function rows(list) { return list.map(function (r) { return row(null, r[0], r[1]); }).join(""); }
   // What to say in an empty box. If the add-on could not read that part (its letter is given), it says that instead.
   var faults = {}, slips = {};
-  function none(text, part) { return '<div class="empty">' + (part && faults[part] ? "Not available" : text) + "</div>"; }
+  function none(text, part) { return '<div class="empty">' + (part && faults[part] ? "Not available" : part && feed && feed.live && feed.blocks && !(part in feed.blocks) ? "On its way from the game" : text) + "</div>"; }
   // Draws one part of a page. If it fails, only its own boxes go blank and the rest carries on.
   function part(name, boxes, fn) {
     try { fn(); delete slips[name]; }
@@ -642,7 +642,7 @@
     put("oneMark", icon(done ? "handin" : "quest")); put("oneName", esc(q[4]));
     put("one", '<p class="facts1"><b>Level ' + esc(q[1]) + (hard(+q[1]) ? " " + hard(+q[1]) : "") + "</b>" + (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (away ? "<em>" + esc(away.say) + "</em>" : "") + "</p>" +
       (q[7] || "").split("|").filter(Boolean).map(function (o) { var m = /^(.)(\d+)\s*\/\s*(\d+)\s+(.*)$/.exec(o), ok = o.charAt(0) === "+"; return '<div class="ob' + (ok ? " past" : "") + '"><i>' + (ok ? "\u2713" : "\u25cb") + "</i><span>" + esc(m ? m[4] : o.slice(1)) + "</span>" + (m ? "<b>" + m[2] + " of " + m[3] + "</b>" : "") + "</div>"; }).join("") +
-      (x[1] ? "<p>" + esc(x[1]) + "</p>" : "") + (x[2] || q[9] ? '<h3>Hand in</h3><p>' + esc(x[2] || q[9]) + "</p>" : "") + (x[3] ? "<h3>Reward</h3><p>" + esc(x[3]) + "</p>" : "") + (x[4] ? "<h3>Story</h3><p>" + esc(x[4]) + "</p>" : ""));
+      (x[1] ? "<p>" + esc(x[1]) + "</p>" : !x.length && feed.live && !("O" in feed.blocks) ? "<p>Its text is on the way</p>" : "") + (x[2] || q[9] ? '<h3>Hand in</h3><p>' + esc(x[2] || q[9]) + "</p>" : "") + (x[3] ? "<h3>Reward</h3><p>" + esc(x[3]) + "</p>" : "") + (x[4] ? "<h3>Story</h3><p>" + esc(x[4]) + "</p>" : ""));
   }
 
   function direction(dx, dy) { return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round((Math.atan2(dx, -dy) * 180 / Math.PI + 360) / 45) % 8]; }
@@ -1720,9 +1720,9 @@
     list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : /is starting/.test(state) ? "note" : game && +game[2] > +game[3] ? "note" : "ok",
       !helper ? "Unknown" : /not running/.test(state) ? "Not found: start World of Warcraft: Forever, or restart it if it's open" : /is starting/.test(state) ? "Starting: its window isn't up yet" : /minimised/.test(state) ? "Minimised: the game is open but hidden, so bring its window back up" : /Cannot read/.test(state) ? state : (game && game[1] || "Running") + (game && +game[2] > +game[3] ? ", newer than tested" : "")]);
     var playing = helper && !/not running|is starting/.test(state);
-    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : "") + (helper && feed.live ? "" : /not running|is starting|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
-    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? !seen ? "Optional add-on, waiting for the game" : "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
-    if (helper && !PHONE) list.push(["Touch buttons", feed.touch && seen && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
+    list.push(["Add-on", !seen ? (playing ? "bad" : "note") : !same ? "bad" : helper && feed.live && addon && behind(addon)[0] === "ok" ? "ok" : "note", !seen ? (playing ? "Not seen: log in. Already in? Tick it under AddOns, and keep the game's corner uncovered" : helper ? "Waiting for the game" : "Unknown") : !same ? (feed.protocol > PROTOCOL ? "Newer than this panel: update the panel" : "Older than this panel: update the add-on") : (addon ? behind(addon)[1] : helper && feed.live ? "Connected, the rest is on its way" : "") + (helper && feed.live ? "" : /not running|is starting|minimised/.test(state) || !helper ? ", waiting for the game" : ", but its line can't be read. Log in, or uncover the game's corner")]);
+    list.push(["Polestar", !on("usePolestar") || !link ? "note" : link[3] === "1" ? "ok" : "bad", !on("usePolestar") ? "Switched off" : !link ? !seen || feed.live && !H.addon ? "Optional add-on, waiting for the game" : "Optional add-on, not in use" : link[3] === "1" ? link[2] || "Linked" : (link[2] + " has changed: link needs an update").trim()]);
+    if (helper && !PHONE) list.push(["Touch buttons", feed.touch && seen && H.addon && !feed.touchAddon ? "bad" : feed.touch ? "ok" : "note", !feed.touch ? "Off" : seen && H.addon && !feed.touchAddon ? "On, but the Touch add-on is missing: install it or tick it under AddOns" : "On, at your own risk"]);
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
