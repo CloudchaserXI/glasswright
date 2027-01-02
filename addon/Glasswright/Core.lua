@@ -157,10 +157,10 @@ end
 -- Anything longer than a few numbers travels as text, 49 bytes a frame. A block that changed goes first; the rest
 -- go round in turn, so a helper that starts late still fills in.
 LL.CHUNK = 49
-local ORDER = { "H", "U", "V", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "X", "J", "C", "K" }
+local ORDER = { "H", "U", "V", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D", "N", "G", "S", "P", "R", "W", "L", "E", "X", "J", "C", "K", "O" }
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
 local TWICE = { "E", "V", "X", "F", "A", "Z", "D", "M", "S", "Q", "C", "K", "J" }
-local SELDOM = { C = true, K = true, J = true }       -- on every third round: only a program that starts late needs them
+local SELDOM = { C = true, K = true, J = true, O = true }       -- on every third round: only a program that starts late needs them
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
 local turn, round, between = 0, 0, false
@@ -211,7 +211,7 @@ local function stepAside()
   if changed.A then return true end
   if (cut[kind] or 0) >= 2 then return false end
   if (changed.U or changed.V) and kind ~= "U" and kind ~= "V" and left > 300 then return true end      -- a battleground does not wait
-  return (kind == "K" or kind == "J") and next(changed) ~= nil or (changed.Z or changed.D) and kind ~= "Z" and kind ~= "D" and left > 600
+  return (kind == "K" or kind == "J" or kind == "O") and next(changed) ~= nil or (changed.Z or changed.D) and kind ~= "Z" and kind ~= "D" and left > 600
 end
 
 function LL.NextPiece()

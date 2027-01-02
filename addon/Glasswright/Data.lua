@@ -350,6 +350,17 @@ local function look()
   if found then LL.Want("Q", 1) end
   C_Timer.After(0.1, look)
 end
+-- The zone the game itself would open its map on for a quest. A spot near a border also falls on the map next door, so this goes first.
+local function ownZone(id)
+  local map = Num((Ask(GetQuestUiMapID, id, true)))
+  for _ = 1, 4 do
+    local info = map and map > 0 and Ask(C_Map.GetMapInfo, map)
+    if type(info) ~= "table" then return "" end
+    if Num(info.mapType) == 3 then return Text(info.name) end
+    map = Num(info.mapType) and Num(info.mapType) > 3 and Num(info.parentMapID) or nil      -- a cave or a floor: the zone it lies in
+  end
+  return ""
+end
 local function goalOf(id)
   if goals[id] == nil then goals[id] = false end
   if not goals[id] and not looking and C_Timer and C_Timer.After and GetTime() - lookedAt > 60 then
@@ -382,7 +393,9 @@ local function buildQuests()
         local p, tag = places[q.questID], Ask(log.GetQuestTagInfo, q.questID)
         local done = True(Ask(log.IsComplete, q.questID))
         -- The game may only tell this in the zone itself, so it is remembered. Right at the edge the spot can belong next door.
+        local own = done and ownZone(q.questID) or ""
         if not done then goals[q.questID] = nil
+        elseif own ~= "" then goals[q.questID] = own
         elseif p and zone ~= "" and not goals[q.questID] and min(p[1], p[2], 1 - p[1], 1 - p[2]) > 0.03 then goals[q.questID] = zone end
         out[#out + 1] = row(q.questID, Num(q.level), done and 1 or 0, heading, Text(q.title),
           p and round(p[1], 4), p and round(p[2], 4), table.concat(objectives, "|"),
@@ -391,6 +404,56 @@ local function buildQuests()
     end
   end
   LL.SetBlock("Q", out)
+  LL.Want("O", 1)
+end
+
+-- "O": the game's own words for the quests on this map, for the panel to show when one is opened: number, what to do, where to hand it in,
+-- the reward, the story. Long, so it goes last and only for quests that belong here; the panel keeps what it has read.
+local function short(text, most)                                     -- cut at a whole letter, as the game counts some letters as two bytes or more
+  if #text <= most then return text end
+  return (text:sub(1, most):gsub("[\192-\255][\128-\191]*$", "")) .. "..."
+end
+local function rewardOf(id)
+  local out, copper = {}, Num((Ask(GetQuestLogRewardMoney, id))) or 0
+  local g, s, c = floor(copper / 10000), floor(copper / 100) % 100, copper % 100
+  local coins = (g > 0 and g .. "g " or "") .. (s > 0 and s .. "s " or "") .. (c > 0 and c .. "c" or "")
+  if coins ~= "" then out[1] = (coins:gsub(" $", "")) end
+  for i = 1, min(Num((Ask(GetNumQuestLogRewards, id))) or 0, 6) do
+    local name, _, count = Ask(GetQuestLogRewardInfo, i, id)
+    if Text(name) ~= "" then out[#out + 1] = Text(name) .. ((Num(count) or 1) > 1 and " x" .. Num(count) or "") end
+  end
+  return table.concat(out, ", ")
+end
+local function buildWords()
+  local log, out, before = C_QuestLog, {}, nil
+  if not GetQuestLogQuestText then return LL.SetBlock("O", out) end
+  local map, places = here(), {}
+  for _, q in ipairs(map and Ask(log.GetQuestsOnMap, map) or {}) do if Num(q.questID) then places[q.questID] = true end end
+  local zone, heading = map and Ask(C_Map.GetMapInfo, map), ""
+  zone = type(zone) == "table" and Text(zone.name) or ""
+  local count = Num((Ask(log.GetNumQuestLogEntries))) or 0
+  for i = 1, count do                          -- a game that only reads the quest picked in its log says the same for the first two: then nothing is true
+    local q = Ask(log.GetInfo, i)
+    local story = type(q) == "table" and not q.isHeader and Text((Ask(GetQuestLogQuestText, i))) or ""
+    if story ~= "" then
+      if story == before then return LL.SetBlock("O", out) end
+      if before then break end
+      before = story
+    end
+  end
+  for i = 1, count do
+    local q = Ask(log.GetInfo, i)
+    if type(q) == "table" then
+      local id = Num(q.questID)
+      if q.isHeader then heading = Text(q.title)
+      elseif not q.isHidden and id and (places[id] or zone ~= "" and (heading == zone or goals[id] == zone)) then
+        local story, task = Ask(GetQuestLogQuestText, i)
+        story, task = Text(story), Text(task)
+        out[#out + 1] = row(id, short(task, 400), short(Text((Ask(GetQuestLogCompletionText, i))), 200), rewardOf(id), short(story, 1200))
+      end
+    end
+  end
+  LL.SetBlock("O", out)
 end
 
 -- ------------------------------------------------------------------ the map
@@ -567,7 +630,7 @@ local function buildClock()
   LL.SetBlock("Y", { row(ahead, type(day) == "boolean" and (day and 1 or 0) or "") })
 end
 
-LL.builders = { Y = buildClock, W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, B = buildBags, M = buildMarks }
+LL.builders = { Y = buildClock, W = buildWorld, S = buildPlaces, D = buildWays, A = buildArt, Z = buildZone, I = buildCharacter, T = buildTile, Q = buildQuests, O = buildWords, B = buildBags, M = buildMarks }
 
 -- ------------------------------------------------------------------ the fast part: 46 bytes of numbers in every frame
 local function guideDistance(g)          -- in yards; nil where the game gives no position or on another continent
