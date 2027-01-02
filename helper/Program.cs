@@ -139,7 +139,7 @@ static class Program
         phone.Click += delegate { PhoneWindow.Open(); };
         var start = new ToolStripMenuItem("Start with Windows");
         start.Click += delegate { StartWithWindows(!StartsWithWindows()); };
-        var touch = new ToolStripMenuItem("Touch buttons (your own risk)");
+        var touch = new ToolStripMenuItem("Touch buttons");
         touch.Click += delegate
         {
             Touch.Switch();
