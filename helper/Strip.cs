@@ -6,7 +6,7 @@ using System.Text;
 
 public sealed class Strip
 {
-    public const string Version = "1.3.0";
+    public const string Version = "1.3.1";
     public const int Bytes = 96, Chunk = 49, Squares = 8 + Bytes * 3, MinSquare = 2, MaxSquare = 6, Rows = 6;
     static readonly int[] Sync = { 7, 0, 7, 0, 1, 4, 2, 7 };
 

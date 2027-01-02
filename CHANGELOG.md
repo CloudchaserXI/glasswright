@@ -1,5 +1,8 @@
 # Changes
 
+## 1.3.1 (2 January 2027)
+- Helper: Microsoft Defender flagged the 1.3.0 set-up file as a trojan (Sabsik.FL.A!ml). 1.3.1 is the same program built afresh, and it passed a Defender scan before release. If Defender blocked 1.3.0 for you, leave that copy blocked and download 1.3.1.
+
 ## 1.3.0 (1 January 2027)
 - Battlegrounds (beta): walk into one and the Map page becomes the match, as it does in a dungeon. It shows who holds what, the score and how it is likely to end, the flags, where your team is, and the next respawn. When it is over, both teams' table comes up. It opens by itself, unless you switch that off. **It has not been played in a real match yet**, so a part may stay blank or be wrong. Tell me what you see: after a match, type `/glasswright battle` and send me what it prints.
 - Flights: a flight you have not taken before has a running countdown too, such as ~1:20. The ~ says it is an estimate. From the second time on it is exact.
