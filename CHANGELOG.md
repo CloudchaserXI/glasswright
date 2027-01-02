@@ -10,6 +10,7 @@
 - Bags: your items are in groups, and what is new stands above the junk.
 - Character and Bags: **LOW** stands beside ammunition, pet food, bag space and gear when they run short.
 - Flights: the estimate for a flight you have not taken before is closer.
+- After logging in, the pages fill much sooner if you had switched away from the game. Anything still to come says it is on its way.
 - Xeneon Edge: import the panel into iCUE once more for the timer and size settings. The panel tells you itself whenever that is needed.
 
 ## 1.3.1 (2 January 2027)
