@@ -140,7 +140,7 @@ nav,.head{z-index:2}
 #setup h2{font-size:58px;margin-bottom:18px}
 #setup .step{display:flex;gap:30px;align-items:center;flex:1;font-size:36px;border-top:1px solid rgba(190,200,210,.2)}
 #setup .step button{margin-left:auto}#setup .step b{width:250px;font-weight:800;flex:none}#setup .step i{font:800 32px/46px Alegreya,"Segoe UI",sans-serif;width:52px;height:52px;text-align:center;border:3px solid #07080b;outline:1px solid #828a92;border-radius:6px;background:#1b1f26;flex:none}
-#setup .bad i{background:#f7f2e6;color:#14161a}#setup .note{opacity:.75}
+#setup .bad i,#setup .todo i{background:#f7f2e6;color:#14161a}#setup .note{opacity:.75}
 .xp.paused{height:60px!important}.xp.paused canvas{height:34px}.xp.paused span{bottom:26px;font-size:25px}#notice{position:absolute;left:0;right:0;bottom:-3px;text-align:center;font:700 23px/1.1 Alegreya,"Segoe UI",sans-serif;color:#fff6da;white-space:nowrap}#step{flex:1;min-width:0;display:flex;align-items:center;gap:12px;margin-left:26px;font:700 27px/1.1 Alegreya,"Segoe UI",sans-serif;color:#fff;text-shadow:none}#step .ico{width:42px;height:42px;flex:none}#step b{font-weight:800;overflow:hidden;text-overflow:ellipsis;min-width:0}#step small{font-size:24px;flex:none;margin-left:4px}
 .empty{padding:14px 4px;color:#cfd2d2}
 

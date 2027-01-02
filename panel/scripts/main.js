@@ -1705,7 +1705,7 @@
     for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i];
     return false;
   }
-  // One row for each piece: its name, "ok", "note" or "bad", and a few words.
+  // One row for each piece: its name, "ok", "note", "bad" or, where you are asked to do something, "todo", and a few words.
   function standing() {
     var b = feed && feed.blocks || {}, H = {}, broken = Object.keys(slips), list = [], seen = !!feed && !!feed.protocol, same = seen && feed.protocol === PROTOCOL;
     table(b.H).forEach(function (h) { if (h[0] !== "fault") H[h[0]] = h; });
@@ -1714,7 +1714,7 @@
     // The pieces are updated one by one, so say which has been left behind.
     var addon = H.addon && H.addon[1], best = [helper && feed.helper, addon, VERSION].filter(Boolean).sort(function (x, y) { return higher(x, y) ? 1 : -1; }).pop();
     // The add-ons keep their number until there is something new in them, so any since ADDONS will do.
-    function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["note", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
+    function behind(v) { return higher(best, v) && !(v === addon && !higher(ADDONS, v)) ? ["todo", v + ", older than the rest (" + best + "): update it"] : ["ok", v]; }
     list.push(["Helper"].concat(helper ? /^Switched off/.test(feed.status) ? ["bad", "Glasswright is switched off: tick Use Glasswright in the plane icon's menu"] : behind(feed.helper) : ["bad", PHONE ? "Can't reach your PC. Is it on, and is this on the same Wi-Fi?" : "Not running: open it, or get it at cloudchaserxi.com/glasswright"]));
     var state = helper ? feed.status || "" : "";
     list.push(["Game", !helper ? "note" : /not running|minimised|Cannot read/.test(state) ? "bad" : /is starting/.test(state) ? "note" : game && +game[2] > +game[3] ? "note" : "ok",
@@ -1726,8 +1726,8 @@
     var art = feed && feed.pictures || "";
     list.push(["Pictures", !helper ? "note" : !art ? "ok" : /not on this PC/.test(art) ? "note" : "bad", !helper ? "Unknown" : !art ? "From your game" : /not on this PC/.test(art) ? "Some not downloaded yet" : "Cannot read the game's files: " + art]);
     list.push(["Panel"].concat(broken.length ? ["bad", "Not available: " + broken.join(", ")] : behind(VERSION)));
-    if (helper && outdated()) list.push(["Edge Panel", "note", "New settings are waiting in iCUE: import it once more", "Show me the file", "edge"]);
-    if (helper && feed.newer) list.push(["Update", "note"].concat(feed.waiting && playing ? [feed.newer + " is ready. Close the game and it updates itself"] : feed.waiting ? [feed.newer + " is here", "Update now"] : [feed.newer + " is out", "Download page"]));
+    if (helper && outdated()) list.push(["Edge Panel", "todo", "New settings are waiting in iCUE: import it once more", "Show me the file", "edge"]);
+    if (helper && feed.newer) list.push(["Update", feed.waiting && playing ? "note" : "todo"].concat(feed.waiting && playing ? [feed.newer + " is ready. Close the game and it updates itself"] : feed.waiting ? [feed.newer + " is here", "Update now"] : [feed.newer + " is out", "Download page"]));
     return list;
   }
   // A helper that carries the pages with it can hand over newer ones than these (see boot.js). Once is enough: if it does not take, it waits ten minutes.
@@ -1754,7 +1754,7 @@
   id("again").addEventListener(TAP, function (e) { if (!e.target.closest("[data-later]")) return; store("glasswright:imported", NEWEST + STARTER); e.stopPropagation(); draw(); });
   function trouble() { return standing().filter(function (p) { return p[1] === "bad"; }); }
   function setup(ready) {
-    var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717" };
+    var SIGN = { ok: "\u2713", note: "\u2013", bad: "\u2717", todo: "!" };
     put("setup", "<h2>" + (ready ? "Connection" : "Glasswright is waiting") + (ready ? "<button data-status>Close</button>" : ALONE && FULL ? "<button data-full>Full screen</button>" : "") + "</h2>" + standing().concat(ready || !ALONE || PHONE ? [] : [["This window", "note", "Drag it to your second monitor. On a Xeneon Edge, close it and drag the Edge Panel into iCUE"].concat(feed && feed.edge ? ["Show me the file", "edge"] : [])]).map(function (p) {
       return '<div class="step ' + p[1] + '"><i>' + SIGN[p[1]] + "</i><b>" + p[0] + "</b><span>" + esc(p[2]) + "</span>" + (p[3] ? '<button class="do" data-' + (p[4] || "update") + ">" + p[3] + "</button>" : "") + "</div>"; }).join(""));
   }
