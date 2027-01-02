@@ -1461,45 +1461,97 @@
   }
 
   // ---------------------------------------------------------------- Bags
-  var picked = null, KINDS = { 0: "Food and potions", 1: "Bags", 2: "Weapons", 3: "Gems", 4: "Armour", 5: "Reagents", 6: "Ammunition", 7: "Materials", 8: "Enhancements", 9: "Recipes", 11: "Quivers", 12: "Quest items", 13: "Keys" };
+  // Each kind of thing once, under the game's own categories. Those are numbers, so this works in every language.
+  // Ammunition is with the equipment, which is where the game wears it. Junk has its own list on the right.
+  var picked = null, GROUPS = ["Consumables", "Quest", "Equipment", "Crafting", "Miscellaneous"], GROUP = { 0: 0, 8: 0, 12: 1, 2: 2, 4: 2, 6: 2, 11: 2, 3: 3, 5: 3, 7: 3, 9: 3 };
+  // Every way to set the groups out in their order, side by side where there is room, each up to six rows deep and never narrower than its name. The lowest wins.
+  function setOut(counts, across, least) {
+    var best = null;
+    (function next(g, x, deep, shelves, at) {
+      if (g === counts.length) {
+        var all = shelves.concat(deep), cost = all.reduce(function (a, r) { return a + r; }, 0) + all.length * .45;
+        if (!best || cost < best.cost - .001) best = { cost: cost, shelves: all, at: at };
+        return;
+      }
+      for (var r = 1, last = 0; r <= 6; r++) {
+        var c = Math.ceil(counts[g] / r), from = x ? x + .5 : 0, wide = Math.max(c, least[g]);
+        if (c > across || c === last) continue;
+        last = c;
+        if (from + wide <= across) next(g + 1, from + wide, Math.max(deep, r), shelves, at.concat([[from, shelves.length, c]]));
+        if (x) next(g + 1, wide, r, shelves.concat(deep), at.concat([[0, shelves.length + 1, c]]));
+      }
+    })(0, 0, 0, [], []);
+    return best;
+  }
+  // What came in lately. The game sends what you carry, never what you just picked up, so each list is held against the one before.
+  // Not new: what is there at the start, anything while the bank is open, and a list that fills up again after coming in half empty.
+  var FRESH = 15 * 60000, came = null, cameSaved = 0, bankUntil = 0;
+  function pickups(b) {
+    var rows = table(b.B).slice(1).filter(function (r) { return r[0]; }), who = (table(b.I)[0] || []).slice(0, 2).join(), now = Date.now(), have = {}, changed = false;
+    if (!feed.live || !who || !rows.length) return;
+    rows.forEach(function (r) { have[r[0]] = +r[1] || 1; });
+    if (!came) came = store("glasswright:pickups");
+    if (!came || came.who !== who || now - came.at > FRESH) { came = { who: who, at: now, since: now, had: {}, low: {}, got: [] }; changed = true; }
+    if (feed.bank) bankUntil = now + 12000;
+    var quiet = now < bankUntil || now - came.since < 30000, loading = rows.length < Object.keys(came.had).length * .6;
+    rows.forEach(function (r) {
+      var more = have[r[0]] - (came.had[r[0]] || 0);
+      if (more <= 0) return;
+      if (!quiet && r[2] !== "0") {
+        var old = came.got.filter(function (g) { return g[0] === r[0]; })[0];
+        came.got = [[r[0], (old ? old[1] : 0) + more, now]].concat(came.got.filter(function (g) { return g !== old; })).slice(0, 40);
+      }
+      came.had[r[0]] = have[r[0]]; changed = true;
+    });
+    // fewer than before is believed once it has lasted: ten seconds, or a minute when much of the list is missing
+    Object.keys(came.had).forEach(function (k) {
+      var left = have[k] || 0;
+      if (left >= came.had[k]) { delete came.low[k]; return; }
+      if (!came.low[k]) came.low[k] = now;
+      if (now - came.low[k] < (loading ? 60000 : 10000)) return;
+      delete came.low[k]; changed = true;
+      if (left) came.had[k] = left; else delete came.had[k];
+      came.got.forEach(function (g) { if (g[0] === k) g[1] = Math.min(g[1], left); });
+    });
+    came.got = came.got.filter(function (g) { return g[1] > 0 && now - g[2] < FRESH; });
+    came.at = now;
+    if (changed || now - cameSaved > 10000) { cameSaved = now; store("glasswright:pickups", came); }
+  }
   function bags(b) {
-    var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), most = 160, tiles = [], kinds = {};
+    var B = table(b.B), h = B[0] || [], items = B.slice(1).filter(function (r) { return r[0]; }), filled = 0;
     glow("bags", feed.slots ? Math.min(1, feed.free / feed.slots * 2.5) : 1);      // the chest dims as the bags fill
     var one = picked && items.filter(function (r) { return r[0] === picked; })[0];
-    put("picked", one ? esc(one[0]) + (+one[3] ? ", " + money(+one[3]) + (+one[1] > 1 ? " for " + one[1] : "") : "") : "");
-    // one square for each slot, full or empty, so the squares add up to the bags
-    items.forEach(function (r) {
-      var kind = r[2] === "0" ? "Junk" : KINDS[r[5]] || "Other", stacks = (r[6] || r[1]).split(",");
-      kinds[kind] = (kinds[kind] || 0) + stacks.length;
-      stacks.forEach(function (n) { tiles.push([r, n]); });
-    });
+    put("picked", one ? esc(one[0]) + (+one[3] ? ", " + money(+one[3]) + (+one[1] > 1 ? " for " + (+one[1]).toLocaleString("en-GB") : "") : "") : "");
     // The free and total figures are for the ordinary bags. The add-on lists a reagent bag's things too, so whatever is over is in there.
-    var over = tiles.length - (feed.slots - feed.free);
+    items.forEach(function (r) { filled += (r[6] || r[1]).split(",").length; });
+    var over = filled - (feed.slots - feed.free);
     put("free", (feed.free < 6 ? LOW(true) : "") + "<b>" + feed.free + "</b> free of " + feed.slots + (over > 0 ? "<small>" + over + (over > 1 ? " items" : " item") + " in your reagent bag</small>" : ""));
-    tiles = tiles.slice(0, most);
-    var empty = Math.max(0, Math.min(feed.free, most - tiles.length));
+    var groups = GROUPS.map(function (name, n) {
+      return { name: name, items: items.filter(function (r) { var g = GROUP[r[5]]; return r[2] !== "0" && (g === undefined ? 4 : g) === n; }).sort(function (p, q) { return (q[5] === "6") - (p[5] === "6") || p[5] - q[5] || (p[0] < q[0] ? -1 : 1); }) };
+    }).filter(function (g) { return g.items.length; });
     // the largest squares that let everything fit
-    var wide = id("grid").clientWidth + 7, high = id("grid").clientHeight + 7, size = 118, across;
-    while (size > 34 && (across = Math.floor(wide / (size + 7))) * Math.floor(high / (size + 7)) < tiles.length + empty) size--;
-    if (lean) { across = Math.round(wide / 95); size = Math.floor(wide / across) - 7; }
-    id("grid").style.gridTemplateColumns = "repeat(" + across + "," + size + "px)"; id("grid").style.gridAutoRows = size + "px";
-    put("grid", tiles.map(function (t) {
-      var r = t[0];
-      return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (r[2] === "0" ? "<u>JUNK</u>" : "") + (+t[1] > 1 ? "<b>" + t[1] + "</b>" : "") + "</i>";
-    }).join("") + new Array(empty + 1).join('<div class="e"></div>'));
-    // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
-    var junk = items.filter(function (r) { return r[2] === "0"; }), room = lean ? 40 : tall ? 5 : 3, bill = h[8] ? 1 : 0, shown = junk.length > room - bill ? junk.slice(0, room - bill - 1) : junk;
-    put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
-    put("worth", shown.map(function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }).join("") + (junk.length > shown.length ? row(null, "and " + (junk.length - shown.length) + " more", "") : "") +
-      (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
-    // More kinds than lines: the smallest join "Other", so the lines always add up to what is carried.
-    var order = Object.keys(kinds).sort(function (p, q) { return kinds[q] - kinds[p] || (p < q ? -1 : 1); }), lines = lean ? 20 : tall ? 6 : 5;
-    if (order.length > lines) {
-      order = order.filter(function (k) { return k !== "Other"; });
-      order.splice(lines - 1).forEach(function (k) { kinds.Other = (kinds.Other || 0) + kinds[k]; });
-      order.push("Other");
+    var wide = id("grid").clientWidth, high = id("grid").clientHeight, title = tall ? 44 : 34, size = 96, set = null, top = 0, tops = [];
+    if (lean) { var across = Math.max(1, Math.round(wide / 95)); size = Math.floor((wide + 7) / across) - 7; }
+    else for (; size >= 34; size -= 2) {
+      set = setOut(groups.map(function (g) { return g.items.length; }), (wide + 7) / (size + 7), groups.map(function (g) { return (g.name.length * 13 + 8) * (tall ? 1.28 : 1) / (size + 7); }));
+      if (set && set.shelves.reduce(function (a, r) { return a + title + r * (size + 7) + 6; }, -13) <= high) break;
     }
-    put("kinds", order.map(function (k) { return row(null, k, kinds[k] + (kinds[k] === 1 ? " slot" : " slots")); }).join("") || none("Empty", "B"));
+    if (set) set.shelves.forEach(function (r) { tops.push(top); top += title + r * (size + 7) + 6; });
+    put("grid", groups.map(function (g, n) {
+      var at = set && set.at[n];
+      return '<div class="kind"' + (at ? ' style="left:' + Math.round(at[0] * (size + 7)) + "px;top:" + tops[at[1]] + 'px"' : "") + "><h3>" + g.name + '</h3><div style="grid-template-columns:repeat(' + (at ? at[2] : across) + "," + size + "px);grid-auto-rows:" + size + 'px">' + g.items.map(function (r) {
+        return '<i class="pic' + (r[0] === picked ? " on" : "") + '" data-item="' + esc(r[0]) + '">' + pic(r[4]).replace(/^<i class="pic">|<\/i>$/g, "") + (+r[1] > 1 ? "<b>" + (+r[1]).toLocaleString("en-GB") + "</b>" : "") + "</i>";
+      }).join("") + "</div></div>";
+    }).join("") || none("Empty", "B"));
+    var junk = items.filter(function (r) { return r[2] === "0"; }), bill = h[8] ? 1 : 0, got = (came ? came.got : []).map(function (g) { var r = items.filter(function (i) { return i[0] === g[0]; })[0]; return r && [r, Math.min(g[1], +r[1]), g[2]]; }).filter(Boolean);
+    // Seven lines between the two lists on the Edge. Junk and the repair bill keep at least three of them; what New leaves goes to junk.
+    var room = lean ? 40 : 7, want = junk.length + bill || 1, below = lean || tall ? room : Math.min(want, Math.max(3, room - Math.max(1, got.length))), above = lean || tall ? room : room - below;
+    function some(list, n, line) { var cut = list.length > n ? Math.max(0, n - 1) : n; return list.slice(0, cut).map(line).join("") + (list.length > cut ? row(null, "and " + (list.length - cut) + " more", "") : ""); }
+    put("fresh", some(got, above, function (g) { var m = Math.floor((Date.now() - g[2]) / 60000); return row(g[0][4], g[0][0], "+" + g[1], m ? m + " min" : "Now"); }) || none("Nothing in the last 15 minutes", "B"));
+    // Only junk is ever called fit to sell: the rest may be a tool, a quest's, or wanted for a trade.
+    put("junk", "Junk" + (junk.length ? "<small>" + (+h[3] ? "sells for " + money(+h[3]) : "worth nothing") + "</small>" : ""));
+    put("worth", some(junk, below - bill, function (r) { return row(r[4], r[0], +r[3] ? money(+r[3]) : "", "", +r[1]); }) + (bill ? row("art:mark-repair", "Repair bill", money(+h[8])) : "") || none("None", "B"));
+    id("fresh").style.flexGrow = lean || tall ? "" : Math.max(1, above); id("worth").style.flexGrow = lean || tall ? "" : Math.max(1, below);
   }
   id("grid").addEventListener(TAP, function (e) { var i = e.target.closest("[data-item]"); picked = i && i.dataset.item !== picked ? i.dataset.item : null; draw(); });
 
@@ -1829,7 +1881,7 @@
   });
 
   var DRAW = { character: character, map: map, quests: quests, bags: bags, crafting: crafting, session: session };
-  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town", "loot", "dq", "score", "foes"], quests: ["log"], bags: ["grid", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
+  var BOXES = { character: ["tile", "stats", "gear"], map: ["guide", "near", "town", "loot", "dq", "score", "foes"], quests: ["log"], bags: ["grid", "fresh", "worth"], crafting: ["skills", "make"], session: ["totals", "diary", "reps"] };
   function draw() {
     var b = feed && feed.blocks, ready;
     faults = {};
@@ -1847,6 +1899,7 @@
     id("head").style.display = pages && !settingsOpen && !fresh ? "" : "none";
     if (fresh) return panes();
     if (!pages || settingsOpen) { setup(ready); return panes(); }
+    part("Pickups", [], function () { pickups(b); });
     part("Header", [], function () { head(b); });
     part(PAGES.filter(function (p) { return p[0] === page; })[0][1], BOXES[page], function () { DRAW[page](b); });
     whole();
