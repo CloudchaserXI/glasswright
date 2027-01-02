@@ -113,7 +113,7 @@ jobs:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" != false ]; then echo "Nothing was sent: this release is not published."; exit 0; fi
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" != false ]; then echo "Nothing was sent: this release is not published, or still a pre-release."; exit 0; fi
           version="${GITHUB_REF_NAME#v}"
           python3 tools/curseforge.py 1915716 Glasswright "$version" "out/glasswright-addon-display-only-$version.zip" CHANGELOG.md
 
