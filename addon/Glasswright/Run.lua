@@ -41,8 +41,8 @@ end
 -- ------------------------------------------------------------------ the clock
 -- Changed text goes out in a short burst. Otherwise the strip repaints only when a number on the panel changed, at
 -- most four times a second. Standing still it goes on at that pace with what has been sent before, a piece at a time: whoever
--- switches away from the game just after logging in misses the burst, and has the rest within a minute of coming back.
-local TICK, CALM, BEAT, REFRESH = 0.066, 0.25, 0.25, 30
+-- switches away from the game just after logging in misses the burst, and has the rest soon after coming back. For the first ten minutes it goes twice as fast.
+local TICK, CALM, FRESH, REFRESH = 0.066, 0.25, 0.13, 30
 local sinceTick, sincePaint, sinceText, sinceRefresh, last = 0, 9, 9, 0, ""
 
 local function onUpdate(_, elapsed)
@@ -59,7 +59,7 @@ local function onUpdate(_, elapsed)
   LL.Try("event battle", LL.WatchBattle)
   if LL.flying and not LL.True(LL.Ask(UnitOnTaxi, "player")) then LL.flying = false LL.LogPlace() Want("L") end      -- landed
   buildDue()
-  local text = LL.TextWaiting() or (sinceText >= BEAT and sincePaint >= CALM)
+  local text = LL.TextWaiting() or (math.min(sinceText, sincePaint) >= (LL.Fresh() and FRESH or CALM))
   if not text and sincePaint < CALM then return end
   if not LL.Try("frame", LL.FillFrame, text) then return end
   local now = table.concat(LL.frame, ",", 3, 33)
@@ -70,6 +70,7 @@ local function onUpdate(_, elapsed)
 end
 
 function LL.Start()
+  LL.started = GetTime()
   LL.LayoutStrip()
   LL.strip:SetScript("OnUpdate", onUpdate)
   LL.strip:Show()

@@ -162,6 +162,7 @@ local ORDER = { "H", "U", "V", "Z", "Y", "F", "I", "T", "Q", "B", "M", "A", "D",
 local FIRST = { "A", "Z", "D" }            -- short, and wanted at once in a new zone: these cut in on a long block
 local TWICE = { "H", "E", "V", "X", "F", "A", "Z", "D", "M", "S", "Q", "B", "G", "C", "K", "J" }
 local SELDOM = { C = true, K = true, J = true, O = true }       -- on the first round and every third: only a program that missed them needs them
+local SOON = { "H", "G", "B", "Q", "Z" }     -- what you look at first: after logging in, these go again before each long text
 local blocks, changed, again, ahead, cut = {}, {}, {}, {}, {}
 local sending = { text = "", at = 0, id = 0, urgent = false }
 -- A text keeps its number for as long as it stays the same, so the helper can put it together from several rounds.
@@ -171,7 +172,8 @@ local function numberOf(text)
   if not own or own.text ~= text then given = given % 255 + 1 own = { text = text, id = given } numbers[text:sub(1, 1)] = own end
   return own.id
 end
-local turn, round, between = 0, 0, false
+local turn, round, between, soon = 0, 0, false, 0
+function LL.Fresh() return LL.started ~= nil and GetTime() - LL.started < 600 end
 
 function LL.SetBlock(kind, lines, early)       -- early: it goes before the others that are waiting
   local text = kind .. "\n" .. table.concat(lines, "\n")
@@ -201,7 +203,14 @@ local function nextBlock()
     if turn == 1 then round = round + 1 end
     between = LL.inside and blocks.E and turn % 5 == 0 and not between      -- in a dungeon, its page again between every few of the others
     if between then turn = turn - 1 return blocks.E, true, "E", true end
-    if blocks[ORDER[turn]] and (not SELDOM[ORDER[turn]] or round % 3 == 1) then return blocks[ORDER[turn]], false end
+    local kind = ORDER[turn]
+    if blocks[kind] and (not SELDOM[kind] or round % 3 == 1) then
+      if SELDOM[kind] and #blocks[kind] > 600 and LL.Fresh() then
+        while soon < #SOON do soon = soon + 1 if blocks[SOON[soon]] then turn = turn - 1 return blocks[SOON[soon]], false end end
+        soon = 0
+      end
+      return blocks[kind], false
+    end
   end
 end
 
