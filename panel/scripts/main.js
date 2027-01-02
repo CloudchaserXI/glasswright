@@ -139,7 +139,7 @@
     if (!n) return;
     e.stopPropagation();
     if (Date.now() - asking < 1000) return;            // one touch, one key
-    if (n > 2) aim = null;                             // led somewhere else now, or back to the guide
+    if (n > 2) { aim = null; picked1 = n === 11 ? null : { n: String(n), led: !!lead }; if (listAt) listAt = Date.now(); }                             // led somewhere else now, or back to the guide
     asking = Date.now(); answer[n] = "\u2026"; draw();
     fetch(FEED + "/press/" + n, { method: "POST", headers: { "X-Glasswright": "1" } }).then(function (r) { return r.json(); })
       .then(function (d) { return d.said === "ok" ? "\u2713" : d.said; }, function () { return "No answer"; })
@@ -616,7 +616,7 @@
   }); });
 
   // One quest, whole: from its mark on the map or its line in the list. A second tap closes it.
-  var one = null, lone = false, bunch = null;      // bunch: the quests of one spot, when their shared mark was tapped
+  var one = null, lone = false, bunch = null, lead = null, auto = null, listAt = 0, picked1 = null;      // lead: the quest the guide is on; auto: that one while the column shows it by itself; bunch: the quests of one spot, when their shared mark was tapped
   function open(q) { one = one === q ? null : q; town = aim = null; id("one").scrollTop = 0; }
   (function () {                              // a finger that moves scrolls the list, one that doesn't opens the quest under it
     var put1 = null;
@@ -625,6 +625,7 @@
     id("nearList").addEventListener("pointercancel", function () { put1 = null; });
     id("nearList").addEventListener("pointerup", function () { var p = put1; put1 = null; if (p && Date.now() - p.at < 1000) { open(p.q); draw(); } });
   })();
+  id("one-box").addEventListener(TAP, function (e) { if (e.target.closest("[data-list]")) { listAt = Date.now(); e.stopPropagation(); draw(); } });
   id("near").addEventListener(TAP, function (e) { if (e.target.closest("[data-all]")) { bunch = null; draw(); } });
   id("one-box").addEventListener(TAP, function (e) { if (e.target.closest("[data-shut]")) { one = aim = null; draw(); } });
   // The game's words for a quest come for those on the map you are on. They don't change, so what has been read is kept, the last sixty.
@@ -638,7 +639,7 @@
   }
   function whole1(q, away, zone) {
     var done = q[2] === "1", x = told2(q[0]);
-    put("oneMark", icon(done ? "done" : "quest")); put("oneName", esc(q[4]));
+    put("oneMark", icon(done ? "handin" : "quest")); put("oneName", esc(q[4]));
     put("one", '<p class="facts1"><b>Level ' + esc(q[1]) + (hard(+q[1]) ? " " + hard(+q[1]) : "") + "</b>" + (q[8] ? '<span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (away ? "<em>" + esc(away.say) + "</em>" : "") + "</p>" +
       (q[7] || "").split("|").filter(Boolean).map(function (o) { var m = /^(.)(\d+)\s*\/\s*(\d+)\s+(.*)$/.exec(o), ok = o.charAt(0) === "+"; return '<div class="ob' + (ok ? " past" : "") + '"><i>' + (ok ? "\u2713" : "\u25cb") + "</i><span>" + esc(m ? m[4] : o.slice(1)) + "</span>" + (m ? "<b>" + m[2] + " of " + m[3] + "</b>" : "") + "</div>"; }).join("") +
       (x[1] ? "<p>" + esc(x[1]) + "</p>" : "") + (x[2] || q[9] ? '<h3>Hand in</h3><p>' + esc(x[2] || q[9]) + "</p>" : "") + (x[3] ? "<h3>Reward</h3><p>" + esc(x[3]) + "</p>" : "") + (x[4] ? "<h3>Story</h3><p>" + esc(x[4]) + "</p>" : ""));
@@ -751,12 +752,20 @@
     if (!placed) put("nomap", feed.instance && outrun() ? "Your add-on is newer than this page. Close the game and Glasswright updates itself" : "");
     if (placed) put("spot", (feed.x * 100).toFixed(1) + ", " + (feed.y * 100).toFixed(1));
     var all = table(b.Q).filter(function (q) { return q[4]; }).map(function (q) {      // each place carries the number of its map, and is left out on any other
-      if (q[5] === "" || !q[10] || +q[10] === feed.map) return q;
-      q = q.slice(); q[5] = q[6] = ""; return q; }), near = !fresh ? [] : all.filter(function (q) { return q[2] === "1" && q[9] ? q[9] === Z[1] : q[5] !== "" || q[3] === Z[1] || endsIn(q, Z[1]); });
+      q = q.slice(); if (q[5] === "" || !q[10] || +q[10] === feed.map) return q;
+      q[5] = q[6] = ""; return q; }), near = !fresh ? [] : all.filter(function (q) { return q[2] === "1" && q[9] ? q[9] === Z[1] : q[5] !== "" || q[3] === Z[1] || endsIn(q, Z[1]); });
+    // The quest the guide's step is for, if it is for one. The game marks the middle of its area and the guide one exact spot, so the mark goes to the guide's.
+    lead = guide && !feed.taxi && Z[12] && all.filter(function (q) { return q[0] === Z[12]; })[0] || null;
+    if (lead && guide.map === feed.map) { lead[5] = String(guide.x); lead[6] = String(guide.y); if (near.indexOf(lead) < 0 && !(lead[2] === "1" && lead[9] && lead[9] !== Z[1])) near.push(lead); }
     near.forEach(function (q) { q.away = q[5] !== "" && placed ? away(+q[5], +q[6]) : null; });
     near.sort(function (p, q) { return !p.away - !q.away || (p.away ? p.away.far - q.away.far : q[2] - p[2] || p[1] - q[1]); });      // nearest first, and last those the game gives no spot for
     var told1 = one && all.filter(function (q) { return q[0] === one; })[0]; if (!told1) one = null;
-    if (told1 && told1[5] !== "") aim = { x: +told1[5], y: +told1[6], name: told1[4] };
+    if (told1 && told1[5] !== "" && told1 !== lead) aim = { x: +told1[5], y: +told1[6], name: told1[4] };
+    // With nothing else open, the column shows that quest and changes with the guide. The button under it swaps in the list, for half a minute after the last
+    // touch or as long as it shows a way. Anything that is no quest, a flight, and no guide at all leave the list where it always was.
+    if (picked1 && !lead) picked1.off = true; else if (picked1 && picked1.off) { picked1 = null; listAt = 0; }      // back from where you had yourself led
+    if (Date.now() - listAt > 30000 && !aim) listAt = 0;
+    auto = !told1 && !town && !aim && !listAt ? lead : null; if (auto) told1 = auto;
     if (placed) {
       zoneGlass(feed.map, who);
       light(feed.x * MAP_W, feed.y * MAP_H);
@@ -768,7 +777,7 @@
       put("arrive", land.held ? esc(place) : "");
     } else { put("marks", ""); id("marks").base = null; land.held = false; }
     id("view").classList.toggle("held", !!land.held);
-    put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
+    put("layers", LAYERS.filter(function (l) { return l[0] === "guide" ? polestar && (!!guide || table(b.H).some(function (h) { return h[0] === "link"; })) : spots.some(function (s) { return s.layer === l[0]; }); }).map(function (l) {
       return '<button data-layer="' + l[0] + '"' + (layers[l[0]] ? ' class="on"' : "") + ">" + icon(l[1]) + l[2] + "<i>" + (layers[l[0]] ? "\u2713" : "") + "</i></button>"; }).join(""));
     var flying = flight(b);
     worldMap(b, Z, guide, flying);
@@ -784,13 +793,14 @@
     put("nearName", bunch ? "On this spot" : flying && flying.names ? "Quests there" : "Quests here"); put("nearNote", near.length || "");
     id("near").classList.toggle("bunch", !!bunch);
     put("nearList", (near.map(function (q) {
-      return '<div class="r' + (q[0] === one ? " on" : "") + '" data-quest="' + esc(q[0]) + '">' + icon(q[2] === "1" ? "done" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div>" + (q.away ? "<em>" + (q.away.far < 10 ? "Here" : number(q.away.far) + " yd") + "</em>" : "") + "</div>"; }).join("") || none("None in this zone", "Q")));
-    id("map").classList.toggle("reading", !!one); if (one) whole1(told1, told1[5] !== "" && placed && away(+told1[5], +told1[6]), Z[1]);
+      return '<div class="r' + (q[0] === one ? " on" : "") + '" data-quest="' + esc(q[0]) + '">' + icon(q[2] === "1" ? "handin" : "quest") + '<div class="two"><b>' + esc(q[4]) + "</b><small class=\"cutoff\">" + esc(progress(q, Z[1])) + "</small></div>" + (q.away ? "<em>" + (q.away.far < 10 ? "Here" : number(q.away.far) + " yd") + "</em>" : "") + "</div>"; }).join("") || none("None in this zone", "Q")));
+    id("map").classList.toggle("leading", !!auto); put("toList", WAYS.some(function (w) { return touchable(w[0]); }) ? "Guide me to" : "Nearest places");
+    id("map").classList.toggle("reading", !!told1); if (told1) whole1(told1, told1[5] !== "" && placed && away(+told1[5], +told1[6]), Z[1]);
     setTimeout(further, 0);
 
     // the nearest of each kind, or everyone in the town that was tapped; a tap here draws the way on the map
     function aimed(s) { return !!aim && aim.x === s.x && aim.y === s.y && aim.name === s.name; }
-    if (aim && away(aim.x, aim.y).far < 12) aim = null;      // you are there
+    if (aim && away(aim.x, aim.y).far < 12) { aim = null; listAt = 0; }      // you are there
     var here = town ? spots.filter(function (s) { return s.town === town; }) : [], best = {}, list;
     if (here.length === 1 && lone) { lone = false; aim = { x: here[0].x, y: here[0].y, name: here[0].name }; }      // one person alone: the way there is drawn at once
     spots.forEach(function (s) { s.away = away(s.x, s.y); });
@@ -817,13 +827,15 @@
 
     if (ways.length) aim = null;      // the list that could take the line away again is not there
     if (ways.length) put("town", "<h2>Guide me to</h2><div class=\"ways\">" + ways.map(function (w) {
-      return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + button(11, "Back to the guide"));
+      return button(w[0], w[1], icon(w[2]), older ? best[w[3]] ? number(best[w[3]].away.far) + " yd" : "" : way(b, w[4])); }).join("") + "</div>" + (lead ? '<button class="touch" data-quest-back>Back to the quest</button>' : button(11, "Back to the guide")));
+    if (ways.length) [].forEach.call(id("town").querySelectorAll("[data-press]"), function (e) { e.classList.toggle("lit", !lead && !!picked1 && e.dataset.press === picked1.n && !!guide); });
     else put("town", "<h2>" + (here.length === 1 ? here[0].role : here.length ? "In this town" : "Nearest") + '</h2><div class="rows">' + (shown.map(function (s) {
       return '<div class="r' + (aimed(s) ? " on" : "") + '" data-aim="' + esc([s.x, s.y, s.name].join("|")) + '">' + icon(s.kind) + '<div class="two"><b>' + esc(here.length ? s.name : s.role === "Place" ? s.name : s.teaches || s.role) + "</b><small>" + esc(here.length === 1 ? s.note + (s.away.say ? ", " + s.away.say : "") : here.length ? s.note : s.away.say) + "</small></div></div>";
-    }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : ""));
+    }).join("") || none("Nothing marked here", polestar ? "S" : "M")) + "</div>" + (here.length ? '<button class="touch" data-back>\u2039 Back</button>' : lead ? '<button class="touch" data-quest-back>Back to the quest</button>' : ""));
   }
   id("town").addEventListener(TAP, function (e) {
-    townTouched = Date.now();
+    townTouched = Date.now(); if (listAt) listAt = Date.now();
+    if (e.target.closest("[data-quest-back]")) { listAt = 0; aim = null; return draw(); }
     if (e.target.closest("[data-back]")) { town = aim = null; return draw(); }
     var r = e.target.closest("[data-aim]");
     if (!r) return;
@@ -892,7 +904,7 @@
     if (g && (g[0] < 0 || g[1] < 0 || g[0] > VIEW_W || g[1] > VIEW_H)) { beyond = g; g = null; }
     if (g) { goal = g; way(g, "20 12"); 
       // Close by and below you, the flag would stand on the line and hide it, so it stands beside the end instead.
-      var near = Math.hypot(g[0] - x, g[1] - y) < 150 && g[1] > y, aside = near ? 26 : 0;
+      var near = !lead && Math.hypot(g[0] - x, g[1] - y) < 150 && g[1] > y, aside = near ? 26 : 0;
       flag = "<g transform=\"translate(" + (g[0] + aside).toFixed(0) + " " + g[1].toFixed(0) + ")\">" + mark("guide") + "</g>" + (near ? '<circle cx="' + g[0].toFixed(0) + '" cy="' + g[1].toFixed(0) + '" r="8" fill="#fff6da" stroke="#0b0c0e" stroke-width="4"/>' : ""); }
     else if (afar && layers.guide) {
       beyond = at(afar.x, afar.y);
@@ -904,13 +916,13 @@
     if (aim) { var t = at(aim.x, aim.y); way(t, "1 14"); }
     // Quests that would lie on top of each other share one mark with their number, which opens their list. One to hand in leads.
     var spots1 = [];
-    quests.slice().sort(function (a, b) { return (b[2] === "1") - (a[2] === "1"); }).forEach(function (q) {
+    quests.slice().sort(function (a, b) { return (lead && b[0] === lead[0] || 0) - (lead && a[0] === lead[0] || 0) || (b[2] === "1") - (a[2] === "1"); }).forEach(function (q) {
       if (q[5] === "") return;
       var p = at(+q[5], +q[6]), g = spots1.filter(function (m) { return Math.hypot(m[2] - p[0], m[3] - p[1]) < 32; })[0];
-      if (g) { g[4] += "," + q[0]; g[5]++; } else spots1.push([q[2] === "1" ? "done" : "quest", q[4], p[0], p[1], "quest:" + q[0], 1]);
+      if (g) { g[4] += "," + q[0]; g[5]++; } else spots1.push([q[2] === "1" ? "handin" : "quest", q[4], p[0], p[1], "quest:" + q[0], 1]);
     });
     list = list.concat(spots1);
-    function ringed1(key) { return !!key && (/^quest:/.test(key) ? key.slice(6).split(",").some(function (q) { return one ? q === one : bunch && q === bunch[0]; }) : !one && key === town); }
+    function ringed1(key) { return !!key && (/^quest:/.test(key) ? key.slice(6).split(",").some(function (q) { return one ? q === one : bunch ? q === bunch[0] : !!auto && q === auto[0]; }) : !one && key === town); }
     // people who would sit on top of each other share one house, which opens their list
     var groups = [];
     spots.forEach(function (o) {
@@ -942,10 +954,11 @@
       return clear(m[2] - 22, m[3] - 22, m[2] + 22, m[3] + 22); });
     // A quest stands beside anyone it would hide or be hidden by, and is drawn on top.
     var asks = list.filter(isQuest), others = list.filter(function (m) { return !isQuest(m); });
-    function isQuest(m) { return m[0] === "done" || m[0] === "quest"; }
+    function isLead(m) { return !!lead && !!g && /^quest:/.test(m[4] || "") && m[4].slice(6).split(",").indexOf(lead[0]) >= 0; }
+    function isQuest(m) { return m[0] === "handin" || m[0] === "quest"; }
     asks.forEach(function (q) {
       var o = others.filter(function (m) { return Math.hypot(m[2] - q[2], m[3] - q[3]) < 38; })[0];
-      if (o) { var dx = q[2] - o[2], dy = q[3] - o[3], far = Math.hypot(dx, dy); if (far < 1) { dx = -1; dy = 0; far = 1; } q[2] = o[2] + dx / far * 40; q[3] = o[3] + dy / far * 40; }
+      if (o) { var dx = q[2] - o[2], dy = q[3] - o[3], far = Math.hypot(dx, dy); if (far < 1) { dx = -1; dy = 0; far = 1; } if (isLead(q)) { o[2] = q[2] - dx / far * 40; o[3] = q[3] - dy / far * 40; return; } q[2] = o[2] + dx / far * 40; q[3] = o[3] + dy / far * 40; }
     });
     // Somewhere out of view: the way stops short of the edge and the buttons in an arrowhead, with the name of the zone it leads to.
     var tag = null;
@@ -989,10 +1002,10 @@
         text = '<text x="' + (29 + ringed) * side + '" y="9"' + (side < 0 ? ' text-anchor="end"' : "") + ">" + esc(m[1]) + "</text>";
         return true;
       });
-      s += '<g transform="translate(' + m[2].toFixed(1) + " " + m[3].toFixed(1) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (ringed1(m[4]) ? '<circle r="31" stroke="#0b0c0e" stroke-width="9"/><circle r="31" stroke="#fff6da" stroke-width="4"/>' : "") + (goal && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
+      s += '<g transform="translate(' + m[2].toFixed(1) + " " + m[3].toFixed(1) + ')"' + (m[4] ? ' data-town="' + esc(m[4]) + '"' : "") + ">" + (m[4] ? '<circle r="32" fill="transparent"/>' : "") + (ringed1(m[4]) ? '<circle r="31" stroke="#0b0c0e" stroke-width="9"/><circle r="31" stroke="#fff6da" stroke-width="4"/>' : "") + (goal && !isLead(m) && Math.hypot(goal[0] - m[2], goal[1] - m[3]) < 24 ? "" : mark(m[0]) + (m[5] > 1 ? '<g class="many"><rect x="' + (m[5] > 9 ? 3 : 8) + '" y="6" width="' + (m[5] > 9 ? 32 : 24) + '" height="24" rx="6"/><text x="' + (m[5] > 9 ? 19 : 20) + '" y="25">' + m[5] + "</text></g>" : "")) + text + "</g>";
       if (isQuest(m)) { top += s; s = under; } else s = under + s;
     });
-    s += top + flag;
+    s += lead && g && lead[2] === "1" ? flag + top : top + flag;      // the flag stands in the target, and behind the tick of one to hand in
     // You: an arrow the way you face (the game counts turns anticlockwise from north), or a ring if it does not say.
     s = '<g class="ground">' + s + '</g><g class="you" transform="translate(' + x.toFixed(1) + " " + y.toFixed(1) + ") rotate(" + (-seen.f).toFixed(1) + ')" fill="#fff" stroke="#101215" stroke-width="6" stroke-linejoin="round">' +
       (feed.hasFacing ? bit(pane.you[0], 0, 0, 0, 32, .85 * sized("arrowSize")) : '<circle r="16"/>') + "</g>";
@@ -1006,7 +1019,7 @@
   }
   function card(q, place) {
     var done = q[2] === "1", level = hard(+q[1]);
-    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("done") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] && !(place !== undefined && q[8] === "Dungeon") ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (place ? ' <small>' + esc(place) + "</small>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
+    return '<div class="q' + (done ? " done" : "") + '">' + (done ? icon("handin") : "") + '<div class="t"><b>' + esc(q[4]) + "</b> <small>" + esc(q[1]) + (level ? " " + level : "") + "</small>" + (q[8] && !(place !== undefined && q[8] === "Dungeon") ? ' <span class="tag">' + esc(q[8].toUpperCase()) + "</span>" : "") + (place ? ' <small>' + esc(place) + "</small>" : "") + (done && q[9] ? ' <small class="end">\u2192 ' + esc(q[9]) + "</small>" : "") + "</div>" +
       (done ? "" : (q[7] || "").split("|").filter(Boolean).map(function (o, n, all) { return "<small" + (o.charAt(0) === "+" && all.some(function (p) { return p.charAt(0) !== "+"; }) ? ' class="past">' : ">") + (o.charAt(0) === "+" ? "\u2713 " : "\u25cb ") + esc(o.slice(1)) + "</small>"; }).join("")) + "</div>";
   }
   function quests(b) {
@@ -1614,8 +1627,9 @@
       repPage %= count;
       id("moreRep").style.display = count > 1 ? "block" : ""; id("moreRep").textContent = repPage + 1 + " of " + count + " \u25b8";
       id("reps").style.setProperty("--columns", !tall && !lean && R.length > 8 ? 2 : 1);
+      id("reps").style.setProperty("--figures", Math.max.apply(null, [0].concat(R.map(function (r) { return +r[1] === 8 || !+r[3] ? 0 : (number(+r[2]) + " / " + number(+r[3])).length; }))));      // every bar the same length, so that they compare
       put("reps", R.slice(repPage * size, repPage * size + size).map(function (r) {
-        return '<div class="rep"><span class="cutoff">' + esc(r[0]) + "</span><b>" + (STANDING[+r[1]] || "") + '</b><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><small>' + (+r[1] === 8 || !+r[3] ? "" : number(+r[2]) + " / " + number(+r[3])) + "</small></div>"; }).join("") || none("Nobody knows you yet", "R"));
+        return '<div class="rep"><span class="cutoff">' + esc(r[0]) + "</span><b>" + (STANDING[+r[1]] || "") + '</b><div class="bar"><canvas data-v="' + (+r[1] === 8 || !+r[3] ? 1 : r[2] / r[3]) + '" data-n="12"></canvas><small>' + (+r[1] === 8 || !+r[3] ? "" : number(+r[2]) + " / " + number(+r[3])) + "</small></div></div>"; }).join("") || none("Nobody knows you yet", "R"));
       bars(id("reps")); });
   }
   id("status").addEventListener(TAP, function (e) { e.stopPropagation(); statusOpen = true; draw(); });

@@ -235,12 +235,12 @@ function LL.NextPiece()
 end
 
 -- ------------------------------------------------------------------ a guide, if another add-on offers one
--- Public and general: any add-on may call Glasswright.SetGuide({ name =, map =, x =, y =, label = }) with x and y
+-- Public and general: any add-on may call Glasswright.SetGuide({ name =, map =, x =, y =, label =, quest = }) with x and y
 -- from 0 to 1, or Glasswright.SetGuide(nil) to clear it. Glasswright itself knows nothing about any guide add-on.
 Glasswright = { VERSION = LL.VERSION }
 function Glasswright.SetGuide(g)
   if type(g) == "table" and LL.Num(g.map) and LL.Num(g.x) and LL.Num(g.y) then
-    LL.guide = { map = g.map, x = min(1, max(0, g.x)), y = min(1, max(0, g.y)), label = LL.Text(g.label), name = LL.Text(g.name) }
+    LL.guide = { map = g.map, x = min(1, max(0, g.x)), y = min(1, max(0, g.y)), label = LL.Text(g.label), name = LL.Text(g.name), quest = LL.Num(g.quest) }
   else
     LL.guide = nil
   end

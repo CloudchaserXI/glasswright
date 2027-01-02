@@ -505,7 +505,7 @@ local function beside(map)
 end
 
 -- "Z": map number, zone, place, yes/no for a guide, its name, what it points at, the guide's zone, our version, the map's
--- width and height in yards, and where the guide points on the continent.
+-- width and height in yards, where the guide points on the continent, and the number of the quest its step is for.
 local function buildZone()
   local g = LL.guide
   local there = g and Ask(C_Map and C_Map.GetMapInfo, g.map)
@@ -516,7 +516,7 @@ local function buildZone()
   if g then gx, gy = onto(g.map, g.x, g.y, continent()) end
   LL.SetBlock("Z", { row(map or 0, type(own) == "table" and Text(own.name) or Text(Ask(GetRealZoneText)), between and "" or Text(Ask(GetSubZoneText)), g and 1 or 0, g and g.name, g and g.label,
     type(there) == "table" and Text(there.name) or "", LL.VERSION,
-    round(across), round(down), round(gx, 4), round(gy, 4)) })
+    round(across), round(down), round(gx, 4), round(gy, 4), g and g.quest or "") })
 end
 
 -- "M": what the game itself marks on this zone's map: kind, name, x, y. Flight points, then towns and other places.

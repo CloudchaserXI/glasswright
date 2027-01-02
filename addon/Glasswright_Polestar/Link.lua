@@ -40,7 +40,7 @@ local function target()
   local map = tonumber(t.map)
   local x, y = spot(map, t)
   if not (map and x and y) then return nil end
-  return { name = "Polestar", map = map, x = x, y = y, label = t.label }
+  return { name = "Polestar", map = map, x = x, y = y, label = t.label, quest = tonumber(t.quest) }
 end
 
 local ROLES = { "repair", "innkeeper", "banker", "auctioneer", "flightmaster", "stablemaster", "weapon", "trainer", "vendor" }
@@ -400,7 +400,7 @@ local function check()
   local ok = fine()
   if ok ~= told then told = ok Glasswright.SetLink("Polestar", version(), ok) end
   local t = target()
-  local now = t and table.concat({ t.map, t.x, t.y, tostring(t.label) }, "|") or ""
+  local now = t and table.concat({ t.map, t.x, t.y, tostring(t.label), tostring(t.quest) }, "|") or ""
   if now ~= last then last = now Glasswright.SetGuide(t) end
 end
 
