@@ -130,7 +130,7 @@ To stop using only Glasswright, untick **Use Glasswright** in the menu instead.
 
 ## Licence
 
-Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans and Almendra, are under the SIL Open Font License. Where the bosses stand on the maps of the old dungeons comes from [OpenMap](https://www.curseforge.com/wow/addons/openmap), under the MIT Licence, kept in `addon/Glasswright/Maps.lua`. What the bosses drop comes from [LibForeverLoot](https://github.com/Danpiel/LibForeverLoot), also under the MIT Licence, kept in `addon/Glasswright/Drops.lua`; the drops players saw in it are data from [Efficient Games](https://efficient.games), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The optional Polestar link is GPL-3.0-only, in its own folder. The fonts, Alegreya Sans, Almendra and Spectral, are under the SIL Open Font License. Where the bosses stand on the maps of the old dungeons comes from [OpenMap](https://www.curseforge.com/wow/addons/openmap), under the MIT Licence, kept in `addon/Glasswright/Maps.lua`. What the bosses drop comes from [LibForeverLoot](https://github.com/Danpiel/LibForeverLoot), also under the MIT Licence, kept in `addon/Glasswright/Drops.lua`; the drops players saw in it are data from [Efficient Games](https://efficient.games), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 The art was made with Google Gemini and the code with Claude, directed and tested by me.
 
